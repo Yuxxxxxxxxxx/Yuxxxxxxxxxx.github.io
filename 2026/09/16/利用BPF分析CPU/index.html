@@ -1,0 +1,1097 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="CPU 的问题只有两种：要么在 CPU 上跑得慢，要么拿不到 CPU。前者取决于跑了多少条指令、每条指令花几个周期、CPU 跑在什么频率上；后者取决于调度器什么时候把任务放上 CPU，以及一个任务在运行队列里排了多久。传统工具能回答&quot;CPU 忙不忙&quot;，但回答不了&quot;谁在排队、排了多久、排队时调用栈是什么样&quot;。 一、背景知识 1.1 CPU 硬件与缓存 一个 C">
+<meta property="og:type" content="article">
+<meta property="og:title" content="利用BPF分析CPU">
+<meta property="og:url" content="http://example.com/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="CPU 的问题只有两种：要么在 CPU 上跑得慢，要么拿不到 CPU。前者取决于跑了多少条指令、每条指令花几个周期、CPU 跑在什么频率上；后者取决于调度器什么时候把任务放上 CPU，以及一个任务在运行队列里排了多久。传统工具能回答&quot;CPU 忙不忙&quot;，但回答不了&quot;谁在排队、排了多久、排队时调用栈是什么样&quot;。 一、背景知识 1.1 CPU 硬件与缓存 一个 C">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/1.png">
+<meta property="og:image" content="http://example.com/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/2.png">
+<meta property="og:image" content="http://example.com/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/3.png">
+<meta property="og:image" content="http://example.com/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/4.png">
+<meta property="article:published_time" content="2026-09-16T02:55:25.000Z">
+<meta property="article:modified_time" content="2026-12-02T01:59:27.754Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta property="article:tag" content="CPU">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/1.png">
+  
+  
+  
+  <title>利用BPF分析CPU - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="利用BPF分析CPU"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-16 10:55" pubdate>
+          星期三, 九月 16日 2026, 10:55 上午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          9.2k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          77 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">利用BPF分析CPU</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p>CPU 的问题只有两种：要么在 CPU 上跑得慢，要么拿不到 CPU。前者取决于跑了多少条指令、每条指令花几个周期、CPU 跑在什么频率上；后者取决于调度器什么时候把任务放上 CPU，以及一个任务在运行队列里排了多久。传统工具能回答&quot;CPU 忙不忙&quot;，但回答不了&quot;谁在排队、排了多久、排队时调用栈是什么样&quot;。</p>
+<h1>一、背景知识</h1>
+<h2 id="1-1-CPU-硬件与缓存">1.1 CPU 硬件与缓存</h2>
+<p>一个 CPU 封装里有多个核，每个核可能有两个硬件线程 (SMT，即超线程)，线程共享核内的执行单元，但各有独立的寄存器组。对性能分析来说，SMT 带来的第一个陷阱是：逻辑 CPU 使用率 100% 不代表执行单元饱和，两个线程互相等待执行单元时，占用率是满的，实际吞吐却只有单线程的水平。</p>
+<p>存储层次是理解和解释 CPU 时间的核心。寄存器之外依次是 L1、L2、L3 缓存和主存，越往下容量越大、延迟越高：</p>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>位置</th>
+<th>容量量级</th>
+<th>访问延迟量级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1</td>
+<td>每核独占</td>
+<td>几十 KB</td>
+<td>约 1 纳秒（几个周期）</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>每核独占</td>
+<td>几百 KB 到几 MB</td>
+<td>约 10 纳秒</td>
+</tr>
+<tr>
+<td>L3 (LLC)</td>
+<td>片内共享</td>
+<td>几 MB 到几十 MB</td>
+<td>约 20～50 纳秒</td>
+</tr>
+<tr>
+<td>主存</td>
+<td>片外</td>
+<td>GB 级</td>
+<td>约 100 纳秒</td>
+</tr>
+</tbody>
+</table>
+<p>访问内存比访问 L1 慢两个数量级。程序的性能问题很多时候不是&quot;算得多&quot;，而是&quot;等内存&quot;——缓存未命中导致流水线停顿，CPI 上升。</p>
+<h2 id="1-2-CPU-性能指标">1.2 CPU 性能指标</h2>
+<p>最实用的模型是把 CPU 时间拆成三个因子：</p>
+<figure class="highlight abnf"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs abnf">CPU 时间 <span class="hljs-operator">=</span> 指令数 × CPI × 时钟周期 <span class="hljs-operator">=</span> 指令数 × CPI / 频率<br></code></pre></td></tr></table></figure>
+<ul>
+<li><strong>指令数</strong>：由算法、编译器和代码路径决定。减少指令数是优化收益最大的一类改动。</li>
+<li><strong>CPI</strong>（每指令周期数）：一个指令平均花几个周期。缓存命中率、分支预测、流水线停顿都会影响它。CPI 的倒数是 IPC（每周期指令数），两者是同一件事的两种说法。</li>
+<li><strong>频率</strong>：受功耗、散热和调频策略限制。降频会等比例放大前两项的乘积。</li>
+</ul>
+<p>在此基础上再定义三个观测指标：</p>
+<ul>
+<li><strong>利用率</strong>（utilization）：CPU 处于忙状态的时间比例。它衡量&quot;忙不忙&quot;，不衡量&quot;够不够&quot;。</li>
+<li><strong>饱和度</strong>（saturation）：可运行任务等待 CPU 的程度，直接体现为运行队列延迟。利用率 100% 但任务都能立刻调度，仍不算饱和；利用率不高但延迟很大，说明问题出在别处（CPU 亲和性或调度配置）。</li>
+<li><strong>上下文切换率、中断率</strong>：调度和中断的开销背景，过高时即使 CPU 空闲，吞吐也会下降。</li>
+</ul>
+<h2 id="1-3-内核调度">1.3 内核调度</h2>
+<p><img src="1.png" srcset="/img/loading.gif" lazyload alt="CPU调度器"></p>
+<p>Linux 的调度类按优先级从高到低依次是 stop、deadline、real-time (FIFO/RR)、CFS、idle。普通进程跑在 CFS 下，调度器按虚拟运行时间 vruntime 排序，用红黑树维护每个 CPU 的运行队列。</p>
+<p>几个和观测直接相关的机制：</p>
+<ul>
+<li><strong>调度延迟</strong>：任务被唤醒后进入运行队列，到真正获得 CPU 之间的时间。这是衡量 CPU 饱和的第一指标，<code>runqlat</code> 测的就是它。</li>
+<li><strong>唤醒抢占</strong>：任务唤醒时，如果它的 vruntime 明显落后于当前任务，调度器会立即触发抢占，所以唤醒延迟的分布通常是双峰的——一部分几乎为零，一部分是完整的时间片。</li>
+<li><strong>负载均衡</strong>：调度器定期把任务从繁忙 CPU 迁移到空闲 CPU。迁移本身有成本，缓存会失效，跨 NUMA 节点还有额外代价。</li>
+<li><strong>进程状态</strong>：TASK_RUNNING 表示可运行（在队列里或在跑），TASK_INTERRUPTIBLE 是可被信号打断的睡眠，TASK_UNINTERRUPTIBLE 是不可打断睡眠。最后一种状态在 Linux 的负载均值里也会被计入，这是理解 <code>uptime</code> 的关键。</li>
+</ul>
+<h2 id="1-4-中断">1.4 中断</h2>
+<p>硬中断在中断上下文中执行，要求尽量短；耗时的工作被推迟到软中断里完成，包括网络收发包、定时器、块设备完成等。软中断运行在 ksoftirqd 线程或中断返回路径上，一次软中断处理过长会直接推迟当前进程的调度，表现为延迟尖峰，而不是 CPU 利用率上升。</p>
+<p>观测点有两类：<code>/proc/interrupts</code> 和各 CPU 的中断计数，以及 <code>irq:</code> 跟踪点。软中断按向量区分，常见的有 TIMER、NET_TX、NET_RX、BLOCK、TASKLET、SCHED、HRTIMER、RCU。</p>
+<h2 id="1-5-观察点">1.5 观察点</h2>
+<p>传统性能分析工具中提供了对 CPU 各种用量的测量。例如，可以展示每个进程的CPU使用率、上下文切换的速度、运行队列的长度等。接下来我们会简要介绍这些传统工具。</p>
+<p>BPF 跟踪工具可以提供更多细节信息，可回答以下这些问题：</p>
+<ul>
+<li>创建了哪些新进程？运行时长是多长？</li>
+<li>为什么 CPU 系统时间很高？是由于系统调用导致的吗？具体是哪些系统调用？</li>
+<li>线程每次唤醒时在 CPU 上花费多长时间？</li>
+<li>线程在运行队列中等待的时间有多长？</li>
+<li>运行队列最长的时候有多少线程在等待执行？</li>
+<li>不同 CPU 之间的运行队列是否均衡？</li>
+<li>为什么某个线程会主动脱离 CPU？脱离时间有多长？</li>
+<li>哪些软中断和硬中断占用了 CPU 时间？</li>
+<li>当其他运行队列中有需要运行的程序时，哪些 CPU 仍然处于空闲状态？</li>
+<li>应用程序处理每个请求时的 LLC 的命中率是多少？</li>
+</ul>
+<p>本章工具用到的内核事件集中在三处：</p>
+<ul>
+<li><code>sched:</code> 跟踪点：<code>sched_wakeup</code>、<code>sched_wakeup_new</code>、<code>sched_switch</code>、<code>sched_process_exec</code>、<code>sched_process_exit</code>、<code>sched_migrate_task</code>。</li>
+<li><code>irq:</code> 跟踪点：<code>irq_handler_entry</code>、<code>irq_handler_exit</code>、<code>softirq_entry</code>、<code>softirq_exit</code>、<code>softirq_raise</code>。</li>
+<li>PMC 性能计数器：cycles、instructions、cache-references、cache-misses、LLC 相关事件。</li>
+</ul>
+<p>前两类是事件，可以精确到每一次唤醒和切换；第三类是采样，得到的是统计画像。BPF 工具的价值在于把事件的处理放到内核里完成，只把聚合结果送回用户态，所以能在每秒百万次调度事件的生产系统上长期运行。</p>
+<h2 id="1-6-分析策略">1.6 分析策略</h2>
+<ol>
+<li>在花时间使用分析工具之前，先保证待分析的对象处于 CPU 运行状态。检查系统中的整体 CPU 利用率 (例如，用mpstat)，并且保证每个 CPU 都处于在线状态 (检查是否有些 CPU 由于某些原因处于下线状态)。</li>
+<li>确认系统负载确实受限于 CPU。
+<ul>
+<li>系统中所有 CPU 的使用率是否都很高，还是仅某个 CPU 使用率高 (例如，用 mpstat)。</li>
+<li>检查系统中运行队列的延迟 (例如，使用 BCC runqlat)。系统中的一些软件限制——例如容器的设置——可以限制进程所能使用的 CPU 资源，进而导致某些程序在空闲系统上仍然受限于 CPU。通过分析运行队列延迟，可以识别这种类型的反常规情景。</li>
+</ul>
+</li>
+<li>先量化整个系统中的CPU使用量的百分比，然后再按进程、CPU 模式、CPU ID 来分解。这可以用传统工具来进行 (如 mpstat、top 等)。可以通过某种模式或者某个 CPU 的高使用率情况寻找某个进程。
+<ul>
+<li>如果系统时间占比高，那么可按照进程和系统调用类型来统计系统调用的频率和数量，同时检查系统调用的参数来识别值得优化的地方 (例如，使用 perf、bpftrace 单行程序，以及 BCC sysstat)。</li>
+</ul>
+</li>
+<li>用性能剖析器 (Profiler) 来采样应用程序的调用栈信息，再用 CPU 火焰图来展示。很多CPU问题都可以通过检查火焰图来分析。</li>
+<li>针对某个 CPU 使用率高的任务，可考虑开发一些定制工具来获取更多的上下文信息。性能剖析器通常可以展示哪些函数正在运行，但是不能展示调用参数和函数内部的信息，理解 CPU 用量时可能需要这些信息。例如，
+<ul>
+<li>内核模式：如果某个文件系统针对文件进行 stat() 消耗了很多 CPU 资源，那么文件名是什么? (这可以用 BCC statsnoop 来获取，也可以通过 BPF 工具的内核跟踪点和 kprobes 来获取。)</li>
+<li>用户模式：如果某个应用程序忙于处理请求，那么这些请求到底是什么?(如果没有针对这个程序的特定工具，可以考虑用 USDT 或 uprobes 来开发这种工具。)</li>
+</ul>
+</li>
+<li>测量硬中断的资源消耗，这些信息可能对基于定时器的分析器不可见 (例如 BCC hardirqs)。</li>
+<li>从前面提到的 BPF 工具中选择一个执行。</li>
+<li>利用 PMC 来测量每时钟周期内的 CPU 指令执行量 (IPC)，以理解宏观层面 CPU 的阻塞情况。还有其他的 PMC 可以进一步帮助分析低缓存命中率 (如 BCCllcstat)、温控导致的阻塞等问题。</li>
+</ol>
+<h1>二、传统工具</h1>
+<h2 id="2-1-内核统计">2.1 内核统计</h2>
+<p>内核统计工具利用的是内核通过 <code>/proc</code> 接口显露的统计数据。这些工具的优势是，这些信息都是在内核中直接实现的，所以使用起来的额外消耗非常小。另外，这些工具经常可以由非 root 用户使用。</p>
+<h3 id="2-1-1-负载平均值-——-uptime">2.1.1 负载平均值 —— uptime</h3>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">uptime</span></span><br> 13:34:25 up 1 day,  3:30,  1 user,  load average: 0.08, 0.35, 0.21<br></code></pre></td></tr></table></figure>
+<p>三个数字分别是 1、5、15 分钟的负载均值。需要记住的是 Linux 的负载均值包含 TASK_UNINTERRUPTIBLE 状态的任务，所以一块慢盘的 I/O 阻塞也会把负载推高，此时 CPU 可能大量空闲。负载高不等于 CPU 忙，判断方向要结合 <code>vmstat</code> 的 <code>r</code> 和 <code>b</code> 两列。</p>
+<h3 id="2-1-2-top">2.1.2 top</h3>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">top</span><br>top - 13:38:09 up 1 day,  3:34,  1 user,  load average: 0.02, 0.17, 0.16<br>Tasks: 316 total,   1 running, 315 sleeping,   0 stopped,   0 zombie<br><span class="hljs-meta prompt_">%</span><span class="language-bash">Cpu(s):  0.6 us,  0.3 sy,  0.0 ni, 99.1 <span class="hljs-built_in">id</span>,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st</span><br>MiB Mem :   5878.4 total,   3223.4 free,    700.6 used,   1954.5 buff/cache<br>MiB Swap:   3898.0 total,   3898.0 free,      0.0 used.   4912.6 avail Mem<br><br>    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND<br>    564 systemd+  20   0   14844   6852   6004 S   1.3   0.1   1:56.22 systemd-oomd<br>   3261 yuxin     20   0   17728   8716   5896 S   1.3   0.1   2:21.78 sshd<br> 508158 root      20   0       0      0      0 I   1.3   0.0   0:03.10 kworker/1:1-events<br>      1 root      20   0  168276  13724   8392 S   0.0   0.2   0:07.09 systemd<br>      2 root      20   0       0      0      0 S   0.0   0.0   0:00.08 kthreadd<br>      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_workqueue_release<br>      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-rcu_g<br>      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-rcu_p<br>      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-slub_<br>      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-netns<br>     12 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-mm_pe<br>     13 root      20   0       0      0      0 I   0.0   0.0   0:00.00 rcu_tasks_kthread<br>     14 root      20   0       0      0      0 I   0.0   0.0   0:00.00 rcu_tasks_rude_kthread<br>     15 root      20   0       0      0      0 I   0.0   0.0   0:00.00 rcu_tasks_trace_kthread<br>...<br></code></pre></td></tr></table></figure>
+<p><code>top</code> 里按 <code>1</code> 展开每核视图，按 <code>P</code> 按 CPU 排序。<code>hi</code> 是硬中断，<code>si</code> 是软中断，这两个值异常时问题的根源不在应用程序。</p>
+<p>top 对识别某个意外进程占用大量 CPU 的情况非常有用。常见的一种情况是，某种软件 bug 导致某个线程进入死循环，通过 top 工具可以很容易识别出来——CPU 占用率为 100%。利用性能剖析器和 BPF 工具可以进一步确认该进程确实处于死循环中，而不是正在忙着处理请求。</p>
+<p>top 在默认情况下会自动刷新屏幕，以便将整个屏幕用作一个实时仪表盘使用。但是这也是一个问题：系统中出现的问题，可能在你截屏之前就消失了。很多时候你需要将工具的输出和截屏填入工单系统中来跟踪性能问题。有一些工具，例如，pidstat，可以滚动打印某个进程的 CPU 使用量，这就很合适。同时，如果有监控系统的话，它们可能已经记录了每个进程的 CPU 用量信息。</p>
+<p>top 工具有几个变体，例如 htop，它提供了更多的定制选项。但是，很多 top 的变体都关注于展示形式上的优化，而不是性能指标方面的进步，这导致它们可能看起来更漂亮，但是其实并不能比原始的 top 更有效地展示问题。有几个特例：tiptop，包含了 PMC 信息：atop，利用进程事件展示短期进程的信息；以及 biotop 和 tcptop 工具，利用了 BPF 技术。</p>
+<h3 id="2-1-3-mpstat">2.1.3 mpstat</h3>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">mpstat -P ALL 1</span><br>14:32:07     CPU    %usr   %nice    %sys %iowait    %irq   %soft  %steal  %guest   %idle<br>14:32:08     all   12.50    0.00    3.12    0.00    0.00    0.62    0.00    0.00   83.75<br>14:32:08       0   98.00    0.00    2.00    0.00    0.00    0.00    0.00    0.00    0.00<br>14:32:08       1    1.00    0.00    0.00    0.00    0.00    0.00    0.00    0.00   99.00<br></code></pre></td></tr></table></figure>
+<p><code>-P ALL</code> 展开每个逻辑 CPU。单核打满、其余空闲，是绑核和单线程瓶颈的典型形态；<code>%steal</code> 不为零说明宿主机超卖了 vCPU。</p>
+<h2 id="2-2-硬件统计">2.2 硬件统计</h2>
+<h3 id="2-2-1-perf">2.2.1 perf</h3>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">perf <span class="hljs-built_in">stat</span> -d ./app</span><br>    1234.5678 task-clock                #    0.996 CPUs utilized<br>  3,456,789,012      cycles              #    2.800 GHz<br>  1,234,567,890      instructions        #    0.36  insn per cycle<br>    123,456,789      cache-references    #  100.0 M/sec<br>     12,345,678      cache-misses        #   10.00% of all cache refs<br></code></pre></td></tr></table></figure>
+<p><code>perf stat</code> 是拿到 CPI/IPC、缓存命中率和实际频率最直接的手段。<code>perf record -g</code> 加 <code>perf report</code> 可以做采样剖析，<code>perf sched</code> 可以看调度事件，这些在《性能之巅》里有完整介绍，本章的 BPF 工具是在它们够用或不够用时提供另一种选择。</p>
+<h2 id="2-3-硬件采样">2.3 硬件采样</h2>
+<p>perf 还可以用另外一种方式读取 PMC 数据。在这种方式下，根据一个给定的数值 N，每当 PMC 数值超过 N 的倍数时，便产生中断以便让内核抓取事件信息。正如下面这个例子，这条命令指示内核抓取所有 CPU L3 缓存未命中时的调用栈信息，抓取时长为 10 秒 (这里用 <code>sleep 10</code> 作为一条无用指令来设置时长)：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">perf record -e mem load retired.13 miss -c 50000 -a -g -- <span class="hljs-built_in">sleep</span> 10</span><br>[ perf record: Woken up 1 times to write data ]<br>[ perf record: Captured and wrote 3.355 MB perf.data (342 samples) ]<br></code></pre></td></tr></table></figure>
+<p>采样结果可以用 perf report 指令来摘要输出，或者使用 perf list 指令来逐条输出。</p>
+<h2 id="2-4-定时采样">2.4 定时采样</h2>
+<h3 id="2-4-1-perf">2.4.1 perf</h3>
+<p>perf 是一个运行于内核态的性能剖析器，同时支持基于软件定时器和基于 PMC 的定时采样：默认采用当前平台上最精确的定时模式。在下面这个例子中，该命令以 99Hz (每秒采样 99 次) 的频率在所有的 CPU 上采样，采样时长 30 秒：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> perf record -F 99 -a -g -- <span class="hljs-built_in">sleep</span> 30</span><br>[sudo] password for yuxin:<br>[ perf record: Woken up 6 times to write data ]<br>[ perf record: Captured and wrote 2.443 MB perf.data (11880 samples) ]<br></code></pre></td></tr></table></figure>
+<p>当这条 perf 指令运行时，会将结果写入 perf.data 文件中：这个过程会使用一个内核中的缓冲区，以便将信息批量写入文件系统。输出结果显示，在这条命令执行过程中，只需被唤醒一次来写入数据。</p>
+<p>可以用 <code>perf report</code> 命令摘要输出全部结果，或者使用 <code>perf script</code> 来逐条输出。例如：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">perf report -n --stdio</span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">To display the perf.data header info, please use --header/--header-only options.</span><br><span class="hljs-meta prompt_">#</span><span class="language-bash"></span><br><span class="language-bash"><span class="hljs-comment">#</span></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">Total Lost Samples: 0</span><br><span class="hljs-meta prompt_">#</span><span class="language-bash"></span><br><span class="language-bash"><span class="hljs-comment"># Samples: 11K of event &#x27;cpu-clock:ppp&#x27;</span></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">Event count (approx.): 119999998800</span><br><span class="hljs-meta prompt_">#</span><span class="language-bash"></span><br><span class="language-bash"><span class="hljs-comment"># Children      Self       Samples  Command          Shared Object           Symbol                             &gt;</span></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">........  ........  ............  ...............  ......................  ...................................&gt;</span><br><span class="hljs-meta prompt_">#</span><span class="language-bash"></span><br><span class="language-bash">    99.36%     0.00%             0  swapper          [kernel.kallsyms]       [k] 0xffffffff87000289</span><br>            |<br>            ---0xffffffff87000289<br>               |<br>               |--74.49%--0xffffffff870ab359<br>               |          0xffffffff871848ca<br>               |          |<br>               |           --74.48%--0xffffffff87184637<br>               |                     0xffffffff871844bc<br>               |                     0xffffffff8824476c<br>               |                     0xffffffff882444b9<br>               |                     0xffffffff88241cab<br>               |<br>                --24.87%--0xffffffff898c64f4<br>                          0xffffffff898c63c8<br>                          0xffffffff898b18e4<br>                          0xffffffff898b14fe<br>                          0xffffffff882456de<br>                          0xffffffff871848ca<br>                          0xffffffff87184637<br>                          0xffffffff871844bc<br>                          0xffffffff8824476c<br>                          0xffffffff882444b9<br>                          0xffffffff88241cab<br><br>    99.36%     0.00%             0  swapper          [kernel.kallsyms]       [k] 0xffffffff871848ca<br>            |<br>            ---0xffffffff871848ca<br>               |<br>                --99.35%--0xffffffff87184637<br>                          0xffffffff871844bc<br>                          0xffffffff8824476c<br>                          0xffffffff882444b9<br>                          0xffffffff88241cab<br><br>    99.35%     0.00%             0  swapper          [kernel.kallsyms]       [k] 0xffffffff87184637<br>            |<br>            ---0xffffffff87184637<br>               0xffffffff871844bc<br>               0xffffffff8824476c<br>               0xffffffff882444b9<br>               0xffffffff88241cab<br><br>    99.35%     0.00%             0  swapper          [kernel.kallsyms]       [k] 0xffffffff871844bc<br>            |<br>            ---0xffffffff871844bc<br>               0xffffffff8824476c<br>               0xffffffff882444b9<br>               0xffffffff88241cab<br><br>    99.35%     0.00%             0  swapper          [kernel.kallsyms]       [k] 0xffffffff8824476c<br>            |<br>            ---0xffffffff8824476c<br>               0xffffffff882444b9<br>               0xffffffff88241cab<br>...<br></code></pre></td></tr></table></figure>
+<p>perf report 的摘要结果以从父函数到子函数的形式展示了整棵调用树信息 (在一些旧版本中，默认是以反序输出的)。</p>
+<h3 id="2-4-2-CPU-火焰图">2.4.2 CPU 火焰图</h3>
+<p>以下是利用 perf 指令以 49Hz 的频率采样 30 秒，并且产生 CPU 火焰图的全部命令：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">git <span class="hljs-built_in">clone</span> https://github.com/brendangregg/FlameGraph</span><br>Cloning into &#x27;FlameGraph&#x27;...<br>remote: Enumerating objects: 1291, done.<br>remote: Counting objects: 100% (752/752), done.<br>remote: Compressing objects: 100% (164/164), done.<br>remote: Total 1291 (delta 617), reused 588 (delta 588), pack-reused 539 (from 1)<br>Receiving objects: 100% (1291/1291), 1.92 MiB | 2.83 MiB/s, done.<br>Resolving deltas: 100% (766/766), done.<br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">ls</span></span><br>buildroot-2024.02.13  FlameGraph  linux-6.1.99-arm64  sha256sums.asc<br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">cd</span> FlameGraph/</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> perf record -F 49 -ag -- <span class="hljs-built_in">sleep</span> 30</span><br>[ perf record: Woken up 2 times to write data ]<br>[ perf record: Captured and wrote 1.620 MB perf.data (5880 samples) ]<br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> perf script --header | ./stackcollapse-perf.pl | ./flamegraph.pl &gt; flame1.svg</span><br></code></pre></td></tr></table></figure>
+<p><img src="2.png" srcset="/img/loading.gif" lazyload alt></p>
+<h3 id="2-4-3-周期采样">2.4.3 周期采样</h3>
+<p>当 perf 以定时采样方式运行时，首先会尝试使用基于 PMC 的硬件 CPU 周期溢出事件来进行采样，这个事件会产生一个不可以掩盖的中断 (NMI)，在对应的中断处理函数中会进行调用栈采样。但是，很多云服务厂商的虚拟机都没有启用PMC，这可以通过 dmesg 命令来检查：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> dmesg | grep PMU</span><br>[    1.174096] Performance Events: Skylake events, core PMU driver.<br>[    7.576980] RAPL PMU: API unit is 2^-32 Joules, 0 fixed counters, 10737418240 ms ovfl timer<br></code></pre></td></tr></table></figure>
+<p>在这些系统上运行时，perf 会改为采用基于 hrtimer 的软中断采样。可以通过 <code>perf -v</code> 命令来看到：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> perf record -F 99 -a -v</span><br>DEBUGINFOD_URLS=<br>Using CPUID GenuineIntel-6-A5-2<br>nr_cblocks: 0<br>affinity: SYS<br>mmap flush: 1<br>comp level: 0<br>Warning:<br>The cycles event is not supported, trying to fall back to cpu-clock<br>mmap size 528384B<br>Control descriptor is not initialized<br>mmap size 528384B<br>^C[ perf record: Woken up 1 times to write data ]<br>symbol:unmap_start file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:unmap_complete file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:map_start file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:map_complete file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:reloc_start file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:reloc_complete file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:init_start file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:init_complete file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:lll_lock_wait_private file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:lll_lock_wait file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:setjmp file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:longjmp file:(null) line:0 offset:0 return:0 lazy:(null)<br>symbol:longjmp_target file:(null) line:0 offset:0 return:0 lazy:(null)<br>failed to write feature HYBRID_TOPOLOGY<br>[ perf record: Captured and wrote 0.765 MB perf.data (1348 samples) ]<br></code></pre></td></tr></table></figure>
+<h2 id="2-5-事件统计与事件跟踪">2.5 事件统计与事件跟踪</h2>
+<h3 id="2-5-1-perf">2.5.1 perf</h3>
+<p>perf 命令可以跟踪跟踪点、kprobes 和 uprobes，最近还添加了对 USDT probes 的跟踪功能。这些信息可以用来分析到底是什么占用了 CPU。</p>
+<p>正如下面的例子所示，假设某种原因导致整个系统的所有 CPU 使用率都很高，但是 top 命令却显示没有一个具体进程用量很高。造成这种现象的原因可能是系统中存在大量执行时间超短的进程。为了验证这种假设，我们可以用 <code>perf stat</code> 来跟踪系统中的 <code>sched_process_exec</code> 跟踪点，以便展示所有 exec() 这类系统调用的发生频率：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">perf <span class="hljs-built_in">stat</span> -e <span class="hljs-built_in">sched</span>:sched_process_exec -I 1000</span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">          time             counts unit events</span><br>     1.001119726                  6      sched:sched_process_exec<br>     2.003008534                  6      sched:sched_process_exec<br>     3.004657193                  6      sched:sched_process_exec<br>     4.006232452                  6      sched:sched_process_exec<br>     5.007850643                  6      sched:sched_process_exec<br>     6.009806434                  6      sched:sched_process_exec<br></code></pre></td></tr></table></figure>
+<p>结果展示，exec 每秒发生了超过 6 次。可以用 <code>perf record</code> 来记录每个事件的具体信息，同时用 <code>perf script</code> 来展示每条信息：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> perf record -e <span class="hljs-built_in">sched</span>:sched_process_exec -a</span><br>^C[ perf record: Woken up 1 times to write data ]<br>[ perf record: Captured and wrote 0.708 MB perf.data (36 samples) ]<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> perf script</span><br>            head  542932 [000] 102842.572605: sched:sched_process_exec: filename=/usr/bin/head pid=542932 old_pi&gt;<br>            head  542933 [001] 102842.575371: sched:sched_process_exec: filename=/usr/bin/head pid=542933 old_pi&gt;<br>            tail  542934 [003] 102842.578367: sched:sched_process_exec: filename=/usr/bin/tail pid=542934 old_pi&gt;<br>              df  542935 [000] 102842.581484: sched:sched_process_exec: filename=/usr/bin/df pid=542935 old_pid=&gt;<br>             who  542936 [000] 102842.583924: sched:sched_process_exec: filename=/usr/bin/who pid=542936 old_pid&gt;<br>           sleep  542937 [001] 102842.586650: sched:sched_process_exec: filename=/usr/bin/sleep pid=542937 old_p&gt;<br>            head  542938 [001] 102843.589009: sched:sched_process_exec: filename=/usr/bin/head pid=542938 old_pi&gt;<br>            head  542939 [003] 102843.591716: sched:sched_process_exec: filename=/usr/bin/head pid=542939 old_pi&gt;<br>            tail  542940 [000] 102843.594579: sched:sched_process_exec: filename=/usr/bin/tail pid=542940 old_pi&gt;<br>              df  542941 [003] 102843.596759: sched:sched_process_exec: filename=/usr/bin/df pid=542941 old_pid=&gt;<br>             who  542942 [001] 102843.599615: sched:sched_process_exec: filename=/usr/bin/who pid=542942 old_pid&gt;<br>           sleep  542943 [000] 102843.601521: sched:sched_process_exec: filename=/usr/bin/sleep pid=542943 old_p&gt;<br>            head  542944 [001] 102844.603568: sched:sched_process_exec: filename=/usr/bin/head pid=542944 old_pi&gt;<br>            head  542945 [003] 102844.606848: sched:sched_process_exec: filename=/usr/bin/head pid=542945 old_pi&gt;<br>            tail  542946 [001] 102844.610295: sched:sched_process_exec: filename=/usr/bin/tail pid=542946 old_pi&gt;<br>              df  542947 [000] 102844.613419: sched:sched_process_exec: filename=/usr/bin/df pid=542947 old_pid=&gt;<br>             who  542948 [001] 102844.617807: sched:sched_process_exec: filename=/usr/bin/who pid=542948 old_pid&gt;<br>           sleep  542949 [003] 102844.620865: sched:sched_process_exec: filename=/usr/bin/sleep pid=542949 old_p&gt;<br>            head  542950 [001] 102845.623542: sched:sched_process_exec: filename=/usr/bin/head pid=542950 old_pi&gt;<br>            head  542951 [003] 102845.625850: sched:sched_process_exec: filename=/usr/bin/head pid=542951 old_pi&gt;<br>            tail  542952 [001] 102845.628347: sched:sched_process_exec: filename=/usr/bin/tail pid=542952 old_pi&gt;<br>              df  542953 [000] 102845.630596: sched:sched_process_exec: filename=/usr/bin/df pid=542953 old_pid=&gt;<br>             who  542954 [002] 102845.633476: sched:sched_process_exec: filename=/usr/bin/who pid=542954 old_pid&gt;<br>           sleep  542955 [001] 102845.635936: sched:sched_process_exec: filename=/usr/bin/sleep pid=542955 old_p&gt;<br>            head  542956 [001] 102846.638289: sched:sched_process_exec: filename=/usr/bin/head pid=542956 old_pi&gt;<br>            head  542957 [003] 102846.641299: sched:sched_process_exec: filename=/usr/bin/head pid=542957 old_pi&gt;<br>            tail  542958 [001] 102846.643589: sched:sched_process_exec: filename=/usr/bin/tail pid=542958 old_pi&gt;<br>              df  542959 [000] 102846.646236: sched:sched_process_exec: filename=/usr/bin/df pid=542959 old_pid=&gt;<br>             who  542960 [001] 102846.649139: sched:sched_process_exec: filename=/usr/bin/who pid=542960 old_pid&gt;<br>           sleep  542961 [000] 102846.651611: sched:sched_process_exec: filename=/usr/bin/sleep pid=542961 old_p&gt;<br>            head  542962 [000] 102847.654049: sched:sched_process_exec: filename=/usr/bin/head pid=542962 old_pi&gt;<br>            head  542963 [002] 102847.656575: sched:sched_process_exec: filename=/usr/bin/head pid=542963 old_pi&gt;<br>            tail  542964 [000] 102847.658661: sched:sched_process_exec: filename=/usr/bin/tail pid=542964 old_pi&gt;<br>              df  542965 [000] 102847.661169: sched:sched_process_exec: filename=/usr/bin/df pid=542965 old_pid=&gt;<br>             who  542966 [001] 102847.663846: sched:sched_process_exec: filename=/usr/bin/who pid=542966 old_pid&gt;<br>           sleep  542967 [000] 102847.666591: sched:sched_process_exec: filename=/usr/bin/sleep pid=542967 old_p&gt;<br></code></pre></td></tr></table></figure>
+<p>这个输出展示了运行的全部进程名字，包括 sleep、head 等。</p>
+<p>perf 中还包括一个针对 CPU 调度器的专用分析命令 <code>perf sched</code>。这条命令采用先记录后分析的方式来分析 CPU 调度器的行为，同时提供了几种不同的报告形式：每次唤醒的 CPU 占用时长，调度器延迟的平均值和最大值，以及以 ASCII 格式展示的每个 CPU 线程执行和迁移情况。如下面这个例子：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> perf <span class="hljs-built_in">sched</span> record -- <span class="hljs-built_in">sleep</span> 1</span><br>[ perf record: Woken up 1 times to write data ]<br>[ perf record: Captured and wrote 0.759 MB perf.data (593 samples) ]<br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> perf <span class="hljs-built_in">sched</span> timehist</span><br>Samples of sched_switch event do not have callchains.<br>           time    cpu  task name                       wait time  sch delay   run time<br>                        [tid/pid]                          (msec)     (msec)     (msec)<br>--------------- ------  ------------------------------  ---------  ---------  ---------<br>  103625.370351 [0000]  perf[547586]                        0.000      0.000      0.000<br>  103625.370385 [0000]  migration/0[18]                     0.000      0.002      0.034<br>  103625.370439 [0001]  perf[547586]                        0.000      0.000      0.000<br>  103625.370465 [0001]  migration/1[23]                     0.000      0.002      0.026<br>  103625.370516 [0002]  perf[547586]                        0.000      0.000      0.000<br>  103625.370541 [0002]  migration/2[29]                     0.000      0.001      0.025<br>  103625.370715 [0002]  &lt;idle&gt;                              0.000      0.000      0.173<br>  103625.370758 [0003]  perf[547586]                        0.000      0.000      0.000<br>  103625.372408 [0002]  sleep[547589]                       0.000      0.069      1.693<br>  103625.372414 [0002]  rcu_preempt[17]                     0.000      0.305      0.006<br>  103625.376178 [0002]  &lt;idle&gt;                              1.699      0.000      3.763<br>  103625.376183 [0002]  rcu_preempt[17]                     3.763      0.004      0.005<br>  103625.380109 [0002]  &lt;idle&gt;                              0.005      0.000      3.925<br>  103625.380115 [0002]  rcu_preempt[17]                     3.925      0.006      0.005<br>  103625.409185 [0002]  &lt;idle&gt;                              0.005      0.000     29.070<br>  103625.409191 [0002]  kworker/u258:1-[422475]             0.000      0.059      0.005<br>  103625.409223 [0002]  kworker/2:2-mm_[532810]             0.000      0.018      0.032<br>  103625.446251 [0002]  &lt;idle&gt;                              0.038      0.000     37.028<br>  103625.446325 [0002]  gnome-shell[1150]                   0.000      0.014      0.074<br>...<br></code></pre></td></tr></table></figure>
+<p>输出信息很多，按行展示了所有 CPU 调度器上下文切换事件的摘要信息，包括休眠时长 (wait time)、调度器延迟 (sch delay)，以及 CPU 运行时长 (run time)，单位均为毫秒。</p>
+<h3 id="2-5-2-ftrace">2.5.2 ftrace</h3>
+<p>Ftrace 是一系列跟踪工具的集合，由 Steven Rostedt 开发，最早在 Linux2.6.27 (2008年)加入内核。正如 perf 一样，它可以利用各种内核跟踪点和事件来跟踪 CPU 的使用情况。</p>
+<h1>三、BPF 工具</h1>
+<p><img src="3.png" srcset="/img/loading.gif" lazyload alt="用来继续CPU性能分析的BPF工具"></p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>来源</th>
+<th>观测目标</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>execsnoop</td>
+<td>BCC/bpftrace</td>
+<td>调度</td>
+<td>列出新执行的进程</td>
+</tr>
+<tr>
+<td>exitsnoop</td>
+<td>BCC</td>
+<td>调度</td>
+<td>进程生命周期与退出</td>
+</tr>
+<tr>
+<td>runqlat</td>
+<td>BCC/bpftrace</td>
+<td>调度</td>
+<td>运行队列延迟直方图</td>
+</tr>
+<tr>
+<td>runqlen</td>
+<td>BCC/bpftrace</td>
+<td>调度</td>
+<td>运行队列长度直方图</td>
+</tr>
+<tr>
+<td>runqslower</td>
+<td>BCC</td>
+<td>调度</td>
+<td>打印等待超过阈值的任务</td>
+</tr>
+<tr>
+<td>cpudist</td>
+<td>BCC</td>
+<td>调度</td>
+<td>on-CPU 与 off-CPU 时长分布</td>
+</tr>
+<tr>
+<td>cpufreq</td>
+<td>书</td>
+<td>CPU</td>
+<td>按进程采样 CPU 频率</td>
+</tr>
+<tr>
+<td>profile</td>
+<td>BCC</td>
+<td>CPU</td>
+<td>定时采样调用栈</td>
+</tr>
+<tr>
+<td>offcputime</td>
+<td>BCC/书</td>
+<td>调度</td>
+<td>阻塞时间与调用栈</td>
+</tr>
+<tr>
+<td>syscount</td>
+<td>BCC/bpftrace</td>
+<td>系统调用</td>
+<td>按类型和进程统计系统调用</td>
+</tr>
+<tr>
+<td>argdist</td>
+<td>BCC</td>
+<td>系统调用</td>
+<td>参数分布统计</td>
+</tr>
+<tr>
+<td>trace</td>
+<td>BCC</td>
+<td>系统调用</td>
+<td>逐事件打印参数</td>
+</tr>
+<tr>
+<td>funccount</td>
+<td>BCC</td>
+<td>软件</td>
+<td>函数调用计数</td>
+</tr>
+<tr>
+<td>softirqs</td>
+<td>BCC</td>
+<td>中断</td>
+<td>软中断处理时长</td>
+</tr>
+<tr>
+<td>hardirqs</td>
+<td>BCC</td>
+<td>中断</td>
+<td>硬中断处理时长</td>
+</tr>
+<tr>
+<td>llcstat</td>
+<td>BCC</td>
+<td>缓存</td>
+<td>按进程统计 LLC 命中率</td>
+</tr>
+<tr>
+<td>cpuwalk</td>
+<td>bpftrace</td>
+<td>调度</td>
+<td>进程运行在哪些 CPU 上</td>
+</tr>
+<tr>
+<td>cpuunclaimed</td>
+<td>BCC</td>
+<td>调度</td>
+<td>有任务等待却有 CPU 空闲的比例</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-1-execsnoop">3.1 execsnoop</h2>
+<p>跟踪 <code>exec()</code> 系列系统调用，列出每一个新执行的进程及其参数。<code>top</code> 这类按秒采样的工具抓不到短命进程，而构建、脚本、容器启动恰恰由大量短命进程组成，<code>execsnoop</code> 就是为这个盲区准备的。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">execsnoop-bpfcc</span><br>PCOMM            PID    PPID   RET ARGS<br>bash             12345  12000    0 /usr/bin/ls -l<br>make             12350  12345    0 /bin/sh -c gcc -c main.c<br></code></pre></td></tr></table></figure>
+<p>常用选项：<code>-t</code> 加时间戳，<code>-x</code> 只显示失败（RET 非 0）的执行，<code>-p PID</code> 只看某个进程的子进程，<code>-n NAME</code> 按进程名过滤。</p>
+<p>execsnoop 直接跟踪 execve 系统调用 (是最常用的 exec 变体)，可以直接打印 execve 的调用参数和返回值。这样可以抓取那些通过 fork/clone-&gt;exec 产生的新进程，以及那些自己主动调用 exec 的进程。有些应用程序可以绕过 exec 直接产生新进程，例如，某些利用 fork 和 clone 直接生成工作进程池的程序。这些输出不会被包含在 execsnoop 里面，因为它们没有调用 execve。不过这种情况并不常见:应用程序通常应该创造线程池，而非进程池。</p>
+<p>开销取决于 exec 频率。由于进程创建的频率一般很低(小于每秒1000次)，因此这个工具的额外消耗是可以忽略不计的。持续集成环境里每秒成百上千次 exec 时，逐条打印会成为负担，加过滤条件之后开销可以接受。</p>
+<p>下列代码描述了 bpftrace 版本的 execsnoop 的核心功能。这个版本只打印一些基本信息，并不支持任何选项：</p>
+<figure class="highlight d"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs d"><span class="hljs-meta">#! /usr/local/bpftrace</span><br><br>BEGIN<br>&#123;<br>	printf(<span class="hljs-string">&quot;%-10s %-5s %s\n&quot;</span>, <span class="hljs-string">&quot;TIME(ms)&quot;</span>, <span class="hljs-string">&quot;PID&quot;</span>, <span class="hljs-string">&quot;ARGS&quot;</span>);<br>&#125;<br><br>tracepoint:syscalls:sys_enter_execve<br>&#123;<br>	printf(<span class="hljs-string">&quot;%-10u %-5d &quot;</span>, elapsed / <span class="hljs-number">1000000</span>, pid);<br>	join(args-&gt;argv);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>BEGIN 块中打印了一个表头。为了抓取 exec() 事件，我们跟踪了 <code>syscall:sys_enter_execve</code> 跟踪点来打印出进程起始运行事件、进程 ID，以及命令名和参数值。调用 join 函数可将跟踪点读取的 args-&gt;agrv 的信息合为一行，以便和命令一行输出。</p>
+<h2 id="3-2-exitsnoop">3.2 exitsnoop</h2>
+<p><code>execsnoop</code> 的对称工具，跟踪进程退出，输出从 exec 到退出的总运行时长和退出原因。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">exitsnoop-bpfcc</span><br>PCOMM            PID    PPID   TID  AGE(s)  EXIT_CODE<br>nginx            2345   1      2345  86400   0<br>sh               3456   3400   3456  0.02    0<br></code></pre></td></tr></table></figure>
+<p>用法场景有两个：找频繁重启的服务（年龄很短、反复出现），以及确认某个进程是被信号杀死还是正常退出。BPF 实现用 <code>sched:sched_process_exit</code> 跟踪点，比读取 <code>/proc</code> 轮询更精确。</p>
+<h2 id="3-3-runqlat">3.3 runqlat</h2>
+<p>运行队列延迟的直方图，回答&quot;任务从被唤醒到真正拿到 CPU 等了多久&quot;。这是判断 CPU 是否饱和最直接的指标：利用率再高，只要任务都能立刻被调度，延迟分布就靠左；一旦分布右移，说明有任务在排队。</p>
+<p>原理是把两个跟踪点配对：<code>sched_wakeup</code> 和 <code>sched_wakeup_new</code> 记录任务被唤醒的时刻，<code>sched_switch</code> 在任务真正被换上 CPU 时取出时间戳求差，结果进入直方图。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">runqlat-bpfcc</span><br>Tracing run queue latency... Hit Ctrl-C to end.<br>^C<br>     usecs               : count     distribution<br>         0 -&gt; 1          : 233      |******                                  |<br>         2 -&gt; 3          : 742      |*******************                     |<br>         4 -&gt; 7          : 1521     |****************************************|<br>         8 -&gt; 15         : 641      |****************                        |<br>        16 -&gt; 31         : 251      |******                                  |<br>        32 -&gt; 63         : 108      |**                                      |<br>        64 -&gt; 127        : 43       |*                                       |<br>       128 -&gt; 255        : 15       |                                        |<br></code></pre></td></tr></table></figure>
+<p>选项：<code>-m</code> 以毫秒为单位，<code>-P</code> 按进程分别输出直方图，<code>-p PID</code> 只跟踪指定进程，<code>-T</code> 每行带时间戳，<code>--pidnss</code> 按 PID 命名空间分组（容器场景）。</p>
+<p>开销要留意：繁忙系统的调度事件每秒可以超过一百万次，即使 BPF 把聚合放在内核里，每条事件多花一微秒也会变成可观的开销。长时间运行前先用 <code>-P</code> 或 <code>-p</code> 缩小范围。</p>
+<p>下面这段代码是基于 bpftrace 的runqlat 实现，展示了该工具的核心功能：</p>
+<figure class="highlight livescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs livescript"><span class="hljs-comment">#include &lt;linux/sched.h&gt;</span><br><br>BEGIN<br>&#123;<br>	printf(<span class="hljs-string">&quot;Tracing CPU scheduler... Hit Ctrl-C to end.\n&quot;</span>);<br>&#125;<br><br>tracepoint:sched:sched_wakeup;<br>tracepoint:sched:sched_wakeup_new<br>&#123;<br>	@qtime[args-&gt;pid] = nsecs;<br>&#125;<br><br>tracepoint:sched:sched_switch<br>&#123;<br>	<span class="hljs-keyword">if</span> (args-&gt;prev_state == TASK RUNNING) &#123;<br>		@qtime[args-&gt;prev_pid] = nsecs;<br>	&#125;<br>	<br>	Sns = @qtime[args-&gt;next_pid];<br>	<span class="hljs-keyword">if</span> ($ns) &#123;<br>		@usecs = hist ((nsecs - Sns) / <span class="hljs-number">1000</span>);<br>	&#125;<br>	<span class="hljs-keyword">delete</span>(@qtime[args-&gt;next_pid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@qtime);<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="3-4-runqlen">3.4 runqlen</h2>
+<p>给出运行队列长度的直方图，可以统计有多少线程正在等待运行。和 <code>runqlat</code> 的区别在于观测方式：<code>runqlat</code> 逐事件测量等待时长，<code>runqlen</code> 按固定频率（默认 99Hz）采样每个 CPU 的队列长度，开销更低，代价是短时高峰可能被采样错过。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">runqlen-bpfcc</span><br>Sampling run queue length... Hit Ctrl-C to end.<br>^C<br>     runqlen       : count     distribution<br>         0          : 1204     |****************************************|<br>         1          : 233      |*******                                 |<br>         2          : 61       |**                                      |<br>         3          : 12       |                                        |<br></code></pre></td></tr></table></figure>
+<p>加 <code>-C</code> 按 CPU 分别输出。队列长度持续大于 CPU 数，或者某个 CPU 的长度明显高于其他核，是绑核、中断亲和性和调度均衡问题的直接线索。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> runqlen-bpfcc -C</span><br>Sampling run queue length... Hit Ctrl-C to end.<br>^C<br><br>cpu = 1<br>     runqlen       : count     distribution<br>        0          : 135      |****************************************|<br><br>cpu = 3<br>     runqlen       : count     distribution<br>        0          : 135      |****************************************|<br><br>cpu = 0<br>     runqlen       : count     distribution<br>        0          : 135      |****************************************|<br><br>cpu = 2<br>     runqlen       : count     distribution<br>        0          : 135      |****************************************|<br></code></pre></td></tr></table></figure>
+<p>下面这段代码展示了 bpftrace 版本的 runqlen 的实现：</p>
+<figure class="highlight swift"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs swift">#<span class="hljs-operator">!/</span>usr<span class="hljs-regexp">/local/</span>bin<span class="hljs-operator">/</span>bpftrace<br><br>#include <span class="hljs-operator">&lt;</span>linux<span class="hljs-operator">/</span>sched.h<span class="hljs-operator">&gt;</span><br><br><span class="hljs-keyword">struct</span> <span class="hljs-title class_">cfs_rq_partial</span> &#123;<br>	<span class="hljs-keyword">struct</span> <span class="hljs-title class_">load</span> weight load;<br>	unsigned long runnable weight;<br>	unsigned int nr_running;<br>&#125;;<br><br><span class="hljs-type">BEGIN</span> <br>&#123;<br>	printf (<span class="hljs-string">&quot;Sampling run queue length at 99 Hertz.. Hit Ctrl-C to end. <span class="hljs-subst">\n</span>&quot;</span>) ;<br>&#125;<br><br>profile:hz:<span class="hljs-number">99</span><br>&#123;<br>	<span class="hljs-variable">$task</span> <span class="hljs-operator">=</span> (<span class="hljs-keyword">struct</span> task_struct <span class="hljs-operator">*</span>)curtask;<br>    <span class="hljs-type">Smy_q</span> <span class="hljs-operator">=</span> (<span class="hljs-keyword">struct</span> cfs_rq_partial <span class="hljs-operator">*</span>)<span class="hljs-variable">$task</span>-&gt;se.cfs_rq;<br>    <span class="hljs-variable">$len</span> <span class="hljs-operator">=</span> <span class="hljs-type">Smy_q</span>-&gt;nr_running;<br>    <span class="hljs-variable">$len</span> <span class="hljs-operator">=</span> <span class="hljs-variable">$len</span> <span class="hljs-operator">&gt;</span> <span class="hljs-number">0</span> <span class="hljs-operator">?</span> <span class="hljs-variable">$len</span> <span class="hljs-operator">-</span> <span class="hljs-number">1</span> : <span class="hljs-number">0</span>;      <span class="hljs-comment">// subtract currently running task</span><br>    <span class="hljs-meta">@runglen</span> <span class="hljs-operator">=</span> lhist (<span class="hljs-variable">$len</span>, <span class="hljs-number">0</span>, <span class="hljs-number">100</span>, <span class="hljs-number">1</span>);<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="3-5-runqslower">3.5 runqslower</h2>
+<p>只打印等待时间超过阈值的任务，一行一个事件，带 PID、进程名和等待时长。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">runqslower-bpfcc 10000</span><br>Tracing run queue latency higher than 10000 us<br>TIME     COMM             TID    LAT(us)<br>14:32:07 python3          8123   15234<br>14:32:08 app              9312   21003<br></code></pre></td></tr></table></figure>
+<p>第一个参数是阈值（微秒），默认 10000 即 10 毫秒；<code>-p PID</code> 只看指定进程。这是生产环境里最省事的工具：直方图告诉你&quot;有排队&quot;，<code>runqslower</code> 直接告诉你是哪个任务排了多久，适合挂在告警脚本里长期跑。</p>
+<h2 id="3-6-cpudist">3.6 cpudist</h2>
+<p>统计每次任务获得 CPU 后连续运行了多久，输出 on-CPU 时间的直方图。加 <code>-O</code> 切换为 off-CPU 时间，也就是一次阻塞持续了多久。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">cpudist-bpfcc</span><br>Tracing on-CPU time... Hit Ctrl-C to end.<br>^C<br>     usecs               : count     distribution<br>         0 -&gt; 1          : 0        |                                        |<br>         2 -&gt; 3          : 152      |****                                    |<br>         4 -&gt; 7          : 891      |***********************                 |<br>         8 -&gt; 15         : 1420     |****************************************|<br>        16 -&gt; 31         : 760      |*********************                   |<br>        32 -&gt; 63         : 210      |*****                                   |<br></code></pre></td></tr></table></figure>
+<p>读法：分布集中在很短的区间，说明任务频繁被抢占或频繁主动睡眠，上下文切换成本占比高；长尾拖得很远，说明有计算密集的长任务。<code>cpudist -O</code> 看阻塞时长，和 <code>offcputime</code> 的区别是前者只给分布，后者还能给出阻塞时的调用栈。</p>
+<figure class="highlight inform7"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs inform7">cpudist <span class="hljs-comment">[options]</span> <span class="hljs-comment">[interval <span class="hljs-comment">[count]</span>]</span><br></code></pre></td></tr></table></figure>
+<p>命令行选项包括如下几项。</p>
+<ul>
+<li>-m：以毫秒为单位输出 (默认单位为微秒)。</li>
+<li>-O：输出脱离 CPU 的时间，而不是在 CPU 上执行的时间。</li>
+<li>-P：每个进程打印一个直方图。</li>
+<li>-p PID：仅测量给定的进程。</li>
+</ul>
+<h2 id="3-7-profile">3.7 profile</h2>
+<p>按固定频率采样所有 CPU 上正在运行的代码，采集内核栈和用户栈，是 on-CPU 画像的主力工具。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">profile-bpfcc -F 99 -a</span><br>Sampling... Hit Ctrl-C to end.<br>^C<br>     ffffffff8105f3a2 __schedule<br>     ffffffff81060011 schedule<br>     ffffffff8109d2f0 do_nanosleep<br>     ...<br></code></pre></td></tr></table></figure>
+<p>选项：<code>-F 99</code> 采样频率（99Hz 是惯例，质数频率可以避开和系统 100Hz 定时器锁步产生的采样偏差），<code>-a</code> 所有 CPU，<code>-p PID</code> 只采指定进程，<code>-f</code> 输出折叠格式，直接喂给 FlameGraph 脚本：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">profile-bpfcc -F 99 -a -f &gt; out.folded</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">flamegraph.pl out.folded &gt; profile.svg</span><br></code></pre></td></tr></table></figure>
+<p>用户态栈的质量取决于编译选项：程序要带 <code>-g</code> 并保留帧指针（<code>-fno-omit-frame-pointer</code>），否则只能靠 DWARF 展开，深度和准确性都会下降。内核栈需要 <code>CONFIG_FRAME_POINTER</code> 和 <code>CONFIG_KALLSYMS</code>。</p>
+<p>采样类工具开销低，99Hz 在所有 CPU 上运行通常可以忽略，这也是它能长期挂在生产环境的原因。</p>
+<p>火焰图是调用栈展示方式的一种，可以帮助你快速理解 profile 命令的输出。有关火焰图的介绍请参阅第 2 章。</p>
+<p>要支持生成火焰图，profile 的命令可以以 -f 参数调用，以便折叠输出：整个调用栈以一整行输出，每个函数以分号分割。例如，下面的命令将 30 秒的采样信息输出到 out.stacks01 文件中，并且在输出中标记内核函数 (-a)：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">profile-bpfcc -af 30 &gt; out.stacks01</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">tail</span> -3 out.stacks01</span><br>sshd;__write;entry_SYSCALL_64_after_hwframe_[k];do_syscall_64_[k];x64_sys_call_[k];__x64_sys_write_[k];ksys_write_[k];vfs_write_[k];sock_write_iter_[k];inet_sendmsg_[k];tcp_sendmsg_[k];tcp_sendmsg_locked_[k];tcp_push_[k];__tcp_push_pending_frames_[k];tcp_write_xmit_[k];__tcp_transmit_skb_[k];ip_queue_xmit_[k];__ip_queue_xmit_[k];ip_local_out_[k];ip_output_[k];ip_finish_output_[k];__ip_finish_output_[k];ip_finish_output2_[k];neigh_hh_output_[k];__dev_queue_xmit_[k];__dev_xmit_skb_[k];sch_direct_xmit_[k];dev_hard_start_xmit_[k];e1000_xmit_frame_[k];e1000_xmit_frame_[k] 1<br>kworker/1:1;ret_from_fork_asm_[k];ret_from_fork_[k];kthread_[k];worker_thread_[k];process_one_work_[k];pm_runtime_work_[k];rpm_idle_[k];usb_runtime_idle_[k];__pm_runtime_suspend_[k];rpm_suspend_[k];rpm_callback_[k];__rpm_callback_[k];usb_runtime_suspend_[k];usb_suspend_both_[k];hub_suspend_[k];hub_quiesce_[k];usb_kill_urb_[k];usb_kill_urb.part.0_[k];usb_hcd_unlink_urb_[k];unlink1_[k];uhci_urb_dequeue_[k];_raw_spin_unlock_irqrestore_[k];_raw_spin_unlock_irqrestore_[k] 1<br>who;[unknown];[unknown] 1<br><span class="hljs-meta prompt_">$ </span><span class="language-bash">./flamegraph.pl --color=java &lt; out.stacks01 &gt; out.svg</span><br></code></pre></td></tr></table></figure>
+<p><img src="4.png" srcset="/img/loading.gif" lazyload alt></p>
+<h2 id="3-8-offcputime">3.8 offcputime</h2>
+<p>统计任务离开 CPU 之后被阻塞了多久，以及在什么调用栈上阻塞，用来回答&quot;进程没在跑的时候在等什么&quot;。</p>
+<p>原理是用 <code>finish_task_switch</code> 内核函数记录每个任务被换下的时刻，等它下次被调度时求差，按内核栈和用户栈聚合。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">offcputime-bpfcc -p 1234</span><br>Tracing off-CPU time (us) of PID 1234 by kernel stack... Hit Ctrl-C to end.<br>^C<br>    ffffffff8109d2f0 do_nanosleep<br>    ffffffff810a1c33 hrtimer_nanosleep<br>    ...<br>    --               1234567 usecs<br><br>    ffffffff8123a1c0 __lock_acquire<br>    ffffffff8123a4d5 lock_acquire<br>    ...<br>    --                234567 usecs<br></code></pre></td></tr></table></figure>
+<p>选项：<code>-u</code> 按用户栈聚合，<code>-k</code> 按内核栈聚合（默认），<code>-f</code> 折叠输出用于生成 off-CPU 火焰图，<code>-m</code> 过滤掉短于指定微秒数的阻塞，<code>-p PID</code> 限定进程。</p>
+<p><code>profile</code> 和 <code>offcputime</code> 是一对：前者画 on-CPU 火焰图，后者画 off-CPU 火焰图。只看前者会漏掉所有锁等待、I/O 等待和睡眠，只看后者会漏掉计算热点，两张图放在一起才是完整的 CPU 画像。</p>
+<h2 id="3-9-syscount">3.9 syscount</h2>
+<p>按系统调用类型和进程统计调用次数；加 <code>-L</code> 还会统计每类调用的总耗时。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">syscount-bpfcc -P</span><br>Tracing syscalls, printing top 10... Ctrl+C to quit.<br>PID    COMM               COUNT<br>1234   nginx              145233<br>8123   python3            98211<br></code></pre></td></tr></table></figure>
+<p>选项：<code>-P</code> 按进程分组，<code>-L</code> 显示延迟统计，<code>-i</code> 指定输出间隔，<code>-p PID</code> 限定进程。</p>
+<p>这个工具利用的是 <code>raw_syscall:sys_enter</code> 这个跟踪点，而没有使用常见的 <code>syscalls:sys_enter_*</code> 跟踪点。使用这个跟踪点的原因是它能够看到全部的系统调用。缺点是，这个跟踪点只能提供系统调用的 ID，必须要转换成具体的名字，BCC 提供了一个库函数——<code>syscall_name()</code>——可解决这个问题。</p>
+<p>高频系统调用是常见的性能问题来源：每秒几十万次 <code>open</code>/<code>stat</code> 往往意味着配置缺失或缓存没做；大量 <code>futex</code> 说明锁竞争严重。先用 <code>syscount</code> 定位是哪个调用，再用 <code>trace</code> 或 <code>argdist</code> 看它的参数。</p>
+<p>命令行使用说明：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">syscount [options] [-i interval] [-d duration]<br></code></pre></td></tr></table></figure>
+<ul>
+<li>-T TOP：仅打印调用频率最高的 N 个结果</li>
+<li>-L：打印系统调用的总耗时（延迟）</li>
+<li>-P：按进程分别统计</li>
+<li>-p PID：仅统计给定的进程</li>
+</ul>
+<h2 id="3-10-argdist">3.10 argdist</h2>
+<p>对函数或系统调用的参数做分布统计，适合分析&quot;参数长什么样&quot;，比如读写的块大小、open 的标志位组合。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">argdist-bpfcc -H <span class="hljs-string">&#x27;r::vfs_read():ssize_t:$retval&#x27;</span></span><br>[14:32:07]<br>     $retval              : count     distribution<br>         0 -&gt; 1          : 12       |**                                      |<br>         2 -&gt; 3          : 0        |                                        |<br>         4 -&gt; 7          : 341      |****************************************|<br>         8 -&gt; 15         : 120      |**************                          |<br>        16 -&gt; 31         : 5        |                                        |<br></code></pre></td></tr></table></figure>
+<p><code>-H</code> 输出直方图，<code>-C</code> 输出计数。参数选择上，<code>$retval</code> 取返回值，<code>$latency</code> 取调用耗时，<code>arg1</code> 这类取参数。和 <code>funccount</code> 的分工是：<code>funccount</code> 回答调用多不多，<code>argdist</code> 回答参数是什么形态。</p>
+<h2 id="3-11-trace">3.11 trace</h2>
+<p>逐事件打印探针的参数和返回值，是 BCC 里最通用的调试工具。CPU 章节用它看调度和系统调用的细节：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">trace-bpfcc <span class="hljs-string">&#x27;::do_sys_open &quot;%s&quot;, arg2&#x27;</span></span><br>PID     TID     COMM            FUNC             -<br>1234    1234    nginx           do_sys_open      /etc/nginx/nginx.conf<br></code></pre></td></tr></table></figure>
+<p><code>trace</code> 每个事件产生一行输出，只适合低频事件。高频事件用它会让开销失控，应该换成 <code>funccount</code>、<code>argdist</code> 或直方图类工具。第 4 章已经详细讲过语法，这里只需要记住它的定位：确认&quot;到底发生了什么&quot;时用它，量化&quot;发生了多少次&quot;时用别的。</p>
+<h2 id="3-12-funccount">3.12 funccount</h2>
+<p>统计函数或事件的调用次数。在 CPU 分析里有两个典型用法：统计调度相关函数的调用频率，以及确认某个内核函数是否被调用。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">funccount-bpfcc <span class="hljs-string">&#x27;t:sched:sched_*&#x27;</span></span><br>Tracing 23 functions for &quot;b&#x27;t:sched:sched_*&#x27;&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                    COUNT<br>sched:sched_wakeup                      8234<br>sched:sched_switch                      8120<br>sched:sched_wakeup_new                  14<br>sched:sched_process_exit                3<br></code></pre></td></tr></table></figure>
+<p><code>funccount</code> 的计数在内核的映射表里完成，开销远低于逐事件打印，适合先做一次粗筛，再用 <code>runqlat</code>、<code>cpudist</code> 这类工具深入。</p>
+<p>命令行使用说明如下：</p>
+<figure class="highlight css"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs css">funccount <span class="hljs-selector-attr">[options]</span> <span class="hljs-selector-attr">[-i interval]</span> <span class="hljs-selector-attr">[-d duration]</span> <span class="hljs-selector-tag">pattern</span><br></code></pre></td></tr></table></figure>
+<p>命令行选项包括如下两项：</p>
+<ul>
+<li>-r：使用正则表达式过滤。</li>
+<li>-p PID：仅跟踪给定的进程。</li>
+</ul>
+<p>模式匹配如下所述：</p>
+<ul>
+<li>name 或者 p:name：跟踪内核名称为 name() 的函数。</li>
+<li>lib:name：跟踪用户态 lib 库中的 name() 函数。</li>
+<li>path:name：跟踪用户态 path 路径下的文件中的 name() 函数。</li>
+<li>t:system:name：跟踪系统中的 system:name 跟踪点。</li>
+<li>*：可以匹配任何字符串。</li>
+</ul>
+<h2 id="3-13-softirqs">3.13 softirqs</h2>
+<p>统计软中断处理时长，按向量分别输出直方图。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">softirqs-bpfcc</span><br>Tracing soft irq event time... Hit Ctrl-C to end.<br>^C<br>SOFTIRQ = net_rx<br>     usecs               : count     distribution<br>         0 -&gt; 1          : 1203     |**************************              |<br>         2 -&gt; 3          : 842      |******************                      |<br>         4 -&gt; 7          : 431      |*********                               |<br>         8 -&gt; 15         : 96       |**                                      |<br>        16 -&gt; 31         : 12       |                                        |<br></code></pre></td></tr></table></figure>
+<p>向量名对应软中断类型：<code>net_rx</code> 和 <code>net_tx</code> 是网络收发，<code>block</code> 是块设备完成，<code>timer</code> 和 <code>hrtimer</code> 是定时器，<code>rcu</code> 是 RCU 回调，<code>tasklet</code> 是 tasklet。</p>
+<p>用途是解释&quot;CPU 空闲但延迟高&quot;这类现象：网络流量大时 <code>net_rx</code> 的处理会占用大量时间并推迟进程调度，而 <code>top</code> 里只体现为 <code>si</code> 一列，看不出具体是哪个向量、处理了多久。</p>
+<p>命令行使用说明如下：</p>
+<figure class="highlight inform7"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs inform7">softirqs <span class="hljs-comment">[options]</span> <span class="hljs-comment">[interval <span class="hljs-comment">[count]</span>]</span><br></code></pre></td></tr></table></figure>
+<p>参数选项包括如下几项。</p>
+<ul>
+<li>-d：将 IRQ 时间以直方图显示。</li>
+<li>-T：输出中包含时间戳。</li>
+</ul>
+<p>-d 可以用来分析 IRQ 时间的分布情况，以便识别中断处理中某些耗时很长的情况。</p>
+<h2 id="3-14-hardirqs">3.14 hardirqs</h2>
+<p>统计硬中断处理时长，按 IRQ 分组。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">hardirqs-bpfcc</span><br>Tracing hard irq event time... Hit Ctrl-C to end.<br>^C<br>HARDIRQ = enp0s3<br>     usecs               : count     distribution<br>         0 -&gt; 1          : 2312     |****************************************|<br>         2 -&gt; 3          : 402      |*******                                 |<br></code></pre></td></tr></table></figure>
+<p>硬中断处理本身应该很短，出现长尾通常意味着驱动里有耗时逻辑（比如关闭中断后做大量工作），或者中断风暴。配合 <code>/proc/interrupts</code> 看各 CPU 的中断计数分布，可以判断中断亲和性是否合理——网卡中断全压在一个核上，是单核饱和的常见原因。</p>
+<p>命令行使用说明如下：</p>
+<figure class="highlight inform7"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs inform7">hardirqs <span class="hljs-comment">[options]</span> <span class="hljs-comment">[interval <span class="hljs-comment">[count]</span>]</span><br></code></pre></td></tr></table></figure>
+<ul>
+<li>-d：将 IRQ 时间以直方图显示。</li>
+<li>-T：输出中包含时间戳。</li>
+</ul>
+<p>-d 可以用来分析处理时间的分布情况，找到是否有处理时间超长的情况。</p>
+<h2 id="3-15-llcstat">3.15 llcstat</h2>
+<p>按进程统计最后一级缓存 (LLC) 的引用次数、未命中次数和命中率。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">llcstat-bpfcc</span><br>Running for 10 seconds or Hit Ctrl-C to end.<br>PID      COMM             CPU           REFER          MISS     RATE<br>1234     java             3             4521331        2312     99.9%<br>8123     python3          5             231045         12033    94.8%<br></code></pre></td></tr></table></figure>
+<p>原理是用 PMC 的 <code>cache-references</code> 和 <code>cache-misses</code> 事件做溢出采样，默认每 100 次事件触发一次 BPF 程序，记录当时运行的进程。<code>-c SAMPLE_PERIOD</code> 可以调整采样周期。</p>
+<p>它是第一个把 PMC 用在定时采样之外场景的 BCC 工具：采样点由硬件事件驱动，而不是由时间驱动，因此能把缓存行为和具体进程对应起来。注意采样本身有偏差，未命中次数偶尔可能超过引用次数（未命中是引用的子集，这种情况说明采样噪声偏大），看趋势而不是看单点数字。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+        <a href="/tags/CPU/" class="print-no-link">#CPU</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>利用BPF分析CPU</div>
+      <div>http://example.com/2026/09/16/利用BPF分析CPU/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月16日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/" title="利用BPF分析文件系统">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">利用BPF分析文件系统</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/14/bpftrace/" title="bpftrace">
+                        <span class="hidden-mobile">bpftrace</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

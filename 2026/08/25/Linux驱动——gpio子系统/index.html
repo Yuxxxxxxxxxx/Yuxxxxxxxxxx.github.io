@@ -1,0 +1,1013 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、概述 GPIO（General Purpose Input&#x2F;Output，通用输入输出）子系统是 Linux  内核中用于统一管理 GPIO 引脚的框架。它提供了标准的 API 接口，使得驱动程序可以独立于具体硬件平台操作 GPIO。  控制器抽象：统一的 gpio_chip 接口 引脚复用：与 pinctrl 子系统协作 中断支持：GPIO 线作为中断源 消费者 API：设备驱动获取 GPI">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Linux驱动——gpio子系统">
+<meta property="og:url" content="http://example.com/2026/08/25/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94gpio%E5%AD%90%E7%B3%BB%E7%BB%9F/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、概述 GPIO（General Purpose Input&#x2F;Output，通用输入输出）子系统是 Linux  内核中用于统一管理 GPIO 引脚的框架。它提供了标准的 API 接口，使得驱动程序可以独立于具体硬件平台操作 GPIO。  控制器抽象：统一的 gpio_chip 接口 引脚复用：与 pinctrl 子系统协作 中断支持：GPIO 线作为中断源 消费者 API：设备驱动获取 GPI">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/08/25/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94gpio%E5%AD%90%E7%B3%BB%E7%BB%9F/1.jpeg">
+<meta property="article:published_time" content="2026-08-25T07:43:36.000Z">
+<meta property="article:modified_time" content="2026-10-21T06:29:44.218Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="设备驱动">
+<meta property="article:tag" content="GPIO子系统">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/08/25/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94gpio%E5%AD%90%E7%B3%BB%E7%BB%9F/1.jpeg">
+  
+  
+  
+  <title>Linux驱动——gpio子系统 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="Linux驱动——gpio子系统"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-08-25 15:43" pubdate>
+          星期二, 八月 25日 2026, 3:43 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          3.9k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          33 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Linux驱动——gpio子系统</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、概述</h1>
+<p>GPIO（General Purpose Input/Output，通用输入输出）子系统是 Linux  内核中用于统一管理 GPIO 引脚的框架。它提供了标准的 API 接口，使得驱动程序可以独立于具体硬件平台操作 GPIO。</p>
+<ul>
+<li><strong>控制器抽象</strong>：统一的 gpio_chip 接口</li>
+<li><strong>引脚复用</strong>：与 pinctrl 子系统协作</li>
+<li><strong>中断支持</strong>：GPIO 线作为中断源</li>
+<li><strong>消费者 API</strong>：设备驱动获取 GPIO</li>
+<li><strong>sysfs/chardev</strong>：用户空间访问</li>
+</ul>
+<p><img src="1.jpeg" srcset="/img/loading.gif" lazyload alt></p>
+<h1>二、 组成</h1>
+<p>GPIO 子系统由两个部分组成：</p>
+<ul>
+<li><strong>Pinctrl 子系统</strong>：负责引脚的复用功能配置（将某个引脚配置为 GPIO 功能），同时通过sys文件系统导出了调试信息和应用层控制接口 。</li>
+<li><strong>GPIO 子系统</strong>：负责 GPIO 的方向设置、读写操作， 比如输出电流能力、是否有内部上拉或者下拉，是否有功能复用等参数 。</li>
+</ul>
+<p>使用：</p>
+<figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs">设备树中指定GPIO引脚 → 驱动中获取GPIO → 设置方向 → 读写值 → 释放资源<br></code></pre></td></tr></table></figure>
+<p>要想操作 GPIO 引脚，需要先把所用引脚配置成 GPIO 功能，这个通过 <code>pinctrl</code> 子系统来实现。然后可以根据设置的引脚的方向来读取引脚的值和设置输出值。</p>
+<h1>三、设备树中的描述</h1>
+<p>SoC 内部对于 GPIO 一般都有专门的控制器外设，它直接位于 SoC 的内存空间，通过配置该外设的寄存器，从而控制某个具体的 GPIO：</p>
+<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs dts"><span class="hljs-symbol">gpio0:</span> <span class="hljs-title class_">gpio@e0000000</span> <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">compatible</span> <span class="hljs-operator">=</span> <span class="hljs-string">&quot;vendor,soc-gpio&quot;</span><span class="hljs-punctuation">;</span><br>    <span class="hljs-attr">reg</span> <span class="hljs-operator">=</span> <span class="hljs-params">&lt;<span class="hljs-number">0xe0000000</span> <span class="hljs-number">0x1000</span>&gt;</span><span class="hljs-punctuation">;</span><br>    <span class="hljs-attr">gpio-controller</span><span class="hljs-punctuation">;</span><br>    <span class="hljs-meta">#gpio-cells = &lt;2&gt;;      <span class="hljs-comment">// 使用 2 个 cell</span></span><br>    <span class="hljs-attr">ngpios</span> <span class="hljs-operator">=</span> <span class="hljs-params">&lt;<span class="hljs-number">32</span>&gt;</span><span class="hljs-punctuation">;</span><br>    <span class="hljs-attr">interrupts</span> <span class="hljs-operator">=</span> <span class="hljs-params">&lt;GIC_SPI <span class="hljs-number">42</span> IRQ_TYPE_LEVEL_HIGH&gt;</span><span class="hljs-punctuation">;</span><br>    <span class="hljs-attr">interrupt-controller</span><span class="hljs-punctuation">;</span>    <span class="hljs-comment">// 同时是中断控制器</span><br>    <span class="hljs-meta">#interrupt-cells = &lt;2&gt;;</span><br><span class="hljs-punctuation">&#125;;</span><br><br><span class="hljs-comment">// 引用 GPIO 的设备</span><br><span class="hljs-symbol">led:</span> <span class="hljs-title class_">led</span> <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">compatible</span> <span class="hljs-operator">=</span> <span class="hljs-string">&quot;gpio-leds&quot;</span><span class="hljs-punctuation">;</span><br><span class="hljs-symbol">    led0:</span> <span class="hljs-title class_">green</span> <span class="hljs-punctuation">&#123;</span><br>        <span class="hljs-attr">gpios</span> <span class="hljs-operator">=</span> <span class="hljs-variable">&amp;gpio0</span> <span class="hljs-number">12</span> GPIO_ACTIVE_LOW<span class="hljs-punctuation">;</span><br>        <span class="hljs-attr">default-state</span> <span class="hljs-operator">=</span> <span class="hljs-string">&quot;on&quot;</span><span class="hljs-punctuation">;</span><br>    <span class="hljs-punctuation">&#125;;</span><br><span class="hljs-symbol">    led1:</span> <span class="hljs-title class_">red</span> <span class="hljs-punctuation">&#123;</span><br>        <span class="hljs-attr">gpios</span> <span class="hljs-operator">=</span> <span class="hljs-variable">&amp;gpio0</span> <span class="hljs-number">13</span> GPIO_ACTIVE_LOW<span class="hljs-punctuation">;</span><br>    <span class="hljs-punctuation">&#125;;</span><br><span class="hljs-punctuation">&#125;;</span><br></code></pre></td></tr></table></figure>
+<p>在自己的设备节点中使用 gpios 或 <code>&lt;name&gt;-gpios</code> 属性：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs ini"><span class="hljs-attr">led-gpios</span> = &lt;&amp;gpio1 <span class="hljs-number">5</span> GPIO_ACTIVE_HIGH&gt;<span class="hljs-comment">;</span><br><span class="hljs-attr">key-gpios</span> = &lt;&amp;gpio2 <span class="hljs-number">3</span> GPIO_ACTIVE_LOW&gt;<span class="hljs-comment">;</span><br></code></pre></td></tr></table></figure>
+<ul>
+<li>第一个 cell：引脚在组内的编号（从 0 开始）。</li>
+<li>第二个 cell：标志位，如电平有效性。</li>
+</ul>
+<blockquote>
+<p><strong>GPIO 线名称</strong>：在设备节点中使用 <code>name-gpios</code> 属性（如 <code>reset-gpios</code>），消费者调用 <code>devm_gpiod_get(dev, &quot;reset&quot;, ...)</code> 时自动匹配。gpiolib 也支持 <code>gpio-line-names</code> 属性为每个 GPIO 指定名称。</p>
+</blockquote>
+<h1>四、在驱动中操作 GPIO</h1>
+<h2 id="4-1-核心实现">4.1 核心实现</h2>
+<p>gpio 子系统的实现源码在 <code>drivers/gpio</code> 文件夹下，主要文件有：</p>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>devres.c</td>
+<td>针对 gpio api 增加的 devres 机制的支持</td>
+</tr>
+<tr>
+<td>gpiolib.c</td>
+<td>gpio 子系统的核心实现</td>
+</tr>
+<tr>
+<td>gpiolib-of.c</td>
+<td>对设备树的支持</td>
+</tr>
+<tr>
+<td>gpiolib-acpi.c</td>
+<td>和 acpi 相关，不分析</td>
+</tr>
+<tr>
+<td>gpio-xxx.c</td>
+<td>根据平台的不同，所对应的 gpio 控制</td>
+</tr>
+</tbody>
+</table>
+<p>GPIO 子系统有两套接口：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">体系</th>
+<th style="text-align:left">头文件</th>
+<th style="text-align:left">代表结构</th>
+<th style="text-align:left">函数前缀</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">描述符体系</td>
+<td style="text-align:left"><code>&lt;linux/gpio/consumer.h&gt;</code></td>
+<td style="text-align:left"><code>gpio_desc</code></td>
+<td style="text-align:left"><code>gpiod_</code></td>
+<td style="text-align:left">推荐使用，与设备树结合好</td>
+</tr>
+<tr>
+<td style="text-align:left">传统体系</td>
+<td style="text-align:left"><code>&lt;linux/gpio.h&gt;</code></td>
+<td style="text-align:left">整数引脚号</td>
+<td style="text-align:left"><code>gpio_</code></td>
+<td style="text-align:left">需要知道具体引脚号，移植性差</td>
+</tr>
+</tbody>
+</table>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 1.获取GPIO</span><br>gpiod_get;<br>gpiod_get_index;<br>gpiod_get_array;<br>devm_gpiod_get;<br>devm_gpiod_get_index;<br>devm_gpiod_get_array;<br><br><span class="hljs-comment">// 2.设置方向</span><br>gpiod_direction_input;<br>gpiod_direction_output;<br><br><span class="hljs-comment">// 3.读值、写值</span><br>gpiod_get_value;<br>gpiod_set_value;<br><br><span class="hljs-comment">// 4. 设为中断（如果必要）</span><br>request_irq(gpiod_to_irq(gpio_desc)...); <span class="hljs-comment">//将gpio转为对应的irq，然后注册该irq的中断handler</span><br>    <br><span class="hljs-comment">// 5.释放GPIO</span><br>gpiod_put;<br>gpiod_put_array;<br>devm_gpiod_put;<br>devm_gpiod_put_array;<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>前缀为&quot;<code>devm_</code>&quot;的含义是设备资源管理，这是一种自动释放资源的机制。</p>
+<p><strong>思想：</strong>“资源是属于设备的，设备不存在时资源就可以自动释放”。</p>
+<p>**背景：**在 Linux 驱动开发过程中，先申请了 GPIO，再申请内存，如果内存申请失败，那么在返回之前就需要先释放 GPIO 资源。如果使用的是 devm 相关函数，在内存申请失败时可以直接返回，设备的销毁函数会自动地释放已经申请了的 GPIO 资源。</p>
+<p>因此，建议使用 devm 相关函数操作 GPIO。</p>
+</blockquote>
+<h2 id="4-2-gpio-api">4.2 gpio api</h2>
+<p>使用基于描述符的接口时，GPIO 被作为一个描述符来使用。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/gpio/consumer.h&gt;</span></span><br><span class="hljs-comment">// 更多相关的说明可以参考 Documentation/gpio/consumer.txt</span><br></code></pre></td></tr></table></figure>
+<h3 id="4-2-1-获取一个或一组-GPIO">4.2.1 获取一个或一组 GPIO</h3>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-keyword">struct</span> gpio_desc * <span class="hljs-title function_">gpiod_get</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev, </span><br><span class="hljs-params">                             <span class="hljs-type">const</span> <span class="hljs-type">char</span> *con_id,</span><br><span class="hljs-params">                             <span class="hljs-keyword">enum</span> gpiod_flags flags)</span>;<br><br><span class="hljs-comment">/*</span><br><span class="hljs-comment">在允许GPIO不存在时，可以使用gpiod_get_optional()和gpiod_get_index_optional()函数。</span><br><span class="hljs-comment">这两个函数在没有成功分配到GPIO的时候返回NULL而不是-ENOENT。</span><br><span class="hljs-comment">*/</span><br><span class="hljs-keyword">struct</span> gpio_desc * <span class="hljs-title function_">gpiod_get_optional</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev,</span><br><span class="hljs-params">                                      <span class="hljs-type">const</span> <span class="hljs-type">char</span> *con_id,</span><br><span class="hljs-params">                                      <span class="hljs-keyword">enum</span> gpiod_flags flags)</span>;<br><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">gpio_descs</span> &#123;</span><br>    <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> ndescs; <span class="hljs-comment">// 数量</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">gpio_desc</span> *<span class="hljs-title">desc</span>[];</span> <span class="hljs-comment">// 每一个 desc 的情况</span><br>&#125;<br><span class="hljs-comment">// 返回gpio_descs 注意：不是 gpio_desc</span><br><span class="hljs-keyword">struct</span> gpio_descs * <span class="hljs-title function_">gpiod_get_array</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev,</span><br><span class="hljs-params">                                    <span class="hljs-type">const</span> <span class="hljs-type">char</span> *con_id,</span><br><span class="hljs-params">                                    <span class="hljs-keyword">enum</span> gpiod_flags flags)</span>;<br><br><span class="hljs-comment">/*多个Pin时需要附带index参数。*/</span><br><span class="hljs-keyword">struct</span> gpio_desc * <span class="hljs-title function_">gpiod_get_index</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev,</span><br><span class="hljs-params">                                   <span class="hljs-type">const</span> <span class="hljs-type">char</span> *con_id, </span><br><span class="hljs-params">                                   <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> idx,</span><br><span class="hljs-params">                                   <span class="hljs-keyword">enum</span> gpiod_flags flags)</span>;<br><br><span class="hljs-keyword">struct</span> gpio_desc * <span class="hljs-title function_">gpiod_get_index_optional</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev,</span><br><span class="hljs-params">                                            <span class="hljs-type">const</span> <span class="hljs-type">char</span> *con_id,</span><br><span class="hljs-params">                                            <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> index,</span><br><span class="hljs-params">                                            <span class="hljs-keyword">enum</span> gpiod_flags flags)</span>;<br><br><span class="hljs-keyword">struct</span> gpio_desc * <span class="hljs-title function_">devm_gpiod_get</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev, <span class="hljs-type">const</span> <span class="hljs-type">char</span> *con_id,</span><br><span class="hljs-params">                                  <span class="hljs-keyword">enum</span> gpiod_flags flags)</span>;<br><br><span class="hljs-keyword">struct</span> gpio_desc * <span class="hljs-title function_">devm_gpiod_get_index</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev,</span><br><span class="hljs-params">                                        <span class="hljs-type">const</span> <span class="hljs-type">char</span> *con_id,</span><br><span class="hljs-params">                                        <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> idx,</span><br><span class="hljs-params">                                        <span class="hljs-keyword">enum</span> gpiod_flags flags)</span>;<br></code></pre></td></tr></table></figure>
+<p>**描述：**必须通过调用<code>gpiod_get()</code>函数族来获取对应的描述符。</p>
+<p><strong>参数解析：</strong></p>
+<ul>
+<li>
+<p>con_id：字符串类型，即 GPIO 的名字；</p>
+<ul>
+<li>
+<p>例如：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// simple.c:</span><br>ctx-&gt;cd_gpio = devm_gpiod_get_optional(dev, <span class="hljs-string">&quot;cd&quot;</span>, <span class="hljs-number">0</span>);<br></code></pre></td></tr></table></figure>
+<p>在使用 SD 卡驱动的主 dts 就有 cd pin 的定义：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// xxx.dts:</span><br>	cd-gpios = &lt;&amp;gpio2 <span class="hljs-number">12</span> GPIO_ACTIVE_LOW&gt;;<br></code></pre></td></tr></table></figure>
+</li>
+</ul>
+</li>
+</ul>
+<blockquote>
+<p>一般需要查看设备树中的定义。除此之外，我们还可以在设备树文件里添加参数（<code>GPIO_ACTIVE_LOW</code>、<code>GPIO_OPEN_DRAIN</code>、<code>GPIO_OPEN_SOURCE</code>）来触发该接口内部设置 gpio，具体的参数格式和具体的 gpio chip driver 有关，一般可以在 <code>Documentation/devicetree/bindings/gpio</code> 里找到对应平台的方法。</p>
+</blockquote>
+<ul>
+<li>
+<p>index：逻辑下标。将一个 GPIO 设备（DESC）下的多个 Pin 看成一个数组，此时 index 是数组成员下标。</p>
+<ul>
+<li>
+<p>比如<code>gpio</code>如下定义：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs c">led-gpios = &lt;&amp;gpio <span class="hljs-number">15</span> GPIO_ACTIVE_HIGH&gt;, <span class="hljs-comment">/* red */</span><br>    		&lt;&amp;gpio <span class="hljs-number">16</span> GPIO_ACTIVE_HIGH&gt;, <span class="hljs-comment">/* green */</span><br>    		&lt;&amp;gpio <span class="hljs-number">17</span> GPIO_ACTIVE_HIGH&gt;; <span class="hljs-comment">/* blue */</span><br></code></pre></td></tr></table></figure>
+<p>如果 index 是 0，那么对应的就是 gpio 15；如果 index 是 1，那么对应就是 gpio 16，以此类推。</p>
+</li>
+</ul>
+</li>
+<li>
+<p>flags：用于可选地指定 GPIO 的方向和初始值，它的值可以是：</p>
+<ul>
+<li><code>GPIOD_ASIS</code> 或 0 表示根本不初始化 GPIO。需要随后使用专门的函数设置方向</li>
+<li><code>GPIOD_IN</code> 初始化 GPIO 作为输入。</li>
+<li><code>GPIOD_OUT_LOW</code> 将 GPIO 初始化为输出，值为 0。</li>
+<li><code>GPIOD_OUT_HIGH</code> 将 GPIO 初始化为输出，值为 1。</li>
+<li><code>GPIOD_OUT_LOW_OPEN_DRAIN</code> 与 GPIOD_OUT_LOW 相同，但强制以开漏的方式使用</li>
+<li><code>GPIOD_OUT_HIGH_OPEN_DRAIN</code> 与 GPIOD_OUT_HIGH 相同，但强制以开漏的方式使用</li>
+</ul>
+<blockquote>
+<p>最后两个标志用于必须开漏方式的情况，比如 GPIO 被用作 I2C 时，如果该 GPIO 尚未在映射（参见board.txt）中被配置为开漏方式，将被强制配置为开漏方式并给出 WARNING。</p>
+</blockquote>
+</li>
+</ul>
+<p>**返回值：**成功返回一个GPIO描述符；失败返回错误编码，可以使用<code>IS_ERR()</code>进行检查错误原因。</p>
+<ul>
+<li>返回 -ENOENT 只会发生在当且仅当没有为设备/功能/索引三元组成功分配 GPIO 的时候。</li>
+<li>其他错误代码用于已成功分配 GPIO，但在试图获得它的时候发生了错误的情况：这可以用于区分错误原因是可选 GPIO 参数错误还是 GPIO 缺失这两种情况。</li>
+</ul>
+<h3 id="4-2-2-释放">4.2.2 释放</h3>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">gpiod_put</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> gpio_desc *desc)</span>;<br><span class="hljs-type">void</span> <span class="hljs-title function_">gpiod_put_array</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> gpio_descs *descs)</span>; <span class="hljs-comment">// 对应 get*array</span><br><br><span class="hljs-type">void</span> <span class="hljs-title function_">devm_gpiod_put</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev, <span class="hljs-keyword">struct</span> gpio_desc *desc)</span>;<br><span class="hljs-type">void</span> <span class="hljs-title function_">devm_gpiod_put_array</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> device *dev, <span class="hljs-keyword">struct</span> gpio_descs *descs)</span>;<br></code></pre></td></tr></table></figure>
+<p>**描述：**释放之前通过get获取的GPIO描述符</p>
+<p>**注意：**在释放之后，严格禁止使用被释放的描述符；也不允许在使用 <code>gpiod_get_array()</code> 获取的数组中单独使用 <code>gpiod_put()</code> 释放描述符。</p>
+<h3 id="4-2-3-设置方向">4.2.3 设置方向</h3>
+<p>GPIO 没有默认方向。因此，使用 GPIO 前必须首先设置其方向，否则将导致未定义的行为</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 设置GPIO为输入还是输出</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_direction_input</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> gpio_desc *desc)</span>;<br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_direction_output</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> gpio_desc *desc, <span class="hljs-type">int</span> value)</span>;<br><br><span class="hljs-comment">// 查询GPIO的当前方向：返回0表示输出，1表示输入，或错误代码（如果出错）</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_get_direction</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-keyword">struct</span> gpio_desc *desc)</span>;<br></code></pre></td></tr></table></figure>
+<p>**描述：**使用设备驱动必须首先确定 GPIO 的方向。如果在调用 <code>gpiod_get* ()</code> 时，flag 指定了 <code>nodirection</code>，就可以调用上面的某个 <code>gpiod_direction_*()</code> 函数来设置方向：</p>
+<p><strong>参数解析：</strong></p>
+<ul>
+<li>value：对于输出 GPIO，提供的值将成为初始输出值；用于避免系统启动期间的信号故障。</li>
+</ul>
+<p>**返回值：**成功返回值为零，否则返回值为负的错误代码。</p>
+<blockquote>
+<p>该返回值应该被检查，因为之后获取/设置 GPIO 引脚值 <code>get/set</code> 调用不会返回错误，所以错误的配置是有可能的。您通常应该在任务上下文进行这些调用。但是，对于自旋锁安全（Spinlock-Safe）的 GPIO，可以作为板级设置初期的一部分，在启用任务之前使用它们。</p>
+</blockquote>
+<h3 id="4-2-4-使用单个-GPIO">4.2.4 使用单个 GPIO</h3>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">/* </span><br><span class="hljs-comment">Spinlock-Safe的GPIO访问 </span><br><span class="hljs-comment">	意义：如果操作GPIO可能导致sleep，那么同步机制不能采用spinlock，因为spinlock要求不能sleep</span><br><span class="hljs-comment">*/</span><br><br><span class="hljs-comment">// 读取输出引脚的值时，返回的值应该是引脚上的值。由于包括开漏信号和输出延迟在内的问题，它并不总是匹配指定的输出值。</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_get_value</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-keyword">struct</span> gpio_desc *desc)</span>;<br><br><span class="hljs-type">void</span> <span class="hljs-title function_">gpiod_set_value</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> gpio_desc *desc, <span class="hljs-type">int</span> value)</span>;<br></code></pre></td></tr></table></figure>
+<p>**描述：**大多数 GPIO 控制器可通过存储器读/写指令访问。在不能睡眠的环境下调用。</p>
+<blockquote>
+<p>不能睡眠的环境：内部hard（非线程的）IRQ handler、类似的上下文中完成的操作（即原子操作中）。</p>
+</blockquote>
+<p><strong>参数解析：</strong></p>
+<ul>
+<li>value：布尔值，零为低，非零为高。</li>
+</ul>
+<p>**返回值：**get/set 调用不会返回错误，因为“无效的 GPIO”应该在这之前就从<code>gpiod_direction_*()</code>中得知。</p>
+<blockquote>
+<p>但请注意，并非所有平台都可以读取输出引脚的值；对于那些不能读取的平台，函数永远返回零。另外，使用这些函数访问需要睡眠才能安全访问的 GPIO（见下文）是错误的操作。</p>
+</blockquote>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">/* 允许睡眠的GPIO访问 */</span><br><br><span class="hljs-comment">// 判断是否允许睡眠：返回非零 代表 可以睡眠：</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_cansleep</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-keyword">struct</span> gpio_desc *desc)</span>;<br><br><span class="hljs-comment">// 获取、设置GPIO的值。</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_get_value_cansleep</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-keyword">struct</span> gpio_desc * desc)</span>;<br><span class="hljs-type">void</span> <span class="hljs-title function_">gpiod_set_value_cansleep</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> gpio_desc * desc，<span class="hljs-type">int</span> value)</span>;<br></code></pre></td></tr></table></figure>
+<p>**描述：**有些 GPIO 控制器必须使用基于消息的总线（如 I2C 或 SPI）访问。读取或写入这些 GPIO 值的命令需要等待到达队列的头部以传输命令并获得其响应。这样就需要允许睡眠，导致这类 GPIO 的访问不能在内部 IRQ 处理程序内（原子上下文）完成。</p>
+<p>访问这样的 GPIO 需要一个可以休眠的上下文，例如一个 threaded IRQ 处理程序，并且必须使用上述访问函数访问函数（而不是没有带 <code>cansleep()</code>后缀的）。</p>
+<p>除了可以睡眠，无法在 hardIRQ 处理程序访问的特点以外，这些调用与 Spinlock-Safe 的调用相同。</p>
+<h3 id="4-2-5-使用一组GPIO">4.2.5 使用一组GPIO</h3>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 获取值</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_get_array_value</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> array_size,</span><br><span class="hljs-params">		<span class="hljs-keyword">struct</span> gpio_desc **desc_array,</span><br><span class="hljs-params">		<span class="hljs-type">int</span> *value_array)</span>;<br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_get_raw_array_value</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> array_size,</span><br><span class="hljs-params">		<span class="hljs-keyword">struct</span> gpio_desc **desc_array,</span><br><span class="hljs-params">		<span class="hljs-type">int</span> *value_array)</span>;<br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_get_array_value_cansleep</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> array_size,</span><br><span class="hljs-params">		<span class="hljs-keyword">struct</span> gpio_desc **desc_array,</span><br><span class="hljs-params">		<span class="hljs-type">int</span> *value_array)</span>;<br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_get_raw_array_value_cansleep</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> array_size,</span><br><span class="hljs-params">		<span class="hljs-keyword">struct</span> gpio_desc **desc_array,</span><br><span class="hljs-params">		<span class="hljs-type">int</span> *value_array)</span>;<br><br><span class="hljs-comment">// 设置值</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">gpiod_set_array_value</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> array_size,</span><br><span class="hljs-params">		<span class="hljs-keyword">struct</span> gpio_desc **desc_array,</span><br><span class="hljs-params">		<span class="hljs-type">int</span> *value_array)</span>;<br><span class="hljs-type">void</span> <span class="hljs-title function_">gpiod_set_raw_array_value</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> array_size,</span><br><span class="hljs-params">		<span class="hljs-keyword">struct</span> gpio_desc **desc_array,</span><br><span class="hljs-params">		<span class="hljs-type">int</span> *value_array)</span>;<br><span class="hljs-type">void</span> <span class="hljs-title function_">gpiod_set_array_value_cansleep</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> array_size,</span><br><span class="hljs-params">		<span class="hljs-keyword">struct</span> gpio_desc **desc_array,</span><br><span class="hljs-params">		<span class="hljs-type">int</span> *value_array)</span>;<br><span class="hljs-type">void</span> <span class="hljs-title function_">gpiod_set_raw_array_value_cansleep</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> array_size,</span><br><span class="hljs-params">		<span class="hljs-keyword">struct</span> gpio_desc **desc_array,</span><br><span class="hljs-params">		<span class="hljs-type">int</span> *value_array)</span>;<br></code></pre></td></tr></table></figure>
+<p>**描述：**如果相应的芯片驱动器支持，这些函数将尝试同时访问属于同一存储体或芯片的 GPIO。在这种情况下，可以预期显著改善的性能。如果无法同时访问，GPIO 将按顺序访问。用来获取、设置 GPIO 的值。</p>
+<p><strong>参数解析：</strong></p>
+<ul>
+<li>array_size - 数组元素的数量</li>
+<li>desc_array - GPIO 描述符数组，可以是任意一组 GPIO</li>
+</ul>
+<blockquote>
+<p>如何理解“任意”：</p>
+<p>我们可以先使用 <code>gpiod_get()</code> 和 <code>gpiod_get_array()</code> 的任意组合来获得描述符后，放入一个我们自己构建数组中，再将其传递给上述函数）。</p>
+<p>同时，如果为了获得最佳性能，属于同一芯片的 GPIO 应该在描述符数组中是连续的。</p>
+</blockquote>
+<ul>
+<li>value_array - 存储 GPIO 值（get）的数组或要分配给 GPIO 的值数组（set）</li>
+</ul>
+<p><strong>返回值：</strong></p>
+<ul>
+<li><code>gpiod_get_array_value()</code> 及其变体成功时返回 0，错误返回负数。</li>
+<li><code>gpiod_get_value()</code> 在成功传递 GPIO 值时返回 0 或 1。使用数组函数时，GPIO 值存储在 value_array 中，而不是作为返回值传回。</li>
+</ul>
+<p><strong>例：</strong></p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">gpio_descs</span> *<span class="hljs-title">my_gpio_descs</span> =</span> gpiod_get_array(...);<br><br><span class="hljs-keyword">if</span>(!my_gpio_descs) <br>    <span class="hljs-keyword">return</span> ERROR...<br>    <br>gpiod_set_array_value(my_gpio_descs-&gt;ndescs, my_gpio_descs-&gt;desc,<br>		my_gpio_values);<br></code></pre></td></tr></table></figure>
+<h3 id="4-2-6-配置中断（可选）">4.2.6 配置中断（可选）</h3>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_to_irq</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-keyword">struct</span> gpio_desc *desc)</span>;<br></code></pre></td></tr></table></figure>
+<p>**描述：**获取与给定 GPIO 相对应的 IRQ 编号。</p>
+<p>**返回值：**返回 IRQ 编号或负的 errno 代码（很可能是因为该特定 GPIO 不能用作 IRQ）。</p>
+<p><strong>注意：</strong></p>
+<ul>
+<li>使用未使用 <code>gpiod_direction_input()</code> 设置为输入的 GPIO，或者使用最初不是来自 <code>gpiod_to_irq()</code> 的 IRQ 编号，是错误的操作。</li>
+<li><code>gpiod_to_irq()</code> 不允许休眠。</li>
+</ul>
+<p>从 <code>gpiod_to_irq()</code> 返回的非错误值可以传递给 <code>request_irq()</code> 或 <code>free_irq()</code>。</p>
+<blockquote>
+<p>它们通常通过特定于板的初始化代码存储到平台设备的 IRQ 资源中。</p>
+<p>注意，IRQ 触发选项是 IRQ 接口的一部分，例如， IRQF_TRIGGER_FALLING。</p>
+</blockquote>
+<figure class="highlight perl"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs perl">设备：request_ir<span class="hljs-string">q(gpiod_to_irq(desc)</span>)<br>                                      ↓<br>                                 gpio_irq_chip<br>                                 GPIO IRQ 控制器<br>                                      ↓ child_to_parent_hwirq<br>                                 父中断控制器<br>                                  GIC / APIC<br>                                      ↓<br>                                  CPU 中断处理<br></code></pre></td></tr></table></figure>
+<p>中断类型：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">类型</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>IRQ_TYPE_EDGE_RISING</code></td>
+<td style="text-align:left">上升沿触发</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>IRQ_TYPE_EDGE_FALLING</code></td>
+<td style="text-align:left">下降沿触发</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>IRQ_TYPE_EDGE_BOTH</code></td>
+<td style="text-align:left">双沿触发</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>IRQ_TYPE_LEVEL_HIGH</code></td>
+<td style="text-align:left">高电平触发</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>IRQ_TYPE_LEVEL_LOW</code></td>
+<td style="text-align:left">低电平触发</td>
+</tr>
+</tbody>
+</table>
+<h3 id="4-2-7-导出到应用空间（可选）">4.2.7 导出到应用空间（可选）</h3>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs c">drivers/gpio/gpiolib.c<br><br><span class="hljs-comment">/**</span><br><span class="hljs-comment"> * gpiod_export - export a GPIO through sysfs</span><br><span class="hljs-comment"> * @gpio: gpio to make available, already requested</span><br><span class="hljs-comment"> * @direction_may_change: true if userspace may change gpio direction</span><br><span class="hljs-comment"> * Context: arch_initcall or later</span><br><span class="hljs-comment"> *</span><br><span class="hljs-comment"> * When drivers want to make a GPIO accessible to userspace after they</span><br><span class="hljs-comment"> * have requested it -- perhaps while debugging, or as part of their</span><br><span class="hljs-comment"> * public interface -- they may use this routine.  If the GPIO can</span><br><span class="hljs-comment"> * change direction (some can&#x27;t) and the caller allows it, userspace</span><br><span class="hljs-comment"> * will see &quot;direction&quot; sysfs attribute which may be used to change</span><br><span class="hljs-comment"> * the gpio&#x27;s direction.  A &quot;value&quot; attribute will always be provided.</span><br><span class="hljs-comment"> *</span><br><span class="hljs-comment"> * Returns zero on success, else an error.</span><br><span class="hljs-comment"> */</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">gpiod_export</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> gpio_desc *desc, <span class="hljs-type">bool</span> direction_may_change)</span><br></code></pre></td></tr></table></figure>
+<blockquote>
+<p><code>gpiod_export</code>提供了用户层的访问，主要用于驱动工程师调试或者应用程序控制。</p>
+</blockquote>
+<p>**描述：**将该 gpio 的信息通过 sys 文件系统导出，这样应用层可以直接查看状态、设置状态等。</p>
+<p><strong>参数解析：</strong></p>
+<ul>
+<li>direction_may_change： 用来标记这个 gpio 的输入输出方向是否可以改变。</li>
+</ul>
+<blockquote>
+<p>如果该 gpio 已经设置了输入或者输出，那么它的 <code>direction_may_change</code> 为 false。</p>
+</blockquote>
+<h3 id="4-2-8-兼容">4.2.8 兼容</h3>
+<p>旧的 GPIO 系统使用基于标号的结构而不是基于描述符。可以使用如下两个函数进行相互转换：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">int</span> <span class="hljs-title function_">desc_to_gpio</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-keyword">struct</span> gpio_desc *desc)</span>;<br><span class="hljs-keyword">struct</span> gpio_desc *<span class="hljs-title function_">gpio_to_desc</span><span class="hljs-params">(<span class="hljs-type">unsigned</span> gpio)</span>;<br></code></pre></td></tr></table></figure>
+<p>注意：不能使用一套 API 的方法释放另一套 API 获取的设备。</p>
+<h1>五、gpio_chip</h1>
+<p><code>gpio_chip</code> 用于统一抽象 GPIO 控制器的操作接口，让上层和 gpiolib 不需要关心底层寄存器实现，硬件上 SoC 中每个 GPIO 控制器，在驱动中都需要创建一个 <code>gpio_chip</code> 实例进行注册：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">gpio_chip</span> &#123;</span><br>	<span class="hljs-type">const</span> <span class="hljs-type">char</span>		*label;         <span class="hljs-comment">// 控制器名称</span><br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span>		*<span class="hljs-title">parent</span>;</span>        <span class="hljs-comment">// 对应 platform/device</span><br>    <span class="hljs-comment">// 在驱动中申请/释放 GPIO 的回调</span><br>	<span class="hljs-type">int</span>			(*request)(<span class="hljs-keyword">struct</span> gpio_chip *chip, <span class="hljs-type">unsigned</span> offset); <br>	<span class="hljs-type">void</span>			(*<span class="hljs-built_in">free</span>)(<span class="hljs-keyword">struct</span> gpio_chip *chip, <span class="hljs-type">unsigned</span> offset);<br>    <span class="hljs-comment">//设置某个 GPIO 为输入的函数</span><br>	<span class="hljs-type">int</span>			(*direction_input)(<span class="hljs-keyword">struct</span> gpio_chip *chip, <span class="hljs-type">unsigned</span> offset);<br>    <span class="hljs-comment">//设置 GPIO 为输出并写初值</span><br>	<span class="hljs-type">int</span>			(*direction_output)(<span class="hljs-keyword">struct</span> gpio_chip *chip, <span class="hljs-type">unsigned</span> offset, <span class="hljs-type">int</span> value);<br>    <span class="hljs-comment">// 读取 GPIO 电平</span><br>	<span class="hljs-type">int</span>			(*get)(<span class="hljs-keyword">struct</span> gpio_chip *chip, <span class="hljs-type">unsigned</span> offset);<br>    <span class="hljs-comment">// 写 GPIO 电平</span><br>	<span class="hljs-type">void</span>			(*<span class="hljs-built_in">set</span>)(<span class="hljs-keyword">struct</span> gpio_chip *chip, <span class="hljs-type">unsigned</span> offset, <span class="hljs-type">int</span> value);<br>    <span class="hljs-comment">// 将某GPIO映射成中断号</span><br>    <span class="hljs-type">int</span>			(*to_irq)(<span class="hljs-keyword">struct</span> gpio_chip *gc, <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> offset);<br>	<span class="hljs-type">int</span>			ngpio;          <span class="hljs-comment">// 该控制器管理的 GPIO 数量</span><br>	<span class="hljs-type">unsigned</span> <span class="hljs-type">long</span>		base;           <span class="hljs-comment">// 起始全局编号（legacy 用）</span><br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">module</span>		*<span class="hljs-title">owner</span>;</span>         <span class="hljs-comment">// 所属模块</span><br>    ...<br>&#125;;<br></code></pre></td></tr></table></figure>
+<p>调用链：</p>
+<figure class="highlight erlang"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs erlang"><span class="hljs-function"><span class="hljs-title">gpiod_set_value</span><span class="hljs-params">(desc, <span class="hljs-number">1</span>)</span></span><br><span class="hljs-function">    ↓</span><br><span class="hljs-function"><span class="hljs-title">gpiod_set_raw_value</span><span class="hljs-params">()</span></span><br><span class="hljs-function">    ↓</span><br><span class="hljs-function"><span class="hljs-title">chip</span> = <span class="hljs-title">desc</span>-&gt;</span>chip;<br>chip-&gt;set(chip, offset, <span class="hljs-number">1</span>)   ← 调用具体 SoC 驱动实现<br>    ↓<br><span class="hljs-function"><span class="hljs-title">imx_gpio_set</span><span class="hljs-params">()</span> / <span class="hljs-title">stm32_gpio_set</span><span class="hljs-params">()</span> / ...</span><br><span class="hljs-function">    ↓</span><br><span class="hljs-function">写硬件寄存器（GPIO<span class="hljs-title">x_ODR</span>）</span><br></code></pre></td></tr></table></figure>
+<p>关键回调：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">回调</th>
+<th style="text-align:left">说明</th>
+<th style="text-align:left">必须</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>request()</code></td>
+<td style="text-align:left">请求引脚时调用（使能时钟/电源）</td>
+<td style="text-align:left">可选</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>free()</code></td>
+<td style="text-align:left">释放引脚时调用</td>
+<td style="text-align:left">可选</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>get_direction()</code></td>
+<td style="text-align:left">返回方向：0=输出，1=输入</td>
+<td style="text-align:left">推荐</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>direction_input()</code></td>
+<td style="text-align:left">设置为输入</td>
+<td style="text-align:left">双向芯片必须</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>direction_output()</code></td>
+<td style="text-align:left">设置为输出</td>
+<td style="text-align:left">双向芯片必须</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>get()</code></td>
+<td style="text-align:left">读取引脚值</td>
+<td style="text-align:left">必须</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>set()</code></td>
+<td style="text-align:left">设置引脚值</td>
+<td style="text-align:left">必须</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>to_irq()</code></td>
+<td style="text-align:left">GPIO 编号转 IRQ 编号</td>
+<td style="text-align:left">支持中断时必须</td>
+</tr>
+</tbody>
+</table>
+<h1>六、gpiolib</h1>
+<p>GPIO 核心层的名字叫 <code>gpiolib</code>，管理所有 GPIO 控制器的注册、描述符分配和请求处理，作用：</p>
+<ul>
+<li>向下为 gpio chip driver 提供注册 struct gpio_chip 的接口：gpiochip_xxx()</li>
+<li>向上为 gpio consumer driver 提供引用 gpio 的接口：gpiod_xxx()</li>
+<li>实现字符设备的功能</li>
+<li>注册 sysfs</li>
+</ul>
+<figure class="highlight q"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs q">一个 GPIO 控制器驱动注册一个 gpio_chip<br>      ↓<br>gpiolib 会为其创建一个 gpio_device（对应一个 /<span class="hljs-built_in">dev</span>/gpiochipX）<br>      ↓<br>gpio_device 内部维护一个 gpio_desc 数组（每个引脚一个 <span class="hljs-built_in">desc</span>）<br>      ↓<br>驱动或子系统通过 gpio_desc 来操作具体引脚<br></code></pre></td></tr></table></figure>
+<p>控制器注册：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 注册 GPIO 控制器</span><br>gpiochip_add_data(&amp;my_chip, private_data);<br><br><span class="hljs-comment">// 设备管理版本（设备移除时自动注销）</span><br>devm_gpiochip_add_data(dev, &amp;my_chip, private_data);<br><br><span class="hljs-comment">// 注销</span><br>gpiochip_remove(&amp;my_chip);<br></code></pre></td></tr></table></figure>
+<p>gpio_device：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 内部结构，gpiolib 为每个 gpio_chip 创建</span><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">gpio_device</span> &#123;</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">gpio_chip</span> *<span class="hljs-title">chip</span>;</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">device</span> <span class="hljs-title">dev</span>;</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">cdev</span> <span class="hljs-title">chrdev</span>;</span>          <span class="hljs-comment">// 字符设备</span><br>    <span class="hljs-type">int</span> base;                     <span class="hljs-comment">// 全局 GPIO 基址</span><br>    <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> ngpio;<br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">fwnode_handle</span> *<span class="hljs-title">fwnode</span>;</span><br>    <span class="hljs-comment">// ...</span><br>&#125;;<br><br><span class="hljs-comment">// 在 /sys/bus/gpio/devices/ 下可见</span><br><span class="hljs-comment">// 在 /dev/gpiochipN 可访问（字符设备）</span><br></code></pre></td></tr></table></figure>
+<p>gpio_desc（GPIO 描述符）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 内部结构，代表一根 GPIO 线</span><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">gpio_desc</span> &#123;</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">gpio_device</span> *<span class="hljs-title">gdev</span>;</span><br>    <span class="hljs-type">const</span> <span class="hljs-type">char</span> *label;<br>    <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> flags;<br>    <span class="hljs-comment">// ... 断言状态、查找标志等</span><br>&#125;;<br><br><span class="hljs-comment">// 通过 gpiod_get() 获取，不再使用全局编号</span><br></code></pre></td></tr></table></figure>
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/GPIO%E5%AD%90%E7%B3%BB%E7%BB%9F/" class="category-chain-item">GPIO子系统</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="print-no-link">#设备驱动</a>
+      
+        <a href="/tags/GPIO%E5%AD%90%E7%B3%BB%E7%BB%9F/" class="print-no-link">#GPIO子系统</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Linux驱动——gpio子系统</div>
+      <div>http://example.com/2026/08/25/Linux驱动——gpio子系统/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年8月25日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/08/26/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94pinctrl%E5%AD%90%E7%B3%BB%E7%BB%9F/" title="Linux驱动——pinctrl子系统">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">Linux驱动——pinctrl子系统</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/08/22/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%AE%BE%E5%A4%87%E6%A8%A1%E5%9E%8B/" title="Linux内核——设备模型">
+                        <span class="hidden-mobile">Linux内核——设备模型</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

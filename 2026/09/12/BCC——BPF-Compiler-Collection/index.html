@@ -1,0 +1,989 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="BPF 编译器集合 (BPF Compiler Collection，简写为 BCC) 是一个开源项目，它包含了用于构建 BPF 软件的编译器框架和库。它是 BPF 的主要前端项目，背后有 BPF 开发者的支持，内核最新的 BPF 跟踪特性通常会首先被应用在这里。BCC 还包含多个可以直接使用的 BPF 性能分析和故障定位工具。 一、BCC 组件 BCC 的源代码文件目录结构如下图所示：  BCC">
+<meta property="og:type" content="article">
+<meta property="og:title" content="BCC——BPF Compiler Collection">
+<meta property="og:url" content="http://example.com/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="BPF 编译器集合 (BPF Compiler Collection，简写为 BCC) 是一个开源项目，它包含了用于构建 BPF 软件的编译器框架和库。它是 BPF 的主要前端项目，背后有 BPF 开发者的支持，内核最新的 BPF 跟踪特性通常会首先被应用在这里。BCC 还包含多个可以直接使用的 BPF 性能分析和故障定位工具。 一、BCC 组件 BCC 的源代码文件目录结构如下图所示：  BCC">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C1.png">
+<meta property="og:image" content="http://example.com/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C2.png">
+<meta property="og:image" content="http://example.com/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C3.png">
+<meta property="og:image" content="http://example.com/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C4.png">
+<meta property="article:published_time" content="2026-09-12T08:29:35.000Z">
+<meta property="article:modified_time" content="2026-11-29T14:36:27.572Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C1.png">
+  
+  
+  
+  <title>BCC——BPF Compiler Collection - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="BCC——BPF Compiler Collection"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-12 16:29" pubdate>
+          星期六, 九月 12日 2026, 4:29 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          4.7k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          39 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">BCC——BPF Compiler Collection</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p>BPF 编译器集合 (BPF Compiler Collection，简写为 BCC) 是一个开源项目，它包含了用于构建 BPF 软件的编译器框架和库。它是 BPF 的主要前端项目，背后有 BPF 开发者的支持，内核最新的 BPF 跟踪特性通常会首先被应用在这里。BCC 还包含多个可以直接使用的 BPF 性能分析和故障定位工具。</p>
+<h1>一、BCC 组件</h1>
+<p>BCC 的源代码文件目录结构如下图所示：</p>
+<p><img src="BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C1.png" srcset="/img/loading.gif" lazyload alt></p>
+<p>BCC 包含了相关工具的文档、man 帮助文档和示例文件，还有一个使用 BCC 工具的入门指南，以及开发 BCC 工具的指导和参考。它提供了使用 Python、C++、Lua 开发 BCC 的接口。</p>
+<h1>二、安装</h1>
+<p>主要的内核 BPF 组件是在内核 4.1 到 4.9 版本之间发布的，不过后续的版本仍在不断地进行改进，所以建议使用最新的内核。推荐使用 Linux4.9 (发布于 2016 年 12 月) 或更新的内核版本。</p>
+<p>需要开启以下内核配置选项：<code>CONFIG_BPF=y</code>、<code>CONFIG_BPF_SYSCALL=y</code>、<code>CONFIG_BPF_EVENTS=y</code>、<code>CONFIG_BPF_JIT=y</code>，还有 <code>CONFIG_HAVE_EBPF_JIT=y</code>。现在这些选项在很多 Linux 发行版中是默认开启的，所以一般不需要你进行变更。</p>
+<p>BCC 已经被打包到 Ubuntu 的 multiverse 仓库，包的名字叫作 bpfcc-tools。可使用以下命令进行安装：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">sudo apt-get install bpfcc-tools linux-headers-$(uname -r)<br></code></pre></td></tr></table></figure>
+<p>这会把 BCC 工具安装到 <code>/sbin</code> 目录下，并带有“-bpfcc”后缀。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">ls</span> /sbin/*-bpfcc</span><br>/sbin/argdist-bpfcc       /sbin/fileslower-bpfcc      /sbin/perlcalls-bpfcc    /sbin/syncsnoop-bpfcc<br>/sbin/bashreadline-bpfcc  /sbin/filetop-bpfcc         /sbin/perlflow-bpfcc     /sbin/syscount-bpfcc<br>/sbin/bindsnoop-bpfcc     /sbin/funccount-bpfcc       /sbin/perlstat-bpfcc     /sbin/tclcalls-bpfcc<br>/sbin/biolatency-bpfcc    /sbin/funcinterval-bpfcc    /sbin/phpcalls-bpfcc     /sbin/tclflow-bpfcc<br>/sbin/biolatpcts-bpfcc    /sbin/funclatency-bpfcc     /sbin/phpflow-bpfcc      /sbin/tclobjnew-bpfcc<br>/sbin/biosnoop-bpfcc      /sbin/funcslower-bpfcc      /sbin/phpstat-bpfcc      /sbin/tclstat-bpfcc<br>/sbin/biotop-bpfcc        /sbin/gethostlatency-bpfcc  /sbin/pidpersec-bpfcc    /sbin/tcpaccept-bpfcc<br>/sbin/bitesize-bpfcc      /sbin/hardirqs-bpfcc        /sbin/profile-bpfcc      /sbin/tcpconnect-bpfcc<br>/sbin/bpflist-bpfcc       /sbin/inject-bpfcc          /sbin/pythoncalls-bpfcc  /sbin/tcpconnlat-bpfcc<br>/sbin/btrfsdist-bpfcc     /sbin/javacalls-bpfcc       /sbin/pythonflow-bpfcc   /sbin/tcpdrop-bpfcc<br>/sbin/btrfsslower-bpfcc   /sbin/javaflow-bpfcc        /sbin/pythongc-bpfcc     /sbin/tcplife-bpfcc<br>/sbin/cachestat-bpfcc     /sbin/javagc-bpfcc          /sbin/pythonstat-bpfcc   /sbin/tcpretrans-bpfcc<br>/sbin/cachetop-bpfcc      /sbin/javaobjnew-bpfcc      /sbin/readahead-bpfcc    /sbin/tcprtt-bpfcc<br>/sbin/capable-bpfcc       /sbin/javastat-bpfcc        /sbin/reset-trace-bpfcc  /sbin/tcpstates-bpfcc<br>/sbin/cobjnew-bpfcc       /sbin/javathreads-bpfcc     /sbin/rubycalls-bpfcc    /sbin/tcpsubnet-bpfcc<br>/sbin/compactsnoop-bpfcc  /sbin/killsnoop-bpfcc       /sbin/rubyflow-bpfcc     /sbin/tcpsynbl-bpfcc<br>/sbin/cpudist-bpfcc       /sbin/klockstat-bpfcc       /sbin/rubygc-bpfcc       /sbin/tcptop-bpfcc<br>/sbin/cpuunclaimed-bpfcc  /sbin/llcstat-bpfcc         /sbin/rubyobjnew-bpfcc   /sbin/tcptracer-bpfcc<br>/sbin/criticalstat-bpfcc  /sbin/mdflush-bpfcc         /sbin/rubystat-bpfcc     /sbin/threadsnoop-bpfcc<br>/sbin/dbslower-bpfcc      /sbin/memleak-bpfcc         /sbin/runqlat-bpfcc      /sbin/tplist-bpfcc<br>/sbin/dbstat-bpfcc        /sbin/mountsnoop-bpfcc      /sbin/runqlen-bpfcc      /sbin/trace-bpfcc<br>/sbin/dcsnoop-bpfcc       /sbin/mysqld_qslower-bpfcc  /sbin/runqslower-bpfcc   /sbin/ttysnoop-bpfcc<br>/sbin/dcstat-bpfcc        /sbin/netqtop-bpfcc         /sbin/shmsnoop-bpfcc     /sbin/vfscount-bpfcc<br>/sbin/deadlock-bpfcc      /sbin/nfsdist-bpfcc         /sbin/slabratetop-bpfcc  /sbin/vfsstat-bpfcc<br>/sbin/dirtop-bpfcc        /sbin/nfsslower-bpfcc       /sbin/sofdsnoop-bpfcc    /sbin/wakeuptime-bpfcc<br>/sbin/drsnoop-bpfcc       /sbin/nodegc-bpfcc          /sbin/softirqs-bpfcc     /sbin/xfsdist-bpfcc<br>/sbin/execsnoop-bpfcc     /sbin/nodestat-bpfcc        /sbin/solisten-bpfcc     /sbin/xfsslower-bpfcc<br>/sbin/exitsnoop-bpfcc     /sbin/offcputime-bpfcc      /sbin/sslsniff-bpfcc     /sbin/zfsdist-bpfcc<br>/sbin/ext4dist-bpfcc      /sbin/offwaketime-bpfcc     /sbin/stackcount-bpfcc   /sbin/zfsslower-bpfcc<br>/sbin/ext4slower-bpfcc    /sbin/oomkill-bpfcc         /sbin/statsnoop-bpfcc<br>/sbin/filelife-bpfcc      /sbin/opensnoop-bpfcc       /sbin/swapin-bpfcc<br><span class="hljs-meta prompt_">$</span><span class="language-bash"></span><br><span class="language-bash">$ opensnoop-bpfcc</span><br>PID    COMM               FD ERR PATH<br>580    systemd-oomd        7   0 /proc/meminfo<br>136991 head                3   0 /etc/ld.so.cache<br>...<br></code></pre></td></tr></table></figure>
+<h1>三、BCC 的工具</h1>
+<p><img src="BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C2.png" srcset="/img/loading.gif" lazyload alt="BCC的性能工具"></p>
+<p>下表是一些比较重要的工具：</p>
+<table>
+<thead>
+<tr>
+<th>主题</th>
+<th>重点工具</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>调试/多用途</td>
+<td>trace、argdist、funccount、stackcount、opensnoop</td>
+</tr>
+<tr>
+<td>CPU 相关</td>
+<td>execsnoop、runqlat、runqlen、cpudist、profile、offcputime、syscount、softirq、hardirq</td>
+</tr>
+<tr>
+<td>内存相关</td>
+<td>memleak</td>
+</tr>
+<tr>
+<td>文件系统相关</td>
+<td>opensnoop、filelife、vfsstatt、fileslower、cachestat、writeback、destat、xfsslower、xfsdist、ext4dist</td>
+</tr>
+<tr>
+<td>磁盘 I/O 相关</td>
+<td>biolatency、biosnoop、biotop、bitesize</td>
+</tr>
+<tr>
+<td>网络相关</td>
+<td>tepconnect、tepaccept、teplife、tepretrans</td>
+</tr>
+<tr>
+<td>安全相关</td>
+<td>capable</td>
+</tr>
+<tr>
+<td>编程语言相关</td>
+<td>javastat、javacalls、javathreads、javaflow、javagc</td>
+</tr>
+<tr>
+<td>应用程序相关</td>
+<td>mysqld_qslower、signals、killsnoop</td>
+</tr>
+<tr>
+<td>内核相关</td>
+<td>wakeuptime、offwaketime</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-1-单一用途工具">3.1 单一用途工具</h2>
+<p>UNIX 的哲学是专注做一件事情，并把它做好。换一种说法是：创建小的高质量的工具，使用管道将其连接起来以完成更复杂的任务。这一传统带来了一批小巧而功能单一的工具并流传至今，比如 grep、cut 和 sed 等。</p>
+<p>BCC 包含许多类似的单一功能工具，包括 opensnoop、execsnoop 和 biolatency。opensnoop 是一个很好的例子。参看下面的例子，思考一下对于跟踪 open 系列系统调用的这个单一任务来讲，这些选项和输出可以如何自由组合：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">opensnoop-bpfcc -h</span><br>usage: opensnoop-bpfcc [-h] [-T] [-U] [-x] [-p PID] [-t TID] [--cgroupmap CGROUPMAP] [--mntnsmap MNTNSMAP]<br>                       [-u UID] [-d DURATION] [-n NAME] [-e] [-f FLAG_FILTER]<br><br>Trace open() syscalls<br><br>options:<br>  -h, --help            show this help message and exit<br>  -T, --timestamp       include timestamp on output<br>  -U, --print-uid       print UID column<br>  -x, --failed          only show failed opens<br>  -p PID, --pid PID     trace this PID only<br>  -t TID, --tid TID     trace this TID only<br>  --cgroupmap CGROUPMAP<br>                        trace cgroups in this BPF map only<br>  --mntnsmap MNTNSMAP   trace mount namespaces in this BPF map only<br>  -u UID, --uid UID     trace this UID only<br>  -d DURATION, --duration DURATION<br>                        total duration of trace in seconds<br>  -n NAME, --name NAME  only print process names containing this name<br>  -e, --extended_fields<br>                        show extended fields<br>  -f FLAG_FILTER, --flag_filter FLAG_FILTER<br>                        filter on flags argument (e.g., O_WRONLY)<br><br>examples:<br>    ./opensnoop           # trace all open() syscalls<br>    ./opensnoop -T        # include timestamps<br>    ./opensnoop -U        # include UID<br>    ./opensnoop -x        # only show failed opens<br>    ./opensnoop -p 181    # only trace PID 181<br>    ./opensnoop -t 123    # only trace TID 123<br>    ./opensnoop -u 1000   # only trace UID 1000<br>    ./opensnoop -d 10     # trace for 10 seconds only<br>    ./opensnoop -n main   # only print process names containing &quot;main&quot;<br>    ./opensnoop -e        # show extended fields<br>    ./opensnoop -f O_WRONLY -f O_RDWR  # only print calls for writing<br>    ./opensnoop --cgroupmap mappath  # only trace cgroups in this BPF map<br>    ./opensnoop --mntnsmap mappath   # only trace mount namespaces in the map<br><span class="hljs-meta prompt_">$</span><span class="language-bash"></span><br><span class="language-bash">$ opensnoop-bpfcc</span><br>PID    COMM               FD ERR PATH<br>580    systemd-oomd        7   0 /proc/meminfo<br>580    systemd-oomd        7   0 /proc/meminfo<br>580    systemd-oomd        7   0 /proc/meminfo<br>...<br></code></pre></td></tr></table></figure>
+<h2 id="3-2-多用途工具">3.2 多用途工具</h2>
+<p>BCC 还包含可以用于完成多种不同任务的多用途工具。它们的上手难度比单一用途工具要大一些，但它们的功能也更加强大。如果你只是偶尔使用多用途工具，那么可能不需要去深入研究它们。可以搜集整理一些单行程序，需要时拿起来用就好。</p>
+<p>接下来会简单介绍几个多用途工具：</p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>来源</th>
+<th>目标</th>
+<th>描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>funccount</td>
+<td>BCC</td>
+<td>软件</td>
+<td>对事件进行计数，包括函数调用</td>
+</tr>
+<tr>
+<td>stackcount</td>
+<td>BCC</td>
+<td>软件</td>
+<td>对引发某事件的函数调用栈进行计数</td>
+</tr>
+<tr>
+<td>trace</td>
+<td>BCC</td>
+<td>软件</td>
+<td>定制化打印每个事件的细节信息</td>
+</tr>
+<tr>
+<td>argdist</td>
+<td>BCC</td>
+<td>软件</td>
+<td>对事件的参数分布进行统计</td>
+</tr>
+</tbody>
+</table>
+<h3 id="3-2-1-funccount">3.2.1 funccount</h3>
+<p>`funccount 对事件——特别是函数调用——进行计数，可以使用它回答以下问题：</p>
+<ul>
+<li>某个内核态或用户态函数是否被调用过？</li>
+<li>该函数每秒被调用了多少次？</li>
+</ul>
+<p>出于运行效率考虑，<code>funccount</code> 在内核中使用一个 BPF 映射表数据结构维护事件的计数，这样它只需把总数汇报给用户态。与先将全部事件输出到用户态然后再进行后处理的方式相比，这种方式可以显著降低 <code>funccount</code> 的开销。不过超高频的事件仍然可能会导致不可忽略的额外开销。举个例子，内存分配函数 (malloc()、free()) 可能每秒会被调用数百万次之多，如果使用 `funccount 进行跟踪可能会对 CPU 造成高达 30% 的额外开销。</p>
+<p>语法：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">funccount [options] eventname<br></code></pre></td></tr></table></figure>
+<p>eventname 的语法是：</p>
+<ul>
+<li>name 或者 p:name：对内核函数 name() 进行插桩。</li>
+<li>lib:name 或者 p:lib:name：对用户态 lib 库中的函数 name() 进行插桩。</li>
+<li>path:name：对位于 path 路径下文件中的用户态函数 name() 进行插桩。</li>
+<li>t:system:name：对名为 system:name 的内核跟踪点进行插桩。</li>
+<li>u:lib:name：对 lib 库中名为 name 的 USDT 探针进行插桩。</li>
+<li>*：用来匹配任意字符的通配符。-r 选项允许使用正则表达式。</li>
+</ul>
+<p>使用示例：</p>
+<ol>
+<li>
+<p>内核函数 <code>tcp_drop()</code> 是否被调用</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">funccount-bpfcc tcp_drop</span><br>Tracing 1 functions for &quot;tcp_drop&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC								COUNT<br>tcp_drop								3<br>Detaching...<br></code></pre></td></tr></table></figure>
+</li>
+<li>
+<p>内核中调用最频繁的虚拟文件系统(VFS)函数是哪个？</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">funccount-bpfcc <span class="hljs-string">&#x27;vfs_*&#x27;</span></span><br>Tracing 78 functions for &quot;b&#x27;vfs_*&#x27;&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                    COUNT<br>b&#x27;vfs_statfs.part.0.isra.0&#x27;                18<br>b&#x27;vfs_statx&#x27;                               25<br>b&#x27;vfs_write&#x27;                               29<br>b&#x27;vfs_fstat&#x27;                               55<br>b&#x27;vfs_open&#x27;                                68<br>b&#x27;vfs_getattr_nosec&#x27;                       78<br>b&#x27;vfs_fstatat&#x27;                             79<br>b&#x27;vfs_read&#x27;                               217<br>Detaching...<br></code></pre></td></tr></table></figure>
+</li>
+<li>
+<p>用户态函数 <code>pthread_mutex_lock()</code> 每秒被调用的次数是多少？</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">funccount-bpfcc -i 1 c:pthread_mutex_lock</span><br>Tracing 1 functions for &quot;b&#x27;c:pthread_mutex_lock&#x27;&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                    COUNT<br>b&#x27;pthread_mutex_lock&#x27;                      54<br>Detaching...<br></code></pre></td></tr></table></figure>
+</li>
+<li>
+<p>在全系统中，libc 库中调用最频繁的与字符串相关的函数是哪个？</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><code class="hljs c">$ funccount-bpfcc <span class="hljs-string">&#x27;c:str*&#x27;</span><br>Tracing <span class="hljs-number">65</span> functions <span class="hljs-keyword">for</span> <span class="hljs-string">&quot;b&#x27;c:str*&#x27;&quot;</span>... Hit Ctrl-C to end.<br>^C<br>FUNC                                    COUNT<br>b<span class="hljs-number">&#x27;</span>strncat_ifunc<span class="hljs-number">&#x27;</span>                            <span class="hljs-number">1</span><br>b<span class="hljs-number">&#x27;</span>strtof32x<span class="hljs-number">&#x27;</span>                                <span class="hljs-number">1</span><br>b<span class="hljs-number">&#x27;</span><span class="hljs-built_in">strstr</span><span class="hljs-number">&#x27;</span>                                   <span class="hljs-number">1</span><br>b<span class="hljs-number">&#x27;</span>strverscmp<span class="hljs-number">&#x27;</span>                               <span class="hljs-number">1</span><br>b<span class="hljs-number">&#x27;</span>strndup<span class="hljs-number">&#x27;</span>                                  <span class="hljs-number">2</span><br>b<span class="hljs-number">&#x27;</span>strftime<span class="hljs-number">&#x27;</span>                                 <span class="hljs-number">2</span><br>b<span class="hljs-number">&#x27;</span>strftime_l<span class="hljs-number">&#x27;</span>                               <span class="hljs-number">2</span><br>b<span class="hljs-number">&#x27;</span>strcat_ifunc<span class="hljs-number">&#x27;</span>                             <span class="hljs-number">6</span><br>b<span class="hljs-number">&#x27;</span>strcspn_ifunc<span class="hljs-number">&#x27;</span>                            <span class="hljs-number">6</span><br>b<span class="hljs-number">&#x27;</span>strpbrk_ifunc<span class="hljs-number">&#x27;</span>                            <span class="hljs-number">6</span><br>b<span class="hljs-number">&#x27;</span>strcasecmp_l<span class="hljs-number">&#x27;</span>                             <span class="hljs-number">6</span><br>b<span class="hljs-number">&#x27;</span>strncasecmp<span class="hljs-number">&#x27;</span>                              <span class="hljs-number">6</span><br>b<span class="hljs-number">&#x27;</span>strcasecmp<span class="hljs-number">&#x27;</span>                               <span class="hljs-number">6</span><br>b<span class="hljs-number">&#x27;</span>strchrnul<span class="hljs-number">&#x27;</span>                                <span class="hljs-number">6</span><br>b<span class="hljs-number">&#x27;</span>strncasecmp_l<span class="hljs-number">&#x27;</span>                            <span class="hljs-number">6</span><br>b<span class="hljs-number">&#x27;</span>strcpy_ifunc<span class="hljs-number">&#x27;</span>                             <span class="hljs-number">7</span><br>b<span class="hljs-number">&#x27;</span>strncpy_ifunc<span class="hljs-number">&#x27;</span>                            <span class="hljs-number">7</span><br>b<span class="hljs-number">&#x27;</span>strspn_ifunc<span class="hljs-number">&#x27;</span>                             <span class="hljs-number">7</span><br>b<span class="hljs-number">&#x27;</span>strchr_ifunc<span class="hljs-number">&#x27;</span>                            <span class="hljs-number">11</span><br>b<span class="hljs-number">&#x27;</span>strcmp_ifunc<span class="hljs-number">&#x27;</span>                            <span class="hljs-number">12</span><br>b<span class="hljs-number">&#x27;</span>strlen_ifunc<span class="hljs-number">&#x27;</span>                            <span class="hljs-number">12</span><br>b<span class="hljs-number">&#x27;</span>strncmp_ifunc<span class="hljs-number">&#x27;</span>                           <span class="hljs-number">12</span><br>b<span class="hljs-number">&#x27;</span>strrchr_ifunc<span class="hljs-number">&#x27;</span>                           <span class="hljs-number">12</span><br>b<span class="hljs-number">&#x27;</span>strnlen<span class="hljs-number">&#x27;</span>                                 <span class="hljs-number">12</span><br>b<span class="hljs-number">&#x27;</span>strtoll<span class="hljs-number">&#x27;</span>                                 <span class="hljs-number">52</span><br>b<span class="hljs-number">&#x27;</span>strdup<span class="hljs-number">&#x27;</span>                                 <span class="hljs-number">166</span><br>b<span class="hljs-number">&#x27;</span>strtoull<span class="hljs-number">&#x27;</span>                               <span class="hljs-number">329</span><br>Detaching...<br></code></pre></td></tr></table></figure>
+</li>
+<li>
+<p>执行最频繁的系统调用是哪个？</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">funccount-bpfcc <span class="hljs-string">&#x27;t:syscalls:sys_enter_*&#x27;</span></span><br>Tracing 356 functions for &quot;b&#x27;t:syscalls:sys_enter_*&#x27;&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                    COUNT<br>syscalls:sys_enter_newuname                 1<br>syscalls:sys_enter_clock_nanosleep          1<br>syscalls:sys_enter_futex                    1<br>syscalls:sys_enter_pselect6                 1<br>syscalls:sys_enter_kill                     2<br>syscalls:sys_enter_gettid                   2<br>syscalls:sys_enter_epoll_wait               2<br>syscalls:sys_enter_timerfd_settime          2<br>syscalls:sys_enter_recvmsg                  5<br>syscalls:sys_enter_clone                    6<br>syscalls:sys_enter_set_tid_address          6<br>syscalls:sys_enter_exit_group               6<br>syscalls:sys_enter_prlimit64                6<br>syscalls:sys_enter_rseq                     6<br>syscalls:sys_enter_munmap                   6<br>syscalls:sys_enter_execve                   6<br>syscalls:sys_enter_poll                     6<br>syscalls:sys_enter_getrandom                6<br>syscalls:sys_enter_rt_sigreturn             7<br>syscalls:sys_enter_access                   7<br>syscalls:sys_enter_lseek                    8<br>syscalls:sys_enter_fcntl                   10<br>syscalls:sys_enter_arch_prctl              12<br>syscalls:sys_enter_wait4                   12<br>syscalls:sys_enter_set_robust_list         12<br>syscalls:sys_enter_alarm                   15<br>syscalls:sys_enter_getpid                  16<br>syscalls:sys_enter_brk                     18<br>syscalls:sys_enter_statfs                  19<br>syscalls:sys_enter_mprotect                24<br>syscalls:sys_enter_write                   26<br>syscalls:sys_enter_pread64                 29<br>syscalls:sys_enter_ppoll                   31<br>syscalls:sys_enter_mmap                    59<br>syscalls:sys_enter_newfstatat              61<br>syscalls:sys_enter_rt_sigaction            71<br>syscalls:sys_enter_rt_sigprocmask          99<br>syscalls:sys_enter_read                   215<br>syscalls:sys_enter_perf_event_open        230<br>syscalls:sys_enter_openat                 242<br>syscalls:sys_enter_close                  245<br>syscalls:sys_enter_ioctl                  305<br>syscalls:sys_enter_bpf                    356<br>Detaching...<br></code></pre></td></tr></table></figure>
+</li>
+</ol>
+<h3 id="3-2-2-stackcount">3.2.2 stackcount</h3>
+<p><code>stackcount</code> 对导致某事件发生的函数调用栈进行计数。和 <code>funccount</code> 一样，事件源可以是内核态或用户态函数、内核跟踪点或者 USDT 探针。<code>stackcount</code> 可以回答以下问题：</p>
+<ul>
+<li>某个事件为什么会被调用?调用的代码路径是什么？</li>
+<li>有哪些不同的代码路径会调用该事件，它们的调用频次如何？</li>
+</ul>
+<p>出于运行性能考虑，<code>stackcount</code> 在内核中使用一种特殊的、调用栈信息专用的 BPF 映射表数据结构进行统计。用户空间读取调用栈 ID 和统计数字，然后从 BPF 映射表中取出调用栈信息，再进行符号翻译和打印输出。和 <code>funccount</code> 一样，工具的额外开销取决于被插桩事件的发生频率，而且预期它应该会比 <code>funccount</code> 高一些，因为在每次事件发生时，<code>stackcount</code> 要做更多工作：调用栈回溯和记录。</p>
+<p>语法：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">stackcount [options] eventname<br></code></pre></td></tr></table></figure>
+<p>eventname 的语法是：</p>
+<ul>
+<li>name 或者 p:name：对内核函数 name() 进行插桩。</li>
+<li>lib:name 或者 p:lib:name：对用户态 lib 库中的函数 name() 进行插桩。</li>
+<li>path:name：对位于 path 路径下文件中的用户态函数 name() 进行插桩。</li>
+<li>t:system:name：对名为 system:name 的内核跟踪点进行插桩。</li>
+<li>u:lib:name：对 lib 库中名为 name 的 USDT 探针进行插桩。</li>
+<li>*：用来匹配任意字符的通配符。-r 选项允许使用正则表达式。</li>
+</ul>
+<p>使用示例：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">stackcount-bpfcc ktime_get</span><br>Tracing 1 functions for &quot;ktime_get&quot;... Hit Ctrl-C to end.<br>^C<br>  b&#x27;ktime_get&#x27;<br>  b&#x27;tick_program_event&#x27;<br>  b&#x27;hrtimer_interrupt&#x27;<br>  b&#x27;__sysvec_apic_timer_interrupt&#x27;<br>  b&#x27;sysvec_apic_timer_interrupt&#x27;<br>  b&#x27;asm_sysvec_apic_timer_interrupt&#x27;<br>  b&#x27;handle_softirqs&#x27;<br>  b&#x27;__irq_exit_rcu&#x27;<br>  b&#x27;irq_exit_rcu&#x27;<br>  b&#x27;common_interrupt&#x27;<br>  b&#x27;asm_common_interrupt&#x27;<br>...<br></code></pre></td></tr></table></figure>
+<h3 id="3-2-3-trace">3.2.3 trace</h3>
+<p>trace 是一个 BCC 多用途工具，可以针对多个数据源进行每个事件的跟踪，支持 kprobes、uprobes、踪点和 USDT 探针。</p>
+<p>它可以用来回答以下问题：</p>
+<ul>
+<li>当某个内核态/用户态函数被调用时，调用参数是什么？</li>
+<li>这个函数的返回值是什么？调用失败了吗？</li>
+<li>这个函数是如何被调用的？相应的用户态或内核态函数调用栈是什么？</li>
+</ul>
+<p>因为 trace 会对每个事件产生一行输出，因此它比较适用于低频事件。特别高频的事件，比如网络收发包、上下文切换以及内存分配等事件，每秒可能会发生高达百万次，这种情况下 trace 会产生太多的输出，造成非常显著的额外开销。一种减少开销的方式是使用一个过滤表达式，只打印感兴趣的事件。高频发生的事件，更适合使用其他在内核中直接进行汇总统计的工具，比如 funccount、stackcount 和 argdist。</p>
+<p>语法：</p>
+<p>trace 的命令行参数包括可以用来改变行为的选项，以及一个或多个探针：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">trace [options] probe [probe ...]<br></code></pre></td></tr></table></figure>
+<p>probe 的语法是：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">eventname(signature) (boolean filter) &quot;format string&quot;, arguments<br></code></pre></td></tr></table></figure>
+<p>eventname 的语法是：</p>
+<ul>
+<li>name 或者 p:name：对内核函数 name() 进行插桩。</li>
+<li>r::name：对内核函数 name() 的返回值进行插桩</li>
+<li>lib:name 或者 p:lib:name：对用户态 lib 库中的函数 name() 进行插桩。</li>
+<li>r:lib:name 或者 p:lib:name：对用户态 lib 库中的函数 name() 的返回值进行插桩</li>
+<li>path:name：对位于 path 路径下文件中的用户态函数 name() 进行插桩。</li>
+<li>t:system:name：对名为 system:name 的内核跟踪点进行插桩。</li>
+<li>u:lib:name：对 lib 库中名为 name 的 USDT 探针进行插桩。</li>
+<li>*：用来匹配任意字符的通配符。-r 选项允许使用正则表达式。</li>
+</ul>
+<h3 id="3-2-4-argdist">3.2.4 argdist</h3>
+<p><code>argdist</code> 是一个针对函数调用参数分析的多用途工具。</p>
+<p>语法：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">argdist &#123;-C|-H&#125; [options] probe<br></code></pre></td></tr></table></figure>
+<ul>
+<li>-C：频率统计</li>
+<li>-H：以 2 的幂为区间输出直方图</li>
+</ul>
+<p>probe 的语法是：</p>
+<figure class="highlight gauss"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs gauss"><span class="hljs-built_in">eventname</span> (signature) [:<span class="hljs-built_in">type</span>[,<span class="hljs-built_in">type</span>...]:<span class="hljs-keyword">expr</span>[,<span class="hljs-keyword">expr</span>...][:filter][<span class="hljs-meta">#label]</span><br></code></pre></td></tr></table></figure>
+<p>eventname 和 signature 的语法和 trace 命令几乎一样，差别在于内核函数名的缩写不可用。这里的内核函数 <code>vfs_read()</code> 不能直接使用“vfs_read”，而需要通过“<code>p::vfs_read</code>”使用。</p>
+<p>signature 字段是需要的。即使它为空白，也需要使用空括号(“()”)。</p>
+<p>type 设定了要被展示的值的类型：对无符号 32 位整数来说是 u32，对无符号 64 位整数来说是 u64，以此类推。它支持多种类型，包括字符串&quot;char*&quot;。</p>
+<p>expr 是要汇总统计的表达式。它可以是一个函数或者一个跟踪点的参数。还有一些特殊的变量，只能用于返回值的探测。</p>
+<ul>
+<li><code>$retval</code>：函数的返回值。</li>
+<li><code>$latency</code>：从进入到返回的时长，单位是纳秒。</li>
+<li><code>$entry(param)</code>：在探针进入(entry)时 param 的值。</li>
+</ul>
+<p>filter 是可选的布尔表达式，用来对事件进行过滤。受支持的布尔操作符包括 ==、!=、&lt; 和 &gt;。</p>
+<p>label 是一个可选的设置，用来为输出增加标签文本，这样可以达到内嵌文档的效果。</p>
+<h1>四、开发 BCC 工具</h1>
+<h2 id="4-1-BCC-的内部实现">4.1 BCC 的内部实现</h2>
+<p>BCC 由以下几部分组成。</p>
+<ul>
+<li>一个 C++ 前端 API，用于内核态的 BPF 程序的编制，包括：
+<ul>
+<li>一个预处理宏，负责将内存引用转换为 <code>bpf_probe_read</code>(函数调用(在未来的内核中，还包括使用 <code>bpf_probe_read()</code> 的变体)。</li>
+</ul>
+</li>
+<li>一个 C++ 后端驱动：
+<ul>
+<li>使用 Clang/LLVM 编译 BPF 程序。</li>
+<li>将 BPF 程序装载到内核中。</li>
+<li>将 BPF 程序挂载到事件上。</li>
+<li>对 BPF 映射表进行读/写。</li>
+</ul>
+</li>
+<li>用于编写 BCC 工具的语言前端：Python、C++ 和 Lua。</li>
+</ul>
+<p><img src="BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C3.png" srcset="/img/loading.gif" lazyload alt></p>
+<p>BCC 装载一个 BPF 程序并开始对某个事件进行插桩的步骤如下:</p>
+<ol>
+<li>创建 Python BPF 对象，将 BPF C 程序传递给该 BPF 对象。</li>
+<li>使用 BCC 改写器对 BPF C 程序进行预处理，将内存访问替换为 <code>bpf_probe_read()</code> 调用。</li>
+<li>使用Clang将BPFC程序编译为LLVMIR。</li>
+<li>使用 BCC codegen 根据需要增加额外的 LLVM IR。</li>
+<li>LLVM 将 IR 编译为 BPF 字节码。</li>
+<li>如果用到了映射表，就创建这些映射表。</li>
+<li>字节码被传送到内核，并经过 BPF 验证器的检查。</li>
+<li>事件被启用，BPF 程序被挂载到事件上。</li>
+<li>BCC 程序通过映射表或者 <code>perf_event</code> 缓冲区读取数据。</li>
+</ol>
+<h2 id="4-2-BCC-的调试">4.2 BCC 的调试</h2>
+<p>下面是程序编译的流程和各个环节中可以使用的调试工具：</p>
+<p><img src="BCC%E2%80%94%E2%80%94BPF-Compiler-Collection%5C4.png" srcset="/img/loading.gif" lazyload alt></p>
+<h3 id="4-2-1-printf-调试">4.2.1 printf() 调试</h3>
+<p><code>printf()</code> 不仅可以放置在 Python 代码中，也可以放置在 BPF 代码中。有一个特殊的辅助函数用于完成此项工作：<code>bpf_trace_printk()</code>。它会向一个特殊的 Ftrace 缓冲区中输出，然后通过 cat 访问 <code>/sys/kernel/debug/tracing/trace_pipe </code> 文件来读取。</p>
+<p>作为一个示例，请你想象一下正在使用 biolatency 时遇到一个问题：可以编译和运行，但是输出看起来有点差错。这时你可以插入一条 printf() 语句，来确认探针是否已经生效，以及确认相关变量的值是否符合预期。下面是一个例子，<a target="_blank" rel="noopener" href="http://xn--biolatency-wj4sl22zmixb.py">表示对biolatency.py</a> 加入的调试语句：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// time block I/O</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">trace_req_start</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> pt_regs *ctx, <span class="hljs-keyword">struct</span> request *req)</span> <br>&#123;<br>    u64 ts = bpf_ktime_get_ns();<br>    start.update(&amp;reg, &amp;ts);<br>    bpf_trace_printk(<span class="hljs-string">&quot;BDG req=%llx ts=%lld\\n&quot;</span>, req, ts);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>现在将工具运行起来：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">./biolatency.py</span><br></code></pre></td></tr></table></figure>
+<p>然后在另一个终端会话中，使用 cat 对 Ftrace 的 trace_pipe 文件进行读取：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash"><span class="hljs-built_in">cat</span> /sys/kernel/debug/tracing/trace_pipe</span><br>	kworker/4:1H-409 [004] .... 2542952.834645: 0x00000001: BDG<br>req-ffff8934c90ala00 ts=2543018287130107<br>	dmcrypt_write-354 [004] .... 2542952.836083: 0x00000001: BDG<br>req-ffff8934c7df3600 ts=2543018288564980<br>...<br></code></pre></td></tr></table></figure>
+<p>输出的信息中有一些是 Ftrace 添加的默认字段，随后是我们定制的 <code>bpf_trace_printk()</code> 消息。</p>
+<h3 id="4-2-2-BCC-调试输出">4.2.2 BCC 调试输出</h3>
+<p>某些工具，如 funccount，通过 -D 参数，已经提供打印调试信息的功能。检查工具的 USAGE 消息 (-h 或者 --help) 来查看某个工具是否提供了这个选项。许多工具还有一个未注明的 -ebpf 选项，使用它可以将该工具最终生成的 BPF 程序打印出来。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br><span class="line">142</span><br><span class="line">143</span><br><span class="line">144</span><br><span class="line">145</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta"># opensnoop-bpfcc --ebpf</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> __HAVE_BUILTIN_BSWAP16__ 1</span><br>        ^<br><span class="hljs-number">3</span> warnings generated.<br><br>        <span class="hljs-type">static</span> <span class="hljs-keyword">inline</span> <span class="hljs-type">int</span> _cgroup_filter() &#123;<br>            <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>        &#125;<br><br>        <span class="hljs-type">static</span> <span class="hljs-keyword">inline</span> <span class="hljs-type">int</span> _mntns_filter() &#123;<br>            <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>        &#125;<br><br>    <span class="hljs-type">static</span> <span class="hljs-keyword">inline</span> <span class="hljs-type">int</span> <span class="hljs-title function_">container_should_be_filtered</span><span class="hljs-params">()</span> &#123;<br>        <span class="hljs-keyword">return</span> _cgroup_filter() || _mntns_filter();<br>    &#125;<br><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;uapi/linux/ptrace.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;uapi/linux/limits.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/sched.h&gt;</span></span><br><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">val_t</span> &#123;</span><br>    u64 id;<br>    <span class="hljs-type">char</span> comm[TASK_COMM_LEN];<br>    <span class="hljs-type">const</span> <span class="hljs-type">char</span> *fname;<br>&#125;;<br><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">data_t</span> &#123;</span><br>    u64 id;<br>    u64 ts;<br>    u32 uid;<br>    <span class="hljs-type">int</span> ret;<br>    <span class="hljs-type">char</span> comm[TASK_COMM_LEN];<br>    <span class="hljs-type">char</span> fname[NAME_MAX];<br>&#125;;<br><br>BPF_PERF_OUTPUT(events);<br><br>BPF_HASH(infotmp, u64, <span class="hljs-keyword">struct</span> <span class="hljs-type">val_t</span>);<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">trace_return</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> pt_regs *ctx)</span><br>&#123;<br>    u64 id = bpf_get_current_pid_tgid();<br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">val_t</span> *<span class="hljs-title">valp</span>;</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">data_t</span> <span class="hljs-title">data</span> =</span> &#123;&#125;;<br><br>    u64 tsp = bpf_ktime_get_ns();<br><br>    valp = infotmp.lookup(&amp;id);<br>    <span class="hljs-keyword">if</span> (valp == <span class="hljs-number">0</span>) &#123;<br>        <span class="hljs-comment">// missed entry</span><br>        <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>    &#125;<br>    bpf_probe_read_kernel(&amp;data.comm, <span class="hljs-keyword">sizeof</span>(data.comm), valp-&gt;comm);<br>    bpf_probe_read_user(&amp;data.fname, <span class="hljs-keyword">sizeof</span>(data.fname), (<span class="hljs-type">void</span> *)valp-&gt;fname);<br>    data.id = valp-&gt;id;<br>    data.ts = tsp / <span class="hljs-number">1000</span>;<br>    data.uid = bpf_get_current_uid_gid();<br>    data.ret = PT_REGS_RC(ctx);<br><br>    events.perf_submit(ctx, &amp;data, <span class="hljs-keyword">sizeof</span>(data));<br>    infotmp.delete(&amp;id);<br><br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">syscall__trace_entry_open</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> pt_regs *ctx, <span class="hljs-type">const</span> <span class="hljs-type">char</span> __user *filename, <span class="hljs-type">int</span> flags)</span><br>&#123;<br><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">val_t</span> <span class="hljs-title">val</span> =</span> &#123;&#125;;<br>    u64 id = bpf_get_current_pid_tgid();<br>    u32 pid = id &gt;&gt; <span class="hljs-number">32</span>; <span class="hljs-comment">// PID is higher part</span><br>    u32 tid = id;       <span class="hljs-comment">// Cast and get the lower part</span><br>    u32 uid = bpf_get_current_uid_gid();<br><br><br><br><br><br>    <span class="hljs-keyword">if</span> (container_should_be_filtered()) &#123;<br>        <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>    &#125;<br><br>    <span class="hljs-keyword">if</span> (bpf_get_current_comm(&amp;val.comm, <span class="hljs-keyword">sizeof</span>(val.comm)) == <span class="hljs-number">0</span>) &#123;<br>        val.id = id;<br>        val.fname = filename;<br>        infotmp.update(&amp;id, &amp;val);<br>    &#125;<br><br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;;<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">syscall__trace_entry_openat</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> pt_regs *ctx, <span class="hljs-type">int</span> dfd, <span class="hljs-type">const</span> <span class="hljs-type">char</span> __user *filename, <span class="hljs-type">int</span> flags)</span><br>&#123;<br><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">val_t</span> <span class="hljs-title">val</span> =</span> &#123;&#125;;<br>    u64 id = bpf_get_current_pid_tgid();<br>    u32 pid = id &gt;&gt; <span class="hljs-number">32</span>; <span class="hljs-comment">// PID is higher part</span><br>    u32 tid = id;       <span class="hljs-comment">// Cast and get the lower part</span><br>    u32 uid = bpf_get_current_uid_gid();<br><br><br><br><br><br>    <span class="hljs-keyword">if</span> (container_should_be_filtered()) &#123;<br>        <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>    &#125;<br><br>    <span class="hljs-keyword">if</span> (bpf_get_current_comm(&amp;val.comm, <span class="hljs-keyword">sizeof</span>(val.comm)) == <span class="hljs-number">0</span>) &#123;<br>        val.id = id;<br>        val.fname = filename;<br>        infotmp.update(&amp;id, &amp;val);<br>    &#125;<br><br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;;<br><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;uapi/linux/openat2.h&gt;</span></span><br><span class="hljs-type">int</span> <span class="hljs-title function_">syscall__trace_entry_openat2</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> pt_regs *ctx, <span class="hljs-type">int</span> dfd, <span class="hljs-type">const</span> <span class="hljs-type">char</span> __user *filename, <span class="hljs-keyword">struct</span> open_how *how)</span><br>&#123;<br>    <span class="hljs-type">int</span> flags = how-&gt;flags;<br><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">val_t</span> <span class="hljs-title">val</span> =</span> &#123;&#125;;<br>    u64 id = bpf_get_current_pid_tgid();<br>    u32 pid = id &gt;&gt; <span class="hljs-number">32</span>; <span class="hljs-comment">// PID is higher part</span><br>    u32 tid = id;       <span class="hljs-comment">// Cast and get the lower part</span><br>    u32 uid = bpf_get_current_uid_gid();<br><br><br><br><br><br>    <span class="hljs-keyword">if</span> (container_should_be_filtered()) &#123;<br>        <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>    &#125;<br><br>    <span class="hljs-keyword">if</span> (bpf_get_current_comm(&amp;val.comm, <span class="hljs-keyword">sizeof</span>(val.comm)) == <span class="hljs-number">0</span>) &#123;<br>        val.id = id;<br>        val.fname = filename;<br>        infotmp.update(&amp;id, &amp;val);<br>    &#125;<br><br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;;<br></code></pre></td></tr></table></figure>
+<h3 id="4-2-3-BCC-的调试标志位">4.2.3 BCC 的调试标志位</h3>
+<p>BCC 提供了一项所有工具都可使用的调试能力：在程序中，BPF 对象初始化时可以设置调试标准位。</p>
+<p>BPF 的调试选项是可以组合的单比特标志位，它们被存储在 <code>src/cc/bpf_module.h</code> 中：</p>
+<table>
+<thead>
+<tr>
+<th>标志位</th>
+<th>名称</th>
+<th>调试</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x1</td>
+<td>DEBUG_LLVM_IR</td>
+<td>打印编译好的 LLVM 中间表示形式</td>
+</tr>
+<tr>
+<td>0x2</td>
+<td>DEBUG_BPF</td>
+<td>在分支处打印 BPF 字节码和寄存器状态</td>
+</tr>
+<tr>
+<td>0x4</td>
+<td>DEBUG PREPROCESSOR</td>
+<td>打印预处理结果 (与 --ebpf 类似)</td>
+</tr>
+<tr>
+<td>0x8</td>
+<td>DEBUG SOURCE</td>
+<td>打印出源代码中内嵌的汇编指令</td>
+</tr>
+<tr>
+<td>0x10</td>
+<td>DEBUG BPF_REGISTER STATE</td>
+<td>打印所有指令中的寄存器状态</td>
+</tr>
+<tr>
+<td>0x20</td>
+<td>DEBUG BTF</td>
+<td>打印出BTF调试信息 (否则 BTF 错误会被忽略)</td>
+</tr>
+</tbody>
+</table>
+<p>debug=0x1f 会打印全部信息，可能会有多屏幕的输出。</p>
+<h3 id="4-2-4-bpflist">4.2.4 bpflist</h3>
+<p>BCC 的 bpflist 工具可以列出正在运行的 BPF 程序，外加一些信息。比如：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpflist-bpfcc</span><br>PID    COMM             TYPE  COUNT<br>1      systemd          prog  17<br></code></pre></td></tr></table></figure>
+<p>-v (细节)模式会对 kprobes 和 uprobes 进行计数。-vv (非常细节) 对 kprobes 和 uprobes 进行计数，并且会将它们列出来。比如：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpflist-bpfcc -vv</span><br>open kprobes:<br><br>open uprobes:<br><br>PID    COMM             TYPE  COUNT<br>1      systemd          prog  17<br></code></pre></td></tr></table></figure>
+<h3 id="4-2-5-bpftool">4.2.5 bpftool</h3>
+<p>bpftool 来自 Linux 源代码，可以显示当前正在运行的程序，列出 BPF 指令，和映射表进行交互以及做其他事。</p>
+<h3 id="4-2-6-dmesg">4.2.6 dmesg</h3>
+<p>有时一条来自 BPF 或其对应的事件源的内核错误会被记录在系统日志中，可以通过 dmesg 进行查看。比如：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">dmesg</span><br>...<br>[ 3210.159153] e1000: ens33 NIC Link is Down<br>[ 3216.303138] e1000: ens33 NIC Link is Up 1000 Mbps Full Duplex, Flow Control: None<br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">可以结合grep使用</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">dmesg | grep net</span><br>[    1.187694] audit: initializing netlink subsys (disabled)<br>[    2.651982] drop_monitor: Initializing network drop monitor service<br>[    6.308230] systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.<br>[    8.668816] Bluetooth: BNEP (Ethernet Emulation) ver 1.3<br>[    9.611063] NFSD: no clients to reclaim, skipping NFSv4 grace period (net f0000000)<br></code></pre></td></tr></table></figure>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>BCC——BPF Compiler Collection</div>
+      <div>http://example.com/2026/09/12/BCC——BPF-Compiler-Collection/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月12日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/14/bpftrace/" title="bpftrace">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">bpftrace</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/10/BPF%E5%88%9D%E8%AF%86/" title="BPF初识">
+                        <span class="hidden-mobile">BPF初识</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

@@ -1,0 +1,900 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="零、前言 u-boot 是在芯片上电后、加载系统之前要运行的一段程序，本文主要是详细的分析一下 u-boot 的启动流程，理清 u-boot 是如何启动的。通过对 u-boot 启动流程的梳理，我们就可以掌握一些外设是在哪里被初始化的，这样当我们需要修改这些外设驱动的时候就会心里有数。另外，通过分析 u-boot 的启动流程我们也可以了解 Linux 内核是如何被启动的。  硬件信息： 1234开">
+<meta property="og:type" content="article">
+<meta property="og:title" content="U-Boot启动流程分析">
+<meta property="og:url" content="http://example.com/2026/09/02/U-Boot%E5%90%AF%E5%8A%A8%E6%B5%81%E7%A8%8B%E5%88%86%E6%9E%90/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="零、前言 u-boot 是在芯片上电后、加载系统之前要运行的一段程序，本文主要是详细的分析一下 u-boot 的启动流程，理清 u-boot 是如何启动的。通过对 u-boot 启动流程的梳理，我们就可以掌握一些外设是在哪里被初始化的，这样当我们需要修改这些外设驱动的时候就会心里有数。另外，通过分析 u-boot 的启动流程我们也可以了解 Linux 内核是如何被启动的。  硬件信息： 1234开">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-09-02T08:42:37.000Z">
+<meta property="article:modified_time" content="2026-11-03T13:30:26.266Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="U-Boot">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>U-Boot启动流程分析 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="U-Boot启动流程分析"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-02 16:42" pubdate>
+          星期三, 九月 2日 2026, 4:42 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          6k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          51 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">U-Boot启动流程分析</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>零、前言</h1>
+<p>u-boot 是在芯片上电后、加载系统之前要运行的一段程序，本文主要是详细的分析一下 u-boot 的启动流程，理清 u-boot 是如何启动的。通过对 u-boot 启动流程的梳理，我们就可以掌握一些外设是在哪里被初始化的，这样当我们需要修改这些外设驱动的时候就会心里有数。另外，通过分析 u-boot 的启动流程我们也可以了解 Linux 内核是如何被启动的。</p>
+<blockquote>
+<p>硬件信息：</p>
+<figure class="highlight stata"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs stata">开发板：orangepi 5 <span class="hljs-keyword">pro</span><br>主控芯片：rockchip rk3588s<br>芯片架构：ARM64<br><span class="hljs-keyword">u</span>-<span class="hljs-keyword">boot</span>版本：v2017.09<br></code></pre></td></tr></table></figure>
+</blockquote>
+<h1>一、启动方式</h1>
+<p>如下是板子上的存储配置：</p>
+<figure class="highlight gcode"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs gcode">┌────────────────────────────────────────────────────────────┐<br>│                       RK<span class="hljs-number">3588</span> 芯片内部结构                   │<br>│────────────────────────────────────────────────────────────│<br>│                                                            │<br>│  ┌──────────┐                                              │<br>│  │   CPU核群 │ ← Cortex-A<span class="hljs-number">76</span>/A<span class="hljs-number">55</span>                            │<br>│  └─────┬────┘                                              │<br>│        │                                                    │<br>│  ┌─────┴──────────────────────────────────────────┐         │<br>│  │             片上总线（AXI / AHB）               │         │<br>│  └─────┬──────────────┬────────────┬──────────────┘         │<br>│        │              │            │                        │<br>│        │              │            │                        │<br>│  ┌─────┴────┐    ┌────┴────┐  ┌────┴──────────┐              │<br>│  │ BootROM  │    │ SRAM    │  │ DDR 控制器    │              │<br>│  │ <span class="hljs-comment">(128KB)</span>  │    │ <span class="hljs-comment">(200KB)</span> │  │ （需TPL初始化）│              │<br>│  │ 出厂固化 │    │ 上电可用 │  └────┬──────────┘              │<br>│  └──────────┘    └─────────┘       │                         │<br>│                                    │                         │<br>│                             ┌──────┴───────────────┐         │<br>│                             │ 外部DDR内存 <span class="hljs-comment">(4~16GB)</span> │ ← PCB焊接 │<br>│                             └──────────────────────┘         │<br>│                                                            │<br>│────────────────────────────────────────────────────────────│<br>│                                                            │<br>│           外部存储接口控制器（Boot介质接口）               │<br>│                                                            │<br>│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │<br>│  │ SPI控制器<span class="hljs-comment">(SFC)</span>│ │ SD控制器<span class="hljs-comment">(SDMMC)</span>│ │ eMMC控制器<span class="hljs-comment">(SDIO)</span>│   │<br>│  └──────┬────────┘  └──────┬────────┘  └──────┬────────┘   │<br>│         │                   │                   │           │<br>└─────────┼───────────────────┼───────────────────┼────────────┘<br>          │                   │                   │<br>          │                   │                   │<br>          ▼                   ▼                   ▼<br> ┌──────────────┐    ┌──────────────┐    ┌──────────────┐<br> │ SPI Flash    │    │ SD卡槽        │    │ eMMC存储     │<br> │ 固定焊接<span class="hljs-number">16</span>MB  │    │ 可插拔        │    │ 焊接<span class="hljs-number">32</span>GB     │<br> └──────────────┘    └──────────────┘    └──────────────┘<br>          ↑                   ↑                   ↑<br>          │                   │                   │<br>          └─────── 外部介质，通过BootROM检测 ──────┘<br></code></pre></td></tr></table></figure>
+<p>那么现在有一个问题：CPU上电后要执行代码，但代码在哪里？怎么执行？</p>
+<p>这里引入一个概念：XIP（eXecute In Place，原地执行）。</p>
+<p>XIP 指 CPU 直接从某个存储器取指令执行，不需要先把代码拷贝到别的地方。</p>
+<p>支持 XIP 的存储：</p>
+<ul>
+<li>ROM：支持。BootROM 代码就是 CPU 直接从 ROM 执行的</li>
+<li>SRAM：支持。代码可以直接在 SRAM 中执行</li>
+<li>DDR：支持。但前提是 DDR 已经初始化完成</li>
+<li>SPI NOR Flash：支持 XIP（通过 Memory-Mapped 模式，CPU 可以直接从 SPI NOR 取指令执行）</li>
+</ul>
+<p>不支持 XIP 的存储：</p>
+<ul>
+<li>eMMC/SD 卡：不支持。CPU 无法直接从 SDIO 总线取指令</li>
+</ul>
+<p>那么现在回到板子上：</p>
+<ol>
+<li>上电时只有 ROM 和 SRAM 可用。DDR 还没初始化，SPI Flash 和 SD 卡更是需要驱动程序才能访问</li>
+<li>完整的 U-Boot 代码存储在 SPI Flash 或 SD 卡里，容量有几百 KB 到几 MB</li>
+<li>这些存储设备不支持 XIP，必须先把代码读到 RAM（SRAM 或 DDR）里，CPU 才能执行</li>
+<li>但 SRAM 只有 200KB，根本放不下完整的 U-Boot</li>
+</ol>
+<p>这就是问题所在：你需要一个程序去初始化DDR、去读取存储设备，但这个程序本身也需要空间来运行。</p>
+<p>针对这个问题，唯一的办法就是：<strong>把启动过程拆解成多个小阶段，每个阶段只做必需的最少工作，然后把接力棒交给下一个阶段。</strong></p>
+<p>采用三阶段设计：</p>
+<ol>
+<li>TPL（Tiny Program Loader，精简程序加载器）：
+<ul>
+<li>运行位置：SRAM</li>
+<li>代码大小：精简到极致，只有几十 KB</li>
+<li>唯一任务：初始化 DDR 内存</li>
+<li>完成后的效果：DDR 可用了，系统有了几GB的可用内存</li>
+</ul>
+</li>
+<li>SPL（Secondary Program Loader，二级程序加载器）：
+<ul>
+<li>运行位置：DDR（因为 DDR 已经可用了）</li>
+<li>代码大小：100KB 左右，包含基本的驱动</li>
+<li>主要任务：初始化存储设备，从 SPI Flash 或 SD 卡读取 U-Boot 主程序到 DDR</li>
+<li>完成后的效果：U-Boot 主程序已经在 DDR 中了</li>
+</ul>
+</li>
+<li>U-Boot 主程序：
+<ul>
+<li>运行位置：DDR</li>
+<li>代码大小：几百 KB 到几 MB，功能完整</li>
+<li>主要任务：初始化所有外设，提供命令行界面，加载 Linux 内核和设备树，启动操作系统</li>
+</ul>
+</li>
+</ol>
+<p>每个阶段都在前一个阶段创造的条件基础上工作，像接力赛一样把系统一步步启动起来。</p>
+<h1>二、程序入口</h1>
+<h2 id="2-1-u-boot-lds">2.1 u-boot.lds</h2>
+<p>程序的链接是由链接脚本来决定的，所以通过链接脚本可以找到程序的入口，链接脚本为 <code>arch/arm/cpu/armv8/u-boot.lds</code>，它描述了如何生成最终的二进制文件，其中就包含程序入口。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br><span class="line">142</span><br><span class="line">143</span><br><span class="line">144</span><br><span class="line">145</span><br><span class="line">146</span><br><span class="line">147</span><br><span class="line">148</span><br><span class="line">149</span><br><span class="line">150</span><br><span class="line">151</span><br><span class="line">152</span><br><span class="line">153</span><br><span class="line">154</span><br><span class="line">155</span><br><span class="line">156</span><br><span class="line">157</span><br><span class="line">158</span><br><span class="line">159</span><br><span class="line">160</span><br><span class="line">161</span><br><span class="line">162</span><br><span class="line">163</span><br><span class="line">164</span><br><span class="line">165</span><br><span class="line">166</span><br><span class="line">167</span><br><span class="line">168</span><br><span class="line">169</span><br><span class="line">170</span><br><span class="line">171</span><br><span class="line">172</span><br><span class="line">173</span><br><span class="line">174</span><br><span class="line">175</span><br><span class="line">176</span><br><span class="line">177</span><br><span class="line">178</span><br><span class="line">179</span><br><span class="line">180</span><br><span class="line">181</span><br><span class="line">182</span><br><span class="line">183</span><br><span class="line">184</span><br><span class="line">185</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">/*</span><br><span class="hljs-comment"> * (C) Copyright 2013</span><br><span class="hljs-comment"> * David Feng &lt;fenghua@phytium.com.cn&gt;</span><br><span class="hljs-comment"> *</span><br><span class="hljs-comment"> * (C) Copyright 2002</span><br><span class="hljs-comment"> * Gary Jennejohn, DENX Software Engineering, &lt;garyj@denx.de&gt;</span><br><span class="hljs-comment"> *</span><br><span class="hljs-comment"> * SPDX-License-Identifier:	GPL-2.0+</span><br><span class="hljs-comment"> */</span><br><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;config.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;asm/psci.h&gt;</span></span><br><br><span class="hljs-comment">/* 指定输出可执行文件: &quot;elf 32位 小端格式 arm指令&quot; */</span><br>OUTPUT_FORMAT(<span class="hljs-string">&quot;elf64-littleaarch64&quot;</span>, <span class="hljs-string">&quot;elf64-littleaarch64&quot;</span>, <span class="hljs-string">&quot;elf64-littleaarch64&quot;</span>)<br><span class="hljs-comment">/* 指定输出可执行文件的目标架构:&quot;arm64&quot; */</span><br>OUTPUT_ARCH(aarch64)<br><span class="hljs-comment">/* 指定输出可执行文件的起始地址为:&quot;_start&quot; */</span><br>ENTRY(_start) <br>SECTIONS<br>&#123;<br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_ARMV8_SECURE_BASE</span><br>	/DISCARD/ : &#123; *(.rela._secure*) &#125;<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>    <br>    <span class="hljs-comment">/* </span><br><span class="hljs-comment">     * 指定可执行文件(image)的全局入口地址，通常都放在ROM(flash)0x0位置</span><br><span class="hljs-comment">     * 设置 0 的原因是 arm 内核的处理器,上电后默认是从 0x00000000 处启动</span><br><span class="hljs-comment">     */</span><br>	. = <span class="hljs-number">0x00000000</span>;<br><br>	. = ALIGN(<span class="hljs-number">8</span>);                        <span class="hljs-comment">/* 中断向量表 */</span><br>	.text :<br>	&#123;<br>        <span class="hljs-comment">/* u-boot 的设计中需要将 u-boot 的镜像拷贝到 ram(sdram,ddr....)中执行，这里表示复制的开始地址 */</span><br>		*(.__image_copy_start)<br>		CPUDIR/start.o (.text*)         <span class="hljs-comment">/* CPUDIR/start.o 中的所有.text 段 */</span><br>		*(.text*)<br>	&#125;<br><br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_ARMV8_PSCI</span><br>	.__secure_start :<br><span class="hljs-meta">#<span class="hljs-keyword">ifndef</span> CONFIG_ARMV8_SECURE_BASE</span><br>		ALIGN(CONSTANT(COMMONPAGESIZE))<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>	&#123;<br>		KEEP(*(.__secure_start))<br>	&#125;<br><br><span class="hljs-meta">#<span class="hljs-keyword">ifndef</span> CONFIG_ARMV8_SECURE_BASE</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> CONFIG_ARMV8_SECURE_BASE</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> __ARMV8_PSCI_STACK_IN_RAM</span><br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>	.secure_text CONFIG_ARMV8_SECURE_BASE :<br>		AT(ADDR(.__secure_start) + SIZEOF(.__secure_start))<br>	&#123;<br>		*(._secure.text)<br>	&#125;<br><br>	.secure_data : AT(LOADADDR(.secure_text) + SIZEOF(.secure_text))<br>	&#123;<br>		*(._secure.data)<br>	&#125;<br><br>	.secure_stack <span class="hljs-title function_">ALIGN</span><span class="hljs-params">(ADDR(.secure_data) + SIZEOF(.secure_data),</span><br><span class="hljs-params">			    CONSTANT(COMMONPAGESIZE))</span> <span class="hljs-params">(NOLOAD)</span> :<br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> __ARMV8_PSCI_STACK_IN_RAM</span><br>		<span class="hljs-title function_">AT</span><span class="hljs-params">(ADDR(.secure_stack))</span><br><span class="hljs-meta">#<span class="hljs-keyword">else</span></span><br>		<span class="hljs-title function_">AT</span><span class="hljs-params">(LOADADDR(.secure_data) + SIZEOF(.secure_data))</span><br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>	&#123;<br>		KEEP(*(.__secure_stack_start))<br><br>		. = . + CONFIG_ARMV8_PSCI_NR_CPUS * ARM_PSCI_STACK_SIZE;<br><br>		. = ALIGN(CONSTANT(COMMONPAGESIZE));<br><br>		KEEP(*(.__secure_stack_end))<br>	&#125;<br><br><span class="hljs-meta">#<span class="hljs-keyword">ifndef</span> __ARMV8_PSCI_STACK_IN_RAM</span><br>	. = LOADADDR(.secure_stack);<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br><br>	.__secure_end : AT(ADDR(.__secure_end)) &#123;<br>		KEEP(*(.__secure_end))<br>		LONG(<span class="hljs-number">0x1d1071c</span>);	<span class="hljs-comment">/* Must output something to reset LMA */</span><br>	&#125;<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br><br>    <span class="hljs-comment">/* </span><br><span class="hljs-comment">     * .rodata 段,确保是以8字节对齐 </span><br><span class="hljs-comment">     */</span><br>	. = ALIGN(<span class="hljs-number">8</span>);<br>	.rodata : &#123; *(SORT_BY_ALIGNMENT(SORT_BY_NAME(.rodata*))) &#125;<br><br>    <span class="hljs-comment">/* </span><br><span class="hljs-comment">     * data段,确保是以8字节对齐</span><br><span class="hljs-comment">     */</span><br>	. = ALIGN(<span class="hljs-number">8</span>);<br>	.data : &#123;<br>		*(.data*)<br>	&#125;<br><br>	. = ALIGN(<span class="hljs-number">8</span>);<br><br>	. = .;<br><br>    <span class="hljs-comment">/* </span><br><span class="hljs-comment">     * u_boot_list 段,确保是以 8 字节对齐 </span><br><span class="hljs-comment">     * 这里存放的都是 u_boot_list 中的函数</span><br><span class="hljs-comment">     */</span><br>	. = ALIGN(<span class="hljs-number">8</span>);<br>	.u_boot_list : &#123;<br>		KEEP(*(SORT(.u_boot_list*)));<br>	&#125;<br><br>	. = ALIGN(<span class="hljs-number">8</span>);<br><br>	.efi_runtime : &#123;<br>                __efi_runtime_start = .;<br>		*(efi_runtime_text)<br>		*(efi_runtime_data)<br>                __efi_runtime_stop = .;<br>	&#125;<br><br>	.efi_runtime_rel : &#123;<br>                __efi_runtime_rel_start = .;<br>		*(.relaefi_runtime_text)<br>		*(.relaefi_runtime_data)<br>                __efi_runtime_rel_stop = .;<br>	&#125;<br><br>    <span class="hljs-comment">/* </span><br><span class="hljs-comment">     * __image_copy_end 也是个符号表示一个结束地址,确保是以8字节对齐 </span><br><span class="hljs-comment">     */</span><br>	. = ALIGN(<span class="hljs-number">8</span>);<br><br>    <span class="hljs-comment">/* u-boot 的设计中需要将 u-boot 的镜像拷贝到ram(sdram,ddr....)中执行，这里表示复制的结束地址 */</span><br>	.image_copy_end :<br>	&#123;<br>		*(.__image_copy_end)<br>	&#125;<br><br>	. = ALIGN(<span class="hljs-number">8</span>);<br><br>	.rel_dyn_start :    <span class="hljs-comment">/*  .rel.dyn 段起始地址 */</span><br>	&#123;<br>		*(.__rel_dyn_start)<br>	&#125;<br><br>	.rela.dyn : &#123;<br>		*(.rela*)<br>	&#125;<br><br>	.rel_dyn_end :      <span class="hljs-comment">/*  .rel.dyn 段结束地址 */</span><br>	&#123;<br>		*(.__rel_dyn_end)<br>	&#125;<br><br>	_end = .;<br><br>	. = ALIGN(<span class="hljs-number">8</span>);<br><br>	.bss_start : &#123;       <span class="hljs-comment">/* .bss段起始地址 */</span><br>		KEEP(*(.__bss_start));<br>	&#125;<br><br>	.bss : &#123;<br>		*(.bss*)<br>		 . = ALIGN(<span class="hljs-number">8</span>);<br>	&#125;<br><br>	.bss_end : &#123;         <span class="hljs-comment">/* .bss段结束地址 */</span><br>		KEEP(*(.__bss_end));<br>	&#125;<br><br>	/DISCARD/ : &#123; *(.dynsym) &#125;<br>	/DISCARD/ : &#123; *(.dynstr*) &#125;<br>	/DISCARD/ : &#123; *(.dynamic*) &#125;<br>	/DISCARD/ : &#123; *(.plt*) &#125;<br>	/DISCARD/ : &#123; *(.interp*) &#125;<br>	/DISCARD/ : &#123; *(.gnu*) &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>通过上面的分析可以看出：由于在链接脚本中规定了文件 start.o(对应于 start.S)作为整个 uboot 的起始点，因此启动 uboot 时会执行首先执行 start.S。一般来说，内存空间可分为代码段、数据段、全局变量段、未初始化变量区、栈区、堆区等.其中，栈区由指针 SP 决定，堆区实质上是由 C 代码实现的，其它段则由编译器决定。从上面的分析可以看出，从 0x00000000 地址开始，编译器首先将代码段放在最开始的位置，然后是数据段，然后是 bss 段(未初始化变量区)。</p>
+<h2 id="2-2-u-boot-map">2.2 u-boot.map</h2>
+<p>u-boot.map 是 uboot 的映射文件，可以从此文件看到某个文件或者函数链接到了哪个地址，下面打开 u-boot.map，查看各个段的起始地址和结束分别是多少：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br></pre></td><td class="code"><pre><code class="hljs c">Memory Configuration<br><br>Name             Origin             Length             Attributes<br>*<span class="hljs-keyword">default</span>*        <span class="hljs-number">0x0000000000000000</span> <span class="hljs-number">0xffffffffffffffff</span><br><br>Linker script and memory <span class="hljs-built_in">map</span><br><br><span class="hljs-comment">// 命令行 -Ttext 0x200000（或 CONFIG_SYS_TEXT_BASE=0x200000）覆盖了脚本里的 . = 0</span><br>Address of section .text <span class="hljs-built_in">set</span> to <span class="hljs-number">0x200000</span><br>                <span class="hljs-number">0x0000000000000000</span>                . = <span class="hljs-number">0x0</span><br>                <span class="hljs-number">0x0000000000000000</span>                . = ALIGN (<span class="hljs-number">0x8</span>)<br><br>.text           <span class="hljs-number">0x0000000000200000</span>    <span class="hljs-number">0xc961c</span><br> *(.__image_copy_start)<br> .__image_copy_start<br>                <span class="hljs-number">0x0000000000200000</span>        <span class="hljs-number">0x0</span> arch/arm/lib/built-in.o<br>                <span class="hljs-number">0x0000000000200000</span>                __image_copy_start<br> arch/arm/cpu/armv8/start.o(.text*)<br> .text          <span class="hljs-number">0x0000000000200000</span>      <span class="hljs-number">0x138</span> arch/arm/cpu/armv8/start.o<br>                <span class="hljs-number">0x0000000000200000</span>                _start<br>                <span class="hljs-number">0x0000000000200008</span>                _TEXT_BASE<br>                <span class="hljs-number">0x0000000000200010</span>                _end_ofs<br>                <span class="hljs-number">0x0000000000200018</span>                _bss_start_ofs<br>                <span class="hljs-number">0x0000000000200020</span>                _bss_end_ofs<br>                <span class="hljs-number">0x000000000020002c</span>                save_boot_params_ret<br>                <span class="hljs-number">0x0000000000200094</span>                apply_core_errata<br>                <span class="hljs-number">0x00000000002000b8</span>                lowlevel_init<br>                <span class="hljs-number">0x00000000002000d4</span>                smp_kick_all_cpus<br>                <span class="hljs-number">0x00000000002000e0</span>                c_runtime_cpu_setup<br>                <span class="hljs-number">0x0000000000200118</span>                save_boot_params<br> *(.text*)<br> *fill*         <span class="hljs-number">0x0000000000200138</span>      <span class="hljs-number">0x6c8</span> <br> .text          <span class="hljs-number">0x0000000000200800</span>      <span class="hljs-number">0x6d4</span> arch/arm/cpu/armv8/built-in.o<br>                <span class="hljs-number">0x0000000000200800</span>                vectors<br>                <span class="hljs-number">0x0000000000200cec</span>                __arm_smccc_smc<br>                <span class="hljs-number">0x0000000000200d18</span>                __arm_smccc_hvc<br>                <span class="hljs-number">0x0000000000200d48</span>                cpu_suspend<br>                <span class="hljs-number">0x0000000000200de8</span>                cpu_do_suspend<br>                <span class="hljs-number">0x0000000000200e54</span>                cpu_resume<br>                <span class="hljs-number">0x0000000000200e74</span>                cpu_do_resume<br>......<br></code></pre></td></tr></table></figure>
+<p>各段的位置：</p>
+<figure class="highlight x86asm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs x86asm"><span class="hljs-meta">.__image_copy_start</span> <span class="hljs-number">0x0000000000200000</span>  <span class="hljs-number">0x0</span><br><span class="hljs-meta">.__image_copy_end</span>   <span class="hljs-number">0x000000000032d328</span>  <span class="hljs-number">0x0</span><br><span class="hljs-meta">.text</span>           <span class="hljs-number">0x0000000000200000</span>    <span class="hljs-number">0x0c961c</span>      ← 从 <span class="hljs-number">0x200000</span> 开始,823KB<br><span class="hljs-meta">.rodata</span>         <span class="hljs-number">0x00000000002c9620</span>    <span class="hljs-number">0x051653</span><br><span class="hljs-meta">.data</span>           <span class="hljs-number">0x000000000031ac90</span>    <span class="hljs-number">0x00bc48</span><br><span class="hljs-meta">.u_boot_list</span>    <span class="hljs-number">0x00000000003268f8</span>    <span class="hljs-number">0x006a30</span>      ← U_BOOT_CMD 注册表<br><span class="hljs-meta">.rel_dyn_start</span>  <span class="hljs-number">0x000000000032d328</span>    <span class="hljs-number">0x0</span><br><span class="hljs-meta">.rela</span><span class="hljs-number">.</span>dyn       <span class="hljs-number">0x000000000032d328</span>    <span class="hljs-number">0x01e960</span>      ← 重定位表,125KB!<br><span class="hljs-meta">.rel_dyn_end</span>    <span class="hljs-number">0x000000000034bc88</span>    <span class="hljs-number">0x0</span><br><span class="hljs-meta">.bss</span>            <span class="hljs-number">0x000000000034bcc0</span>    <span class="hljs-number">0x188e88</span>      ← <span class="hljs-number">1.</span>6MB<br></code></pre></td></tr></table></figure>
+<p>上面的变量除了 <code>__image_copy_start</code> 以外，其他的变量值每次编译的时候可能会变化。修改 uboot 代码、配置等都会影响到这些值。所以，一切以实际值为准。</p>
+<h2 id="2-3-start-S">2.3 start.S</h2>
+<p>为了方便阅读，下面对源文件做了一些删减，取出了一些不必要的宏：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br><span class="line">142</span><br><span class="line">143</span><br><span class="line">144</span><br><span class="line">145</span><br><span class="line">146</span><br><span class="line">147</span><br><span class="line">148</span><br><span class="line">149</span><br><span class="line">150</span><br><span class="line">151</span><br><span class="line">152</span><br><span class="line">153</span><br><span class="line">154</span><br><span class="line">155</span><br><span class="line">156</span><br><span class="line">157</span><br><span class="line">158</span><br><span class="line">159</span><br><span class="line">160</span><br><span class="line">161</span><br><span class="line">162</span><br><span class="line">163</span><br><span class="line">164</span><br><span class="line">165</span><br><span class="line">166</span><br><span class="line">167</span><br><span class="line">168</span><br><span class="line">169</span><br><span class="line">170</span><br><span class="line">171</span><br><span class="line">172</span><br><span class="line">173</span><br><span class="line">174</span><br><span class="line">175</span><br><span class="line">176</span><br><span class="line">177</span><br><span class="line">178</span><br><span class="line">179</span><br><span class="line">180</span><br><span class="line">181</span><br><span class="line">182</span><br><span class="line">183</span><br><span class="line">184</span><br><span class="line">185</span><br><span class="line">186</span><br><span class="line">187</span><br><span class="line">188</span><br><span class="line">189</span><br><span class="line">190</span><br><span class="line">191</span><br><span class="line">192</span><br><span class="line">193</span><br><span class="line">194</span><br><span class="line">195</span><br><span class="line">196</span><br><span class="line">197</span><br><span class="line">198</span><br><span class="line">199</span><br><span class="line">200</span><br><span class="line">201</span><br><span class="line">202</span><br><span class="line">203</span><br><span class="line">204</span><br><span class="line">205</span><br><span class="line">206</span><br><span class="line">207</span><br><span class="line">208</span><br><span class="line">209</span><br><span class="line">210</span><br><span class="line">211</span><br><span class="line">212</span><br></pre></td><td class="code"><pre><code class="hljs assembly">/*<br> * (C) Copyright 2013<br> * David Feng &lt;fenghua@phytium.com.cn&gt;<br> *<br> * SPDX-License-Identifier:	GPL-2.0+<br> */<br><br>#include &lt;asm-offsets.h&gt;<br>#include &lt;config.h&gt;<br>#include &lt;linux/linkage.h&gt;<br>#include &lt;asm/macro.h&gt;<br>#include &lt;asm/armv8/mmu.h&gt;<br><br>/*************************************************************************<br> *<br> * Startup Code (reset vector)<br> *<br> *************************************************************************/<br><br>.globl	_start<br>_start:<br>	b	reset<br><br>#if !CONFIG_IS_ENABLED(TINY_FRAMEWORK)<br>	.align 3<br><br>.globl	_TEXT_BASE<br>_TEXT_BASE:<br>#if defined(CONFIG_SPL_BUILD)<br>	.quad   CONFIG_SPL_TEXT_BASE<br>#else<br>	.quad	CONFIG_SYS_TEXT_BASE<br>#endif<br><br>/*<br> * These are defined in the linker script.<br> */<br>.globl	_end_ofs<br>_end_ofs:<br>	.quad	_end - _start<br><br>.globl	_bss_start_ofs<br>_bss_start_ofs:<br>	.quad	__bss_start - _start<br><br>.globl	_bss_end_ofs<br>_bss_end_ofs:<br>	.quad	__bss_end - _start<br><br>reset:<br>	/* Allow the board to save important registers */<br>	b	save_boot_params<br>.globl	save_boot_params_ret<br>save_boot_params_ret:<br>	/*<br>	 * Could be EL3/EL2/EL1, Initial State:<br>	 * Little Endian, MMU Disabled, i/dCache Disabled<br>	 */<br>	adr	x0, vectors              /* 设置中断向量表 */<br>	switch_el x1, 3f, 2f, 1f<br>3:	msr	vbar_el3, x0<br>	mrs	x0, scr_el3<br>	orr	x0, x0, #0xf			/* SCR_EL3.NS|IRQ|FIQ|EA */<br>	msr	scr_el3, x0<br>	msr	cptr_el3, xzr			/* Enable FP/SIMD */<br>#ifdef COUNTER_FREQUENCY<br>	ldr	x0, =COUNTER_FREQUENCY<br>	msr	cntfrq_el0, x0			/* Initialize CNTFRQ */<br>#endif<br>	b	0f<br>2:	msr	vbar_el2, x0<br>	mov	x0, #0x33ff<br>	msr	cptr_el2, x0			/* Enable FP/SIMD */<br>	b	0f<br>1:	msr	vbar_el1, x0<br>	mov	x0, #3 &lt;&lt; 20<br>	msr	cpacr_el1, x0			/* Enable FP/SIMD */<br>0:<br><br>	/* Apply ARM core specific erratas */<br>	bl	apply_core_errata<br><br>	/*<br>	 * Cache/BPB/TLB Invalidate<br>	 * i-cache is invalidated before enabled in icache_enable()<br>	 * tlb is invalidated before mmu is enabled in dcache_enable()<br>	 * d-cache is invalidated before enabled in dcache_enable()<br>	 */<br><br>	/* Processor specific initialization */<br>	bl	lowlevel_init<br><br>#if defined(CONFIG_ARMV8_SPIN_TABLE) &amp;&amp; !defined(CONFIG_SPL_BUILD)<br>	branch_if_master x0, x1, master_cpu<br>	b	spin_table_secondary_jump<br>	/* never return */<br>#elif defined(CONFIG_ARMV8_MULTIENTRY)<br>	branch_if_master x0, x1, master_cpu<br><br>	/*<br>	 * Slave CPUs<br>	 */<br>slave_cpu:  /* 从核 */<br>	wfe<br>	ldr	x1, =CPU_RELEASE_ADDR<br>	ldr	x0, [x1]<br>	cbz	x0, slave_cpu<br>	br	x0			/* branch to the given address */<br>#endif /* CONFIG_ARMV8_MULTIENTRY */<br>master_cpu:  /* 主核 */<br>	bl	_main<br><br>/*-----------------------------------------------------------------------*/<br><br>WEAK(apply_core_errata)<br><br>	mov	x29, lr			/* Save LR */<br>	/* For now, we support Cortex-A57 specific errata only */<br><br>	/* Check if we are running on a Cortex-A57 core */<br>	branch_if_a57_core x0, apply_a57_core_errata<br>0:<br>	mov	lr, x29			/* Restore LR */<br>	ret<br><br>/*-----------------------------------------------------------------------*/<br><br>WEAK(lowlevel_init)<br>	mov	x29, lr			/* Save LR */<br><br>#if CONFIG_IS_ENABLED(IRQ)<br>	branch_if_slave x0, 1f<br>	ldr	x0, =GICD_BASE<br>	bl	gic_init_secure<br>1:<br>#if defined(CONFIG_GICV3)<br>	ldr	x0, =GICR_BASE<br>	bl	gic_init_secure_percpu<br>#elif defined(CONFIG_GICV2)<br>	ldr	x0, =GICD_BASE<br>	ldr	x1, =GICC_BASE<br>	bl	gic_init_secure_percpu<br>#endif<br>#endif<br><br>#ifdef CONFIG_ARMV8_MULTIENTRY<br>	branch_if_master x0, x1, 2f<br><br>	/*<br>	 * Slave should wait for master clearing spin table.<br>	 * This sync prevent salves observing incorrect<br>	 * value of spin table and jumping to wrong place.<br>	 */<br>#if defined(CONFIG_GICV2) || defined(CONFIG_GICV3)<br>#ifdef CONFIG_GICV2<br>	ldr	x0, =GICC_BASE<br>#endif<br>	bl	gic_wait_for_interrupt<br>#endif<br><br>	/*<br>	 * All slaves will enter EL2 and optionally EL1.<br>	 */<br>	adr	x4, lowlevel_in_el2<br>	ldr	x5, =ES_TO_AARCH64<br>	bl	armv8_switch_to_el2<br><br>lowlevel_in_el2:<br>#ifdef CONFIG_ARMV8_SWITCH_TO_EL1<br>	adr	x4, lowlevel_in_el1<br>	ldr	x5, =ES_TO_AARCH64<br>	bl	armv8_switch_to_el1<br><br>lowlevel_in_el1:<br>#endif<br><br>#endif /* CONFIG_ARMV8_MULTIENTRY */<br><br>2:<br>	mov	lr, x29			/* Restore LR */<br>	ret<br>ENDPROC(lowlevel_init)<br><br>WEAK(smp_kick_all_cpus)<br>	/* Kick secondary cpus up by SGI 0 interrupt */<br>#if defined(CONFIG_GICV2) || defined(CONFIG_GICV3)<br>	ldr	x0, =GICD_BASE<br>	b	gic_kick_secondary_cpus<br>#endif<br>	ret<br>ENDPROC(smp_kick_all_cpus)<br><br>/*-----------------------------------------------------------------------*/<br><br>ENTRY(c_runtime_cpu_setup)<br>	/* Relocate vBAR */<br>	adr	x0, vectors<br>	switch_el x1, 3f, 2f, 1f<br>3:	msr	vbar_el3, x0<br>	b	0f<br>2:	msr	vbar_el2, x0<br>	b	0f<br>1:	msr	vbar_el1, x0<br>0:<br><br>	ret<br>ENDPROC(c_runtime_cpu_setup)<br><br>WEAK(save_boot_params)<br>	b	save_boot_params_ret	/* back to my caller */<br>ENDPROC(save_boot_params)<br>#endif<br></code></pre></td></tr></table></figure>
+<p>整体启动流程图：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs text">BootROM 跳 0x200000 (_start)<br>        │<br>        ├─(可选) boot0.h 钩子 / b reset<br>        ▼<br>     reset:<br>        b save_boot_params ──(WEAK，可保存寄存器)──► save_boot_params_ret<br>        ▼<br>   (可选) pie_fixup: 修正 .rela.dyn 重定位<br>        ▼<br>   设置 VBAR_ELx = vectors，EL3 设 SCR/CPTR/CNTFRQ<br>        ▼<br>   (可选) SMPEN 一致性位<br>        ▼<br>   apply_core_errata (A57 errata，RK3588S 跳过)<br>        ▼<br>   lowlevel_init (GIC 初始化；从核在此分流)<br>        ▼<br>   主核? ──否──► spin_table / wfe 等待唤醒<br>        │是<br>        ▼<br>   master_cpu: bl _main  ──► 进入 C 语言 (_main → board_init_f → ...)<br></code></pre></td></tr></table></figure>
+<h2 id="2-4-reset">2.4 reset</h2>
+<p>在 start.S 中可以看到，程序首先调用了 reset 函数，而 reset 函数又调用了 <code>save_boot_params</code> 函数，<code>save_boot_params</code> 又调用了 <code>save_boot_params_ret</code> 函数：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs assembly">reset:<br>	b	save_boot_params<br>.globl	save_boot_params_ret<br>save_boot_params_ret:<br>    ...<br></code></pre></td></tr></table></figure>
+<p>从 <code>save_boot_params_ret</code> 函数开始，程序将一路走到 <code>bl _main</code> 进入 C 世界。</p>
+<p>程序首先设置了中断向量表：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs assembly">adr	x0, vectors<br>switch_el x1, 3f, 2f, 1f<br></code></pre></td></tr></table></figure>
+<ul>
+<li><code>adr x0, vectors</code>：把异常向量表 <code>vectors</code> 的<strong>运行时地址</strong>装入 x0。用 <code>adr</code>（PC 相对）而不是 <code>ldr =</code>，因为此时还没重定位，必须用位置无关方式取址。</li>
+<li><code>switch_el x1, 3f, 2f, 1f</code>：读当前异常等级（CurrentEL），按 EL3/EL2/EL1 分别跳到标签 <code>3f</code>/<code>2f</code>/<code>1f</code>。同时把等级值存到 x1。</li>
+</ul>
+<p>接下来是 EL3、EL2、EL1 这三个分支。</p>
+<p>然后进行板级底层初始化：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs assembly">/* Processor specific initialization */<br>bl	lowlevel_init<br></code></pre></td></tr></table></figure>
+<p>然后是主核/从核分流：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs assembly">#if defined(CONFIG_ARMV8_SPIN_TABLE) &amp;&amp; !defined(CONFIG_SPL_BUILD)<br>	branch_if_master x0, x1, master_cpu<br>	b	spin_table_secondary_jump<br>	/* never return */<br>#elif defined(CONFIG_ARMV8_MULTIENTRY)<br>	branch_if_master x0, x1, master_cpu<br><br>slave_cpu:  /* 从核 */<br>	wfe<br>	ldr	x1, =CPU_RELEASE_ADDR<br>	ldr	x0, [x1]<br>	cbz	x0, slave_cpu<br>	br	x0			/* branch to the given address */<br>#endif /* CONFIG_ARMV8_MULTIENTRY */<br>master_cpu:  /* 主核 */<br>	bl	_main<br></code></pre></td></tr></table></figure>
+<p>这里根据配置走不同路径，但核心是<strong>判断自己是主核还是从核</strong>：</p>
+<ul>
+<li>情况 A：<code>CONFIG_ARMV8_SPIN_TABLE</code>（且非 SPL）</li>
+</ul>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs assembly">branch_if_master x0, x1, master_cpu<br>b	spin_table_secondary_jump<br></code></pre></td></tr></table></figure>
+<ul>
+<li>
+<p><code>branch_if_master</code>：读 MPIDR 判断是否主核（如 Aff0==0 等），是 → 跳 <code>master_cpu</code>。</p>
+</li>
+<li>
+<p>不是主核 → <code>b spin_table_secondary_jump</code>，进入 spin-table 等待逻辑，<strong>不再返回</strong>（注释明说 <code>never return</code>）。</p>
+</li>
+<li>
+<p>情况 B：<code>CONFIG_ARMV8_MULTIENTRY</code></p>
+</li>
+</ul>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs assembly">	branch_if_master x0, x1, master_cpu<br><br>slave_cpu:  /* 从核 */<br>	wfe<br>	ldr	x1, =CPU_RELEASE_ADDR<br>	ldr	x0, [x1]<br>	cbz	x0, slave_cpu<br>	br	x0<br></code></pre></td></tr></table></figure>
+<ul>
+<li>主核 → <code>master_cpu</code>。</li>
+<li>从核进入 <code>slave_cpu</code> 循环：
+<ol>
+<li><code>wfe</code>：<strong>等待事件</strong>（低功耗睡眠，等 SEV 事件唤醒）。</li>
+<li><code>ldr x1, =CPU_RELEASE_ADDR</code>：取&quot;释放地址变量&quot;的地址。</li>
+<li><code>ldr x0, [x1]</code>：读该变量的值（由主核/BL31 写入）。</li>
+<li><code>cbz x0, slave_cpu</code>：值为 0 → 还没被释放，回到 <code>wfe</code> 继续等。</li>
+<li><code>br x0</code>：值非 0 → <strong>跳到该地址执行</strong>（通常是内核的从核入口，如 Linux 的 <code>secondary_startup</code>）。</li>
+</ol>
+</li>
+</ul>
+<blockquote>
+<p>这是&quot;<strong>从核自旋等待被唤醒</strong>&quot;的经典模式：从核不往下走，而是睡在 <code>wfe</code>，反复检查 <code>CPU_RELEASE_ADDR</code>，被写入跳转地址后跳过去。</p>
+</blockquote>
+<p>下面就进入到 <code>_main</code> 中。</p>
+<h2 id="2-5-补充：exceptions-S">2.5 补充：exceptions.S</h2>
+<p>这是 U-Boot ARMv8 的<strong>异常向量表与异常处理入口</strong>，文件通常是 <code>arch/arm/cpu/armv8/exceptions.S</code>。它负责两件事：</p>
+<ol>
+<li><strong>定义异常向量表 <code>vectors</code></strong>（就是你在 <code>start.S</code> 里 <code>adr x0, vectors</code> 设置到 VBAR 的那张表）；</li>
+<li><strong>定义异常的进入/退出流程</strong>：保存现场 → 调 C 处理函数 → 恢复现场 → <code>eret</code> 返回。</li>
+</ol>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br><span class="line">142</span><br><span class="line">143</span><br><span class="line">144</span><br><span class="line">145</span><br><span class="line">146</span><br><span class="line">147</span><br><span class="line">148</span><br><span class="line">149</span><br><span class="line">150</span><br><span class="line">151</span><br><span class="line">152</span><br><span class="line">153</span><br><span class="line">154</span><br><span class="line">155</span><br><span class="line">156</span><br></pre></td><td class="code"><pre><code class="hljs assembly">/*<br> * (C) Copyright 2013<br> * David Feng &lt;fenghua@phytium.com.cn&gt;<br> *<br> * SPDX-License-Identifier:	GPL-2.0+<br> */<br><br>#include &lt;asm-offsets.h&gt;<br>#include &lt;config.h&gt;<br>#include &lt;asm/ptrace.h&gt;<br>#include &lt;asm/macro.h&gt;<br>#include &lt;linux/linkage.h&gt;<br><br>/*<br> * Exception vectors.<br> */<br>	.align	11       /* 2KB（2^11）对齐，这是 ARMv8 架构硬性要求：VBAR_ELx 的低 11 位必须为 0 */<br>	.globl	vectors<br>vectors:<br>	.align	7		/* Current EL Synchronous Thread */<br>	stp	x29, x30, [sp, #-16]!<br>	bl	_exception_entry<br>	bl	do_bad_sync<br>	b	exception_exit<br><br>	.align	7		/* Current EL IRQ Thread */<br>	stp	x29, x30, [sp, #-16]!<br>	bl	_exception_entry<br>	bl	do_bad_irq<br>	b	exception_exit<br><br>	.align	7		/* Current EL FIQ Thread */<br>	stp	x29, x30, [sp, #-16]!<br>	bl	_exception_entry<br>	bl	do_bad_fiq<br>	b	exception_exit<br><br>	.align	7		/* Current EL Error Thread */<br>	stp	x29, x30, [sp, #-16]!<br>	bl	_exception_entry<br>	bl	do_bad_error<br>	b	exception_exit<br><br>	.align	7		 /* Current EL Synchronous Handler */<br>	stp	x29, x30, [sp, #-16]!<br>	bl	_exception_entry<br>	bl	do_sync<br>	b	exception_exit<br><br>	.align	7		 /* Current EL IRQ Handler */<br>	stp	x29, x30, [sp, #-16]!<br>	bl	_exception_entry<br>	bl	do_irq<br>	b	exception_exit<br><br>	.align	7		 /* Current EL FIQ Handler */<br>	stp	x29, x30, [sp, #-16]!<br>	bl	_exception_entry<br>	bl	do_fiq<br>	b	exception_exit<br><br>	.align	7		 /* Current EL Error Handler */<br>	stp	x29, x30, [sp, #-16]!<br>	bl	_exception_entry<br>	bl	do_error<br>	b	exception_exit<br><br>/*<br> * Enter Exception.<br> * This will save the processor state that is ELR/X0~X30<br> * to the stack frame.<br> */<br>_exception_entry:<br>	stp	x27, x28, [sp, #-16]!<br>	stp	x25, x26, [sp, #-16]!<br>	stp	x23, x24, [sp, #-16]!<br>	stp	x21, x22, [sp, #-16]!<br>	stp	x19, x20, [sp, #-16]!<br>	stp	x17, x18, [sp, #-16]!<br>	stp	x15, x16, [sp, #-16]!<br>	stp	x13, x14, [sp, #-16]!<br>	stp	x11, x12, [sp, #-16]!<br>	stp	x9, x10, [sp, #-16]!<br>	stp	x7, x8, [sp, #-16]!<br>	stp	x5, x6, [sp, #-16]!<br>	stp	x3, x4, [sp, #-16]!<br>	stp	x1, x2, [sp, #-16]!<br><br>	/* Could be running at EL3/EL2/EL1 */<br>	switch_el x11, 3f, 2f, 1f<br>3:	mrs	x1, esr_el3<br>	mrs	x2, elr_el3<br>	mrs	x3, daif<br>	mrs	x4, vbar_el3<br>	mrs	x5, spsr_el3<br>	sub	x6, sp, #(8*30)<br>	mrs	x7, sctlr_el3<br>	mrs	x8, scr_el3<br>	mrs	x9, ttbr0_el3<br>	b	0f<br>2:	mrs	x1, esr_el2<br>	mrs	x2, elr_el2<br>	mrs	x3, daif<br>	mrs	x4, vbar_el2<br>	mrs	x5, spsr_el2<br>	sub	x6, sp, #(8*30)<br>	mrs	x7, sctlr_el2<br>	mrs	x8, hcr_el2<br>	mrs	x9, ttbr0_el2<br>	b	0f<br><br>1:	mrs	x1, esr_el1<br>	mrs	x2, elr_el1<br>	mrs	x3, daif<br>	mrs	x4, vbar_el1<br>	mrs	x5, spsr_el1<br>	sub	x6, sp, #(8*30)<br>	mrs	x7, sctlr_el1<br>	mov	x8, #0	/* Not used, EL1 don&#x27;t have register, like &#x27;scr_el1&#x27; */<br>	mrs	x9, ttbr0_el1<br>0:<br>	stp     x2, x0, [sp, #-16]!<br>	stp	x3, x1, [sp, #-16]!<br>	stp	x5, x4, [sp, #-16]!<br>	stp	x7, x6, [sp, #-16]!<br>	stp	x9, x8, [sp, #-16]!<br>	mov	x0, sp<br>	ret<br><br><br>exception_exit:<br>	add	sp, sp, #(8*8)/* see: sys registers size of struct pt_regs */<br>	ldp	x2, x0, [sp],#16<br>	switch_el x11, 3f, 2f, 1f<br>3:	msr	elr_el3, x2<br>	b	0f<br>2:	msr	elr_el2, x2<br>	b	0f<br>1:	msr	elr_el1, x2<br>0:<br>	ldp	x1, x2, [sp],#16<br>	ldp	x3, x4, [sp],#16<br>	ldp	x5, x6, [sp],#16<br>	ldp	x7, x8, [sp],#16<br>	ldp	x9, x10, [sp],#16<br>	ldp	x11, x12, [sp],#16<br>	ldp	x13, x14, [sp],#16<br>	ldp	x15, x16, [sp],#16<br>	ldp	x17, x18, [sp],#16<br>	ldp	x19, x20, [sp],#16<br>	ldp	x21, x22, [sp],#16<br>	ldp	x23, x24, [sp],#16<br>	ldp	x25, x26, [sp],#16<br>	ldp	x27, x28, [sp],#16<br>	ldp	x29, x30, [sp],#16<br>	eret<br></code></pre></td></tr></table></figure>
+<h1>三、lowlevel_init 函数</h1>
+<p>这是目录 <code>arch/arm/cpu/armv8/lowlevel_init.S</code> 下的 <code>lowlevel_init</code>。注意：它和之前看的 <code>start.S</code> 里那个 WEAK 的 <code>lowlevel_init</code>（做 GIC 初始化）<strong>不是同一个</strong>——那个是弱符号、可被覆盖；这个文件里的是<strong>强符号通用实现</strong>，专门负责<strong>建立临时栈</strong>再调 C 函数 <code>s_init</code>。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br></pre></td><td class="code"><pre><code class="hljs assembly">/*<br> * A lowlevel_init function that sets up the stack to call a C function to<br> * perform further init.<br> *<br> * SPDX-License-Identifier:	GPL-2.0+<br> */<br><br>#include &lt;asm-offsets.h&gt;<br>#include &lt;config.h&gt;<br>#include &lt;linux/linkage.h&gt;<br><br>ENTRY(lowlevel_init)<br>	/*<br>	 * Setup a temporary stack. Global data is not available yet.<br>	 */<br>#if defined(CONFIG_SPL_BUILD) &amp;&amp; defined(CONFIG_SPL_STACK)<br>	ldr	w0, =CONFIG_SPL_STACK<br>#else<br>	ldr	w0, =CONFIG_SYS_INIT_SP_ADDR<br>#endif<br>	bic	sp, x0, #0xf	/* 16-byte alignment for ABI compliance */<br><br>	/*<br>	 * Save the old LR(passed in x29) and the current LR to stack<br>	 */<br>	stp	x29, x30, [sp, #-16]!<br><br>	/*<br>	 * Call the very early init function. This should do only the<br>	 * absolute bare minimum to get started. It should not:<br>	 *<br>	 * - set up DRAM<br>	 * - use global_data<br>	 * - clear BSS<br>	 * - try to start a console<br>	 *<br>	 * For boards with SPL this should be empty since SPL can do all of<br>	 * this init in the SPL board_init_f() function which is called<br>	 * immediately after this.<br>	 */<br>	bl	s_init<br>	ldp	x29, x30, [sp]<br>	ret<br>ENDPROC(lowlevel_init)<br></code></pre></td></tr></table></figure>
+<p><code>lowlevel_init	</code> 主要做了这几件事：</p>
+<ol>
+<li><strong>选择临时栈地址</strong>
+<ul>
+<li>SPL 构建且定义了 <code>CONFIG_SPL_STACK</code> → 用 <code>CONFIG_SPL_STACK</code>。</li>
+<li>否则 → 用 <code>CONFIG_SYS_INIT_SP_ADDR</code>。</li>
+</ul>
+</li>
+<li><strong>设置并 16 字节对齐 SP</strong>
+<ul>
+<li><code>bic sp, x0, #0xf</code>，满足 AAPCS64 ABI 对栈对齐的要求。</li>
+<li>此时 global_data、BSS、正式栈都还不可用，只能用这个&quot;临时栈&quot;。</li>
+</ul>
+</li>
+<li><strong>保存 FP/LR</strong>
+<ul>
+<li><code>stp x29, x30, [sp, #-16]!</code>，因为接下来 <code>bl s_init</code> 会覆盖 LR。</li>
+</ul>
+</li>
+<li><strong>调用 <code>s_init</code></strong>
+<ul>
+<li>做<strong>最早期、最少量</strong>的 SoC/板级初始化。</li>
+<li>明确<strong>不</strong>做：初始化 DRAM、用 global_data、清 BSS、起控制台。</li>
+<li>SPL 板子通常为空；非 SPL 板子做少量必要初始化（时钟、引脚、最早串口等）。</li>
+</ul>
+</li>
+<li><strong>恢复 FP/LR 并返回</strong>
+<ul>
+<li><code>ldp x29, x30, [sp]</code> + <code>ret</code>。</li>
+<li>SP 不后增（有意简化），因为返回后 <code>_main</code> 会重设正式栈。</li>
+</ul>
+</li>
+</ol>
+<h1>四、_main</h1>
+<p><code>_main</code> 函数在文件 <code>arch/arm/lib/crt0_64.S</code> 中有定义， 是<strong>汇编世界进入 C 世界、并完成重定位的枢纽</strong>。它承接 <code>start.S</code> 最后的 <code>bl _main</code>，一路走到 <code>board_init_r</code>，之后不再返回。<code>_main</code> 函数执行可以大致分为如下4个部分：</p>
+<ul>
+<li>设置初始化 C 运行环境并调用 <code>board_init_f</code> 函数</li>
+<li>设置新的 sp 指针和 gd 指针，设置中间环境位，调用代码重定位</li>
+<li>重定位向量表</li>
+<li>设置最后的运行环境并调用 <code>board_init_r</code> 函数</li>
+</ul>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br></pre></td><td class="code"><pre><code class="hljs assembly">ENTRY(_main)<br>	/*<br>	 * 使能 I-cache，栈指针，对齐检查、SError<br>	 */<br>#ifdef CONFIG_SPL_BUILD<br>	mov x1, #CR_I<br>#else<br>	mov x1, #0<br>#endif<br>	switch_el x2, 3f, 2f, 1f<br>3:	mrs	x0, sctlr_el3<br>	orr	x0, x0, x1<br>	msr	sctlr_el3, x0<br>#ifndef CONFIG_SUPPORT_USBPLUG<br>	msr	daifclr, #4			/* Enable SError. SCR_EL3.EA=1 was already set in start.S */<br>#endif<br>	b	0f<br>2:	mrs	x0, sctlr_el2<br>	orr	x0, x0, x1<br>	msr	sctlr_el2, x0<br><br>	mrs	x0, hcr_el2<br>	orr	x0, x0, #HCR_EL2_TGE<br>	orr	x0, x0, #HCR_EL2_AMO<br>#if CONFIG_IS_ENABLED(IRQ)<br>	orr	x0, x0, #HCR_EL2_IMO<br>#endif<br>	msr	hcr_el2, x0<br>	msr	daifclr, #4<br>	b	0f<br>1:	mrs	x0, sctlr_el1<br>	orr	x0, x0, x1<br>	msr	sctlr_el1, x0<br>	msr	daifclr, #4<br>0:<br>	isb<br><br>/*<br> * 建立 C 初始运行环境<br> */<br>#if defined(CONFIG_TPL_BUILD) &amp;&amp; defined(CONFIG_TPL_NEEDS_SEPARATE_STACK)<br>	ldr	x0, =(CONFIG_TPL_STACK)<br>#elif defined(CONFIG_SPL_BUILD) &amp;&amp; defined(CONFIG_SPL_STACK)<br>	ldr	x0, =(CONFIG_SPL_STACK)<br>#else<br>	ldr	x0, =(CONFIG_SYS_INIT_SP_ADDR)<br>#endif<br>	bic	sp, x0, #0xf	/* 16-byte alignment for ABI compliance */<br>	mov	x0, sp<br>	bl	board_init_f_alloc_reserve<br>	mov	sp, x0<br>	/* set up gd here, outside any C code */<br>	mov	x18, x0    /* arm64 U-Boot 的 ABI 约定是 x18 = gd */<br>	bl	board_init_f_init_reserve<br>	bl	board_init_f_boot_flags<br><br>	bl	board_init_f<br><br>#if (defined(CONFIG_SPL_BUILD) &amp;&amp; !defined(CONFIG_TPL_BUILD) &amp;&amp; !defined(CONFIG_SPL_SKIP_RELOCATE)) || \<br>	!defined(CONFIG_SPL_BUILD)<br>/*<br> * Set up intermediate environment (new sp and gd) and call<br> * relocate_code(addr_moni). Trick here is that we&#x27;ll return<br> * &#x27;here&#x27; but relocated.<br> */<br>	ldr	x0, [x18, #GD_START_ADDR_SP]	/* x0 &lt;- gd-&gt;start_addr_sp */<br>	bic	sp, x0, #0xf	/* 16-byte alignment for ABI compliance */<br>	ldr	x18, [x18, #GD_NEW_GD]		/* x18 &lt;- gd-&gt;new_gd */<br><br>#ifndef CONFIG_SKIP_RELOCATE_UBOOT<br>	adr	lr, relocation_return<br>#if CONFIG_POSITION_INDEPENDENT<br>	/* Add in link-vs-runtime offset */<br>	adr	x0, _start		/* x0 &lt;- Runtime value of _start */<br>	ldr	x9, _TEXT_BASE		/* x9 &lt;- Linked value of _start */<br>	sub	x9, x9, x0		/* x9 &lt;- Run-vs-link offset */<br>	add	lr, lr, x9<br>#endif<br>	/* Add in link-vs-relocation offset */<br>	ldr	x9, [x18, #GD_RELOC_OFF]	/* x9 &lt;- gd-&gt;reloc_off */<br>	add	lr, lr, x9	/* new return address after relocation */<br>	ldr	x0, [x18, #GD_RELOCADDR]	/* x0 &lt;- gd-&gt;relocaddr */<br>	b	relocate_code<br>#endif<br><br>relocation_return:<br><br>/*<br> * SPL 专属的 gd/栈切换<br> */<br>	bl	c_runtime_cpu_setup		/* still call old routine */<br>#endif /* !CONFIG_SPL_BUILD */<br>#if defined(CONFIG_SPL_BUILD)<br>	bl	spl_relocate_stack_gd           /* may return NULL */<br>	/* set up gd here, outside any C code, if new stack is returned */<br>	cmp	x0, #0<br>	csel	x18, x0, x18, ne<br>	/*<br>	 * Perform &#x27;sp = (x0 != NULL) ? x0 : sp&#x27; while working<br>	 * around the constraint that conditional moves can not<br>	 * have &#x27;sp&#x27; as an operand<br>	 */<br>	mov	x1, sp<br>	cmp	x0, #0<br>	csel	x0, x0, x1, ne<br>	mov	sp, x0<br>#endif<br><br>/*<br> * 清空bss（写0）<br> */<br>	ldr	x0, =__bss_start		/* this is auto-relocated! */<br>	ldr	x1, =__bss_end			/* this is auto-relocated! */<br>clear_loop:<br>	str	xzr, [x0], #8<br>	cmp	x0, x1<br>	b.lo	clear_loop<br><br>	/* call board_init_r(gd_t *id, ulong dest_addr) */<br>	mov	x0, x18				/* gd_t */<br>	ldr	x1, [x18, #GD_RELOCADDR]	/* dest_addr */<br>	b	board_init_r			/* PC relative jump */<br><br>	/* NOTREACHED - board_init_r() does not return */<br><br>ENDPROC(_main)<br></code></pre></td></tr></table></figure>
+<h1>五、relocate_code</h1>
+<p><code>relocate_code</code> 把 U-Boot 从当前地址整体拷贝到目标地址，用 <code>_TEXT_BASE</code>（链接基址常量）算出重定位偏移，遍历 <code>.rela.dyn</code> 只修正 <code>R_AARCH64_RELATIVE</code> 项（目标位置和 addend 都加偏移），再按需失效 I-cache、刷 D-cache，最后 <code>ret</code> 借助 <code>_main</code> 预先改好的 LR 跳到新位置的 <code>relocation_return</code>——它是&quot;U-Boot 搬家&quot;的执行者，也是链接脚本里 <code>__image_copy_*</code>、<code>__rel_dyn_*</code>、<code>_TEXT_BASE</code> 这些符号的实际消费者。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br></pre></td><td class="code"><pre><code class="hljs assembly">ENTRY(relocate_code)<br>	stp	x29, x30, [sp, #-32]!	/* create a stack frame */<br>	mov	x29, sp<br>	str	x0, [sp, #16]<br>	/*<br>	 * 将u-boot从flash拷贝到RAM<br>	 */<br>	adrp	x1, __image_copy_start		/* x1 &lt;- address bits [31:12] */<br>	add	x1, x1, :lo12:__image_copy_start/* x1 &lt;- address bits [11:00] */<br>	subs	x9, x0, x1			/* x9 &lt;- Run to copy offset */<br>	b.eq	relocate_done			/* skip relocation */<br>	/*<br>	 * 计算&quot;链接地址 vs 当前地址&quot;的偏移<br>	 */<br>	ldr	x1, _TEXT_BASE		/* x1 &lt;- Linked &amp;__image_copy_start */<br>	subs	x9, x0, x1		/* x9 &lt;- Link to copy offset */<br><br>	/* 拷贝镜像 */<br>	adrp	x1, __image_copy_start		/* x1 &lt;- address bits [31:12] */<br>	add	x1, x1, :lo12:__image_copy_start/* x1 &lt;- address bits [11:00] */<br>	adrp	x2, __image_copy_end		/* x2 &lt;- address bits [31:12] */<br>	add	x2, x2, :lo12:__image_copy_end	/* x2 &lt;- address bits [11:00] */<br>copy_loop:<br>	ldp	x10, x11, [x1], #16	/* copy from source address [x1] */<br>	stp	x10, x11, [x0], #16	/* copy to   target address [x0] */<br>	cmp	x1, x2			/* until source end address [x2] */<br>	b.lo	copy_loop<br>	str	x0, [sp, #24]<br><br>	/*<br>	 * 修正.rela.dyn重定位表<br>	 */<br>	adrp	x2, __rel_dyn_start		/* x2 &lt;- address bits [31:12] */<br>	add	x2, x2, :lo12:__rel_dyn_start	/* x2 &lt;- address bits [11:00] */<br>	adrp	x3, __rel_dyn_end		/* x3 &lt;- address bits [31:12] */<br>	add	x3, x3, :lo12:__rel_dyn_end	/* x3 &lt;- address bits [11:00] */<br>fixloop:<br>	ldp	x0, x1, [x2], #16	/* (x0,x1) &lt;- (SRC location, fixup) */<br>	ldr	x4, [x2], #8		/* x4 &lt;- addend */<br>	and	x1, x1, #0xffffffff<br>	cmp	x1, #R_AARCH64_RELATIVE<br>	bne	fixnext<br><br>	/* relative fix: store addend plus offset at dest location */<br>	add	x0, x0, x9<br>	add	x4, x4, x9<br>	str	x4, [x0]<br>fixnext:<br>	cmp	x2, x3<br>	b.lo	fixloop<br><br>relocate_done:<br>	switch_el x1, 3f, 2f, 1f<br>	bl	hang<br>3:	mrs	x0, sctlr_el3<br>	b	0f<br>2:	mrs	x0, sctlr_el2<br>	b	0f<br>1:	mrs	x0, sctlr_el1<br>0:	tbz	w0, #2, 5f	/* skip flushing cache if disabled */<br>	tbz	w0, #12, 4f	/* skip invalidating i-cache if disabled */<br>	ic	iallu		/* i-cache invalidate all */<br>	isb	sy<br>4:	ldp	x0, x1, [sp, #16]<br>	bl	__asm_flush_dcache_range<br>5:	ldp	x29, x30, [sp],#32<br>	ret<br>ENDPROC(relocate_code)<br></code></pre></td></tr></table></figure>
+<p>整体执行流：</p>
+<figure class="highlight armasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs armasm"><span class="hljs-symbol">relocate_code</span>(<span class="hljs-built_in">x0</span> = 目标地址):<br>  <span class="hljs-number">1</span>. 建栈帧，存目标地址<br>  <span class="hljs-number">2</span>. 若 目标 == 当前镜像起点 → 跳过（已就位）<br>  <span class="hljs-number">3</span>. <span class="hljs-built_in">x9</span> = 目标 - _TEXT_BASE（链接基址）= 重定位偏移<br>  <span class="hljs-number">4</span>. 拷贝 [__image_copy_start, __image_copy_end) → 目标地址<br>  <span class="hljs-number">5</span>. 遍历 .rela.dyn：<br>       R_AARCH64_RELATIVE 项：<br>         目标位置 += <span class="hljs-built_in">x9</span><br>         addend   += <span class="hljs-built_in">x9</span><br>         写回<br>  <span class="hljs-number">6</span>. 若 D-cache 使能：<br>       失效 I-cache<br>       刷 [目标地址, 目标结束) 的 D-cache<br>  <span class="hljs-number">7</span>. 恢复 <span class="hljs-built_in">FP</span>/<span class="hljs-built_in">LR</span>，ret → 跳到新位置的 relocation_return<br></code></pre></td></tr></table></figure>
+<h1>六、board_init_f_init_reserve、board_init_f_boot_flag</h1>
+<p><code>board_init_f_init_reserve</code> 和 <code>board_init_f_alloc_reserve</code> 函数，在 <code>common/init/board_init.c</code> 文件中定义，如下:</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">board_init_f_init_reserve</span><span class="hljs-params">(ulong base)</span><br>&#123;<br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">global_data</span> *<span class="hljs-title">gd_ptr</span>;</span><br><br>	<span class="hljs-comment">/*</span><br><span class="hljs-comment">	 * 取gd指针</span><br><span class="hljs-comment">	 */</span><br>	gd_ptr = (<span class="hljs-keyword">struct</span> global_data *)base;<br>	<span class="hljs-comment">/* 清零gd */</span><br>	<span class="hljs-built_in">memset</span>(gd_ptr, <span class="hljs-string">&#x27;\0&#x27;</span>, <span class="hljs-keyword">sizeof</span>(*gd));<br>	<span class="hljs-comment">/* set GD unless architecture did it already */</span><br><br>	<span class="hljs-comment">/* 计算下一个可用地址，base 往后挪 sizeof(struct global_data) 向上取整到 16 字节 */</span><br>	base += roundup(<span class="hljs-keyword">sizeof</span>(<span class="hljs-keyword">struct</span> global_data), <span class="hljs-number">16</span>);<br><br>	<span class="hljs-comment">/*</span><br><span class="hljs-comment">	 * record early malloc arena start.</span><br><span class="hljs-comment">	 * Use gd as it is now properly set for all architectures.</span><br><span class="hljs-comment">	 */</span><br><br><span class="hljs-meta">#<span class="hljs-keyword">if</span> CONFIG_VAL(SYS_MALLOC_F_LEN)</span><br>	<span class="hljs-comment">/* go down one &#x27;early malloc arena&#x27; */</span><br>	gd-&gt;malloc_base = base;<br>	<span class="hljs-comment">/* next alloc will be higher by one &#x27;early malloc arena&#x27; size */</span><br>	base += CONFIG_VAL(SYS_MALLOC_F_LEN);<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>&#125;<br><br><span class="hljs-comment">/*</span><br><span class="hljs-comment"> * Board-specific Platform code can init boot flags if needed</span><br><span class="hljs-comment"> */</span><br>__weak <span class="hljs-type">int</span> <span class="hljs-title function_">board_init_f_boot_flags</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>	gd-&gt;baudrate = CONFIG_BAUDRATE;             <span class="hljs-comment">// 控制台波特率</span><br>	gd-&gt;serial.baudrate = CONFIG_BAUDRATE;      <span class="hljs-comment">// 串口设备波特率</span><br>	gd-&gt;serial.addr = CONFIG_DEBUG_UART_BASE;   <span class="hljs-comment">// 调试串口基地址</span><br>	gd-&gt;serial.using_pre_serial = <span class="hljs-number">0</span>;            <span class="hljs-comment">// 是否使用pre-relocation串口，初始0</span><br><br>	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>board_init_f_alloc_reserve</code> 函数的作用是根据传入参数是栈顶地址，计算出预留空间的底部，并将其返回。 主要是留出早期的 malloc 内存区域和gd内存区域。如果宏 <code>CONFIG_MALLOC_F_ADDR</code> 没有被定义，则为 malloc 预留部分内存空间，大小为 <code>CONFIG_SYS_MALLOC_F_LEN</code>；其次为 GD 变量（<code>global_data</code> 结构体类型）预留空间，并且对齐到 16 个字节的倍数。</p>
+<p><code>board_init_f_boot_flags</code> 则是弱符号钩子，默认往 gd 里填波特率和调试串口地址，供随后 <code>board_init_f</code> 使用。</p>
+<h1>六、board_init_f</h1>
+<p>这是 U-Boot <strong>第一阶段初始化（pre-relocation）的总调度函数</strong>，位于 <code>common/board_f.c</code>。它的核心是<strong>按 <code>init_sequence_f</code> 列表依次执行所有初始化函数</strong>。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">board_init_f</span><span class="hljs-params">(ulong boot_flags)</span><br>&#123;<br>	gd-&gt;flags = boot_flags;<br>	gd-&gt;have_console = <span class="hljs-number">0</span>;<br><br>	<span class="hljs-keyword">if</span> (initcall_run_list(init_sequence_f))<br>		hang();<br><br><span class="hljs-meta">#<span class="hljs-keyword">if</span> !defined(CONFIG_ARM) &amp;&amp; !defined(CONFIG_SANDBOX) &amp;&amp; \</span><br><span class="hljs-meta">		!defined(CONFIG_EFI_APP) &amp;&amp; !CONFIG_IS_ENABLED(X86_64)</span><br>	<span class="hljs-comment">/* NOTREACHED - jump_to_copy() does not return */</span><br>	hang();<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>init_sequence_f</code> 是一个<strong>函数指针数组</strong>，定义在同一文件里，类型通常是 <code>init_fnc_t</code>（返回 <code>int</code>）。数组里按<strong>严格顺序</strong>排列着第一阶段要做的所有事，例如（简化摘录）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">static</span> <span class="hljs-type">init_fnc_t</span> init_sequence_f[] = &#123;<br>	setup_mon_len,                <span class="hljs-comment">/* 设置gd的mon_len成员变量，也就是整个代码的长度 */</span><br>	fdtdec_setup,                 <span class="hljs-comment">/* 解析设备树 */</span><br>	arch_cpu_init,                <span class="hljs-comment">/* CPU 初始化 */</span><br>	mach_cpu_init,                <span class="hljs-comment">/* SoC 特定初始化 */</span><br>	...<br>	serial_init,                  <span class="hljs-comment">/* 串口初始化 */</span><br>	console_init_f,               <span class="hljs-comment">/* 早期控制台 */</span><br>	...<br>	dram_init,                    <span class="hljs-comment">/* DRAM 初始化 */</span><br>	...<br>	reserve_round_4k,             <span class="hljs-comment">/* 预留空间（gd、malloc、栈、页表等） */</span><br>	...<br>	setup_reloc,                  <span class="hljs-comment">/* 计算重定位地址/偏移 */</span><br>	...<br>	<span class="hljs-literal">NULL</span>,<br>&#125;;<br></code></pre></td></tr></table></figure>
+<p>以 <code>NULL</code> 结尾，作为遍历终止标志。注意：顺序<strong>不能乱</strong>：后面的函数依赖前面的结果（如 <code>dram_init</code> 后才能算重定位地址）。</p>
+<p>下面是 <code>initcall_run_list</code> 的简化实现：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">int</span> <span class="hljs-title function_">initcall_run_list</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-type">init_fnc_t</span> init_sequence[])</span><br>&#123;<br>	<span class="hljs-type">const</span> <span class="hljs-type">init_fnc_t</span> *init_fnc_ptr;<br><br>	<span class="hljs-keyword">for</span> (init_fnc_ptr = init_sequence; *init_fnc_ptr; ++init_fnc_ptr) &#123;<br>		<span class="hljs-type">int</span> ret;<br>		<span class="hljs-keyword">if</span> ((ret = (*init_fnc_ptr)()) != <span class="hljs-number">0</span>) &#123;<br>			debug(<span class="hljs-string">&quot;initcall failed: %d\n&quot;</span>, ret);<br>			<span class="hljs-keyword">return</span> ret;<br>		&#125;<br>	&#125;<br>	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>任何一个初始化函数失败 → <code>initcall_run_list</code> 返回非 0 → <strong><code>hang()</code> 死循环</strong>（打印错误后停住，或直接卡死），等待挂起等待调试/复位。</p>
+<h1>七、board_init_r</h1>
+<p>这是 U-Boot <strong>第二阶段初始化（post-relocation）的总调度函数</strong>，位于 <code>common/board_r.c</code>。它是 <code>_main</code> 最后 <code>b board_init_r</code> 跳进来的地方，此后<strong>永不返回</strong>——跑完初始化就进入主循环（命令行/引导内核）。</p>
+<p>它和 <code>board_init_f</code> 是一对：<code>board_init_f</code> 是&quot;搬家前&quot;，<code>board_init_r</code> 是&quot;搬家后&quot;。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">board_init_r</span><span class="hljs-params">(<span class="hljs-type">gd_t</span> *new_gd, ulong dest_addr)</span><br>&#123;<br>	<span class="hljs-comment">/*</span><br><span class="hljs-comment">	 * 设置新的 gd 指针</span><br><span class="hljs-comment">	 */</span><br><span class="hljs-meta">#<span class="hljs-keyword">if</span> CONFIG_IS_ENABLED(X86_64)</span><br>	arch_setup_gd(new_gd);<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br><br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_NEEDS_MANUAL_RELOC</span><br>	<span class="hljs-type">int</span> i;<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br><br><span class="hljs-meta">#<span class="hljs-keyword">if</span> !defined(CONFIG_X86) &amp;&amp; !defined(CONFIG_ARM) &amp;&amp; !defined(CONFIG_ARM64)</span><br>	gd = new_gd;<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>	gd-&gt;flags &amp;= ~GD_FLG_LOG_READY;<br><br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_NEEDS_MANUAL_RELOC</span><br>	<span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; ARRAY_SIZE(init_sequence_r); i++)<br>		init_sequence_r[i] += gd-&gt;reloc_off;<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br><br>    <span class="hljs-comment">// 执行第二阶段初始化列表</span><br>	<span class="hljs-keyword">if</span> (initcall_run_list(init_sequence_r))<br>		hang();<br><br>	<span class="hljs-comment">/* NOTREACHED - run_main_loop() does not return */</span><br>	hang();<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>board_init_f</code> 函数中，会初始化一些外设和 gd 的成员变量，但并没有初始化所有的外设，还需要一些后续工作，这些工作就是由 <code>board_init_r</code> 函数完成的，调用 <code>initcall_run_list</code> 函数执行初始化序列 <code>init_sequence_r</code>，<code>init_sequence_r</code> 是一个函数表，也定义在该文件中，部分代码如下:</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">static</span> <span class="hljs-type">init_fnc_t</span> init_sequence_r[] = &#123;<br>	initr_trace,               <span class="hljs-comment">/* 初始化 trace */</span><br>	initr_reloc,               <span class="hljs-comment">/* 标记重定位完成 */</span><br>	initr_caches,              <span class="hljs-comment">/* 使能 cache */</span><br>	initr_malloc,              <span class="hljs-comment">/* 初始化正式 malloc */</span><br>	initr_bootstage,           <span class="hljs-comment">/* 启动阶段统计 */</span><br>	initr_dm,                  <span class="hljs-comment">/* 初始化驱动模型 (DM) */</span><br>	initr_env,                 <span class="hljs-comment">/* 初始化环境变量 */</span><br>	initr_serial,              <span class="hljs-comment">/* 串口 */</span><br>	initr_console_record,      <span class="hljs-comment">/* 控制台记录 */</span><br>	...<br>	initr_net,                 <span class="hljs-comment">/* 网络 */</span><br>	initr_mmc,                 <span class="hljs-comment">/* MMC */</span><br>	initr_usb,                 <span class="hljs-comment">/* USB */</span><br>	...<br>	run_main_loop,             <span class="hljs-comment">/* 进入主循环（不返回） */</span><br>	<span class="hljs-literal">NULL</span>,<br>&#125;;<br></code></pre></td></tr></table></figure>
+<h1>八、run_main_loop</h1>
+<p>注意上一节中 <code>init_sequence_r</code> 的最后一个函数：<code>run_main_loop</code>， 在 <code>common/board_r.c</code> 文件定义，具体代码如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">run_main_loop</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_SANDBOX</span><br>	sandbox_main_loop_init();<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>	<span class="hljs-comment">/* main_loop() can return to retry autoboot, if so just run it again */</span><br>	<span class="hljs-keyword">for</span> (;;)<br>		main_loop();<br>	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>uboot 启动以后会进入 3 秒倒计时，如果在 3 秒倒计时结束之前按下按下回车键，那么就会进入 uboot 的命令模式，如果倒计时结束以后都没有按下回车键，那么就会自动启动 Linux 内核，这个功能就是由 <code>run_main_loop</code> 函数来完成的。 <code>main_loop</code> 函数，在 <code>common/main.c</code> 文件中定义，具体代码如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">main_loop</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>	<span class="hljs-type">const</span> <span class="hljs-type">char</span> *s;<br><br>	bootstage_mark_name(BOOTSTAGE_ID_MAIN_LOOP, <span class="hljs-string">&quot;main_loop&quot;</span>);<br><br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_VERSION_VARIABLE</span><br>	env_set(<span class="hljs-string">&quot;ver&quot;</span>, version_string);  <span class="hljs-comment">/* set version variable */</span><br><span class="hljs-meta">#<span class="hljs-keyword">endif</span> <span class="hljs-comment">/* CONFIG_VERSION_VARIABLE */</span></span><br><br>	cli_init();<br><br>	run_preboot_environment_command();<br><br><span class="hljs-meta">#<span class="hljs-keyword">if</span> defined(CONFIG_UPDATE_TFTP)</span><br>	update_tftp(<span class="hljs-number">0UL</span>, <span class="hljs-literal">NULL</span>, <span class="hljs-literal">NULL</span>);<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span> <span class="hljs-comment">/* CONFIG_UPDATE_TFTP */</span></span><br><br>	s = bootdelay_process();<br>	<span class="hljs-keyword">if</span> (cli_process_fdt(&amp;s))<br>		cli_secure_boot_cmd(s);<br><br>	autoboot_command(s);<br><br>	cli_loop();<br>	panic(<span class="hljs-string">&quot;No CLI available&quot;</span>);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>main_loop</code> 函数主要工作：</p>
+<ol>
+<li>
+<p>调用 <code>bootstage_mark_name</code> 函数，打印出启动进度</p>
+</li>
+<li>
+<p>如果宏 <code>CONFIG_VERSION_VARIABLE</code> 定义了就会执行函数 <code>setenv</code>，设置换将变量 ver 的值为 <code>version_string</code>，也就是设置版本号环境变量；</p>
+</li>
+<li>
+<p>调用 <code>cli_init</code> 函数，初始化 hushshell 相关的变量</p>
+</li>
+<li>
+<p>调用 <code>bootdelay_process</code> 函数，此函数会读取环境变量 bootdelay 和 bootcmd 的内容，然后将 bootdelay 的值赋值给全局变量 <code>stored_bootdelay</code>，返回值为环境变量 bootcmd 的值。</p>
+</li>
+<li>
+<p><code>autoboot_command</code> 函数，此函数就是检查倒计时是否结束？倒计时结束之前有没有被打断？在文件<code>common/autoboot.c</code> 文件中定义，具体代码如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">autoboot_command</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-type">char</span> *s)</span><br>&#123;<br>    debug(<span class="hljs-string">&quot;### main_loop: bootcmd=\&quot;%s\&quot;\n&quot;</span>, s ? s : <span class="hljs-string">&quot;&lt;UNDEFINED&gt;&quot;</span>);<br><br>    <span class="hljs-keyword">if</span> (s &amp;&amp; (stored_bootdelay == <span class="hljs-number">-2</span> ||<br>         (stored_bootdelay != <span class="hljs-number">-1</span> &amp;&amp; !abortboot(stored_bootdelay)))) &#123;<br>        <span class="hljs-type">bool</span> lock;<br>        <span class="hljs-type">int</span> prev;<br><br>        lock = autoboot_keyed() &amp;&amp;<br>            !IS_ENABLED(CONFIG_AUTOBOOT_KEYED_CTRLC);<br>        <span class="hljs-keyword">if</span> (lock)<br>            prev = disable_ctrlc(<span class="hljs-number">1</span>); <span class="hljs-comment">/* disable Ctrl-C checking */</span><br><br>        run_command_list(s, <span class="hljs-number">-1</span>, <span class="hljs-number">0</span>);<br><br>        <span class="hljs-keyword">if</span> (lock)<br>            disable_ctrlc(prev);    <span class="hljs-comment">/* restore Ctrl-C checking */</span><br>    &#125;<br><br>    <span class="hljs-keyword">if</span> (IS_ENABLED(CONFIG_AUTOBOOT_USE_MENUKEY) &amp;&amp;<br>        menukey == AUTOBOOT_MENUKEY) &#123;<br>        s = env_get(<span class="hljs-string">&quot;menucmd&quot;</span>);<br>        <span class="hljs-keyword">if</span> (s)<br>            run_command_list(s, <span class="hljs-number">-1</span>, <span class="hljs-number">0</span>);<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+</li>
+</ol>
+<p><code>abortboot</code> 函数，在文件 <code>common/autoboot.c</code> 文件中定义，具体代码如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">abortboot</span><span class="hljs-params">(<span class="hljs-type">int</span> bootdelay)</span><br>&#123;<br>    <span class="hljs-type">int</span> <span class="hljs-built_in">abort</span> = <span class="hljs-number">0</span>;<br><br>    <span class="hljs-keyword">if</span> (bootdelay &gt;= <span class="hljs-number">0</span>) &#123;<br>        <span class="hljs-keyword">if</span> (autoboot_keyed())<br>            <span class="hljs-built_in">abort</span> = abortboot_key_sequence(bootdelay);<br>        <span class="hljs-keyword">else</span><br>            <span class="hljs-built_in">abort</span> = abortboot_single_key(bootdelay);<br>    &#125;<br><br>    <span class="hljs-keyword">if</span> (IS_ENABLED(CONFIG_SILENT_CONSOLE) &amp;&amp; <span class="hljs-built_in">abort</span>)<br>        gd-&gt;flags &amp;= ~GD_FLG_SILENT;<br><br>    <span class="hljs-keyword">return</span> <span class="hljs-built_in">abort</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>在倒计时结束之前有按键按下则执行函数 <code>abortboot_single_key</code>，<code>abortboot_single_key</code> 函数在 <code>common/autoboot.c</code> 文件中定义，具体代码如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">abortboot_single_key</span><span class="hljs-params">(<span class="hljs-type">int</span> bootdelay)</span><br>&#123;<br>    <span class="hljs-type">int</span> <span class="hljs-built_in">abort</span> = <span class="hljs-number">0</span>;<br>    <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> ts;<br><br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;Hit any key to stop autoboot: %2d &quot;</span>, bootdelay);<br><br>    <span class="hljs-comment">/*</span><br><span class="hljs-comment">     * Check if key already pressed</span><br><span class="hljs-comment">     */</span><br>    <span class="hljs-keyword">if</span> (tstc()) &#123;   <span class="hljs-comment">/* we got a key press   */</span><br>        getchar();  <span class="hljs-comment">/* consume input    */</span><br>        <span class="hljs-built_in">puts</span>(<span class="hljs-string">&quot;\b\b\b 0&quot;</span>);<br>        <span class="hljs-built_in">abort</span> = <span class="hljs-number">1</span>;  <span class="hljs-comment">/* don&#x27;t auto boot  */</span><br>    &#125;<br><br>    <span class="hljs-keyword">while</span> ((bootdelay &gt; <span class="hljs-number">0</span>) &amp;&amp; (!<span class="hljs-built_in">abort</span>)) &#123;<br>        --bootdelay;<br>        <span class="hljs-comment">/* delay 1000 ms */</span><br>        ts = get_timer(<span class="hljs-number">0</span>);<br>        <span class="hljs-keyword">do</span> &#123;<br>            <span class="hljs-keyword">if</span> (tstc()) &#123;   <span class="hljs-comment">/* we got a key press   */</span><br>                <span class="hljs-type">int</span> key;<br><br>                <span class="hljs-built_in">abort</span>  = <span class="hljs-number">1</span>; <span class="hljs-comment">/* don&#x27;t auto boot  */</span><br>                bootdelay = <span class="hljs-number">0</span>;  <span class="hljs-comment">/* no more delay    */</span><br>                key = getchar();<span class="hljs-comment">/* consume input    */</span><br>                <span class="hljs-keyword">if</span> (IS_ENABLED(CONFIG_AUTOBOOT_USE_MENUKEY))<br>                    menukey = key;<br>                <span class="hljs-keyword">break</span>;<br>            &#125;<br>            udelay(<span class="hljs-number">10000</span>);<br>        &#125; <span class="hljs-keyword">while</span> (!<span class="hljs-built_in">abort</span> &amp;&amp; get_timer(ts) &lt; <span class="hljs-number">1000</span>);<br><br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;\b\b\b%2d &quot;</span>, bootdelay);<br>    &#125;<br><br>    putc(<span class="hljs-string">&#x27;\n&#x27;</span>);<br><br>    <span class="hljs-keyword">return</span> <span class="hljs-built_in">abort</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>abortboot_single_key</code> 函数主要工作：</p>
+<ol>
+<li>
+<p>倒计时的具体实现；</p>
+</li>
+<li>
+<p>判断键盘是否有按下，也就是是否打断了倒计时，如果键盘按下的话就执行相应的分支。比如设置 abort 为 1，设置  bootdelay 为 0 等，最后跳出倒计时循环；</p>
+</li>
+<li>
+<p>返回 abort 的值，如果倒计时自然结束，没有被打断 abort 就为 0，否则的话 abort 的值就为 1；</p>
+</li>
+<li>
+<p>在 <code>autoboot_command</code> 函数中，如果倒计时自然结束那么就执行函数 <code>run_command_list</code>，此函数会执行参数 s 指定的一系列命令，也就是环境变量 bootcmd 的命令，bootcmd 里面保存着默认的启动命令，此时 Linux 内核正式启动！</p>
+</li>
+</ol>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/U-Boot/" class="print-no-link">#U-Boot</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>U-Boot启动流程分析</div>
+      <div>http://example.com/2026/09/02/U-Boot启动流程分析/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月2日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/10/BPF%E5%88%9D%E8%AF%86/" title="BPF初识">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">BPF初识</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/02/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94V4L2%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90/" title="Linux内核——V4L2框架分析">
+                        <span class="hidden-mobile">Linux内核——V4L2框架分析</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

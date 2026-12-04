@@ -1,0 +1,854 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、概述 Linux 内核中资源管理的传统做法是 goto error 模式 — 每个错误出口都要手动释放已获取的资源。 传统的 goto error 模式如下： 123456789101112131415161718    p &#x3D; kzalloc(...);    if (!p)         goto out;    r &#x3D; devm_request_irq(..., handler, ..">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Linux内核——cleanup特性">
+<meta property="og:url" content="http://example.com/2026/08/27/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94cleanup%E7%89%B9%E6%80%A7/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、概述 Linux 内核中资源管理的传统做法是 goto error 模式 — 每个错误出口都要手动释放已获取的资源。 传统的 goto error 模式如下： 123456789101112131415161718    p &#x3D; kzalloc(...);    if (!p)         goto out;    r &#x3D; devm_request_irq(..., handler, ..">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-08-27T12:18:13.000Z">
+<meta property="article:modified_time" content="2026-10-21T13:27:08.122Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="内存管理">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>Linux内核——cleanup特性 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="Linux内核——cleanup特性"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-08-27 20:18" pubdate>
+          星期四, 八月 27日 2026, 8:18 晚上
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          1.4k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          12 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Linux内核——cleanup特性</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、概述</h1>
+<p>Linux 内核中资源管理的传统做法是 <code>goto error</code> 模式 — 每个错误出口都要手动释放已获取的资源。</p>
+<p>传统的 goto error 模式如下：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs cpp">    p = <span class="hljs-built_in">kzalloc</span>(...);<br>    <span class="hljs-keyword">if</span> (!p) <br>        <span class="hljs-keyword">goto</span> out;<br>    r = <span class="hljs-built_in">devm_request_irq</span>(..., handler, ...);<br>    <span class="hljs-keyword">if</span> (r &lt; <span class="hljs-number">0</span>) <br>        <span class="hljs-keyword">goto</span> free_p;<br>    m = <span class="hljs-built_in">kzalloc</span>(...);<br>    <span class="hljs-keyword">if</span> (!m) <br>        <span class="hljs-keyword">goto</span> free_irq;<br>    <span class="hljs-comment">// ... 正常路径 ...</span><br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br><br>free_irq: <br>	<span class="hljs-built_in">free_irq</span>(...);<br>free_p: <br>	<span class="hljs-built_in">kfree</span>(p);<br>out: <br>	<span class="hljs-keyword">return</span> -ENOMEM;<br></code></pre></td></tr></table></figure>
+<p>如下是本文即将要讲的 cleanup 模式：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">my</span> *<span class="hljs-title">p</span> __<span class="hljs-title">free</span>(<span class="hljs-title">kfree</span>) =</span> kzalloc(...);<br><span class="hljs-keyword">if</span> (!p) <br>    <span class="hljs-keyword">return</span> -ENOMEM;<br>r = devm_request_irq(..., handler, ...);<br><span class="hljs-keyword">if</span> (r &lt; <span class="hljs-number">0</span>) <br>    <span class="hljs-keyword">return</span> r;<br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">my2</span> *<span class="hljs-title">m</span> __<span class="hljs-title">free</span>(<span class="hljs-title">kfree</span>) =</span> kzalloc(...);<br><span class="hljs-keyword">if</span> (!m) <br>    <span class="hljs-keyword">return</span> -ENOMEM;<br><span class="hljs-comment">// ... 正常路径 ...</span><br><span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br><span class="hljs-comment">// 无需任何 cleanup 代码</span><br></code></pre></td></tr></table></figure>
+<p>这种模式实现了资源自动释放的机制，“小范围”内成对使用的资源可以直接使用这种机制，比如成对使用的内存申请、成对使用的加锁和释放锁操作。</p>
+<p>cleanup.h 利用 C 编译器的 <code>__attribute__((__cleanup__))</code>，在变量出作用域时自动调用释放函数。这可以看作 C 语言领域的 RAII。</p>
+<p>该机制提供<strong>四个宏家族</strong>：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">宏族</th>
+<th style="text-align:left">用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>__free()</code></td>
+<td style="text-align:left">自动释放内存/资源</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>guard()</code></td>
+<td style="text-align:left">作用域锁（整个块）</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>scoped_guard()</code></td>
+<td style="text-align:left">块级作用域锁</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>CLASS()</code></td>
+<td style="text-align:left">带状态的资源包装</td>
+</tr>
+</tbody>
+</table>
+<p>下面简单看一个例子：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;stdio.h&gt;</span></span><br><br><span class="hljs-type">void</span> <span class="hljs-title function_">print</span><span class="hljs-params">(<span class="hljs-type">int</span> *t)</span><br>&#123;<br>	<span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;cleanup: %d\n&quot;</span>, *t);<br>&#125;<br><br><span class="hljs-type">void</span> <span class="hljs-title function_">do_something</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>	<span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;do something\n&quot;</span>);<br>&#125;<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">main</span><span class="hljs-params">()</span><br>&#123;<br>	<span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;main function start\n&quot;</span>);<br>	<span class="hljs-type">int</span> a __attribute__((__cleanup__(print))) = <span class="hljs-number">10</span>;<br><br>	<span class="hljs-keyword">for</span> (<span class="hljs-type">int</span> i = <span class="hljs-number">0</span>; i &lt; <span class="hljs-number">3</span>;  i++) &#123;<br>		<span class="hljs-type">int</span> b __attribute__((__cleanup__(print))) = i;<br>		do_something();<br>	&#125;<br><br>	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br><br><span class="hljs-comment">/* output</span><br><span class="hljs-comment">main function start</span><br><span class="hljs-comment">do something</span><br><span class="hljs-comment">cleanup: 0</span><br><span class="hljs-comment">do something</span><br><span class="hljs-comment">cleanup: 1</span><br><span class="hljs-comment">do something</span><br><span class="hljs-comment">cleanup: 2</span><br><span class="hljs-comment">cleanup: 10</span><br><span class="hljs-comment">*/</span><br></code></pre></td></tr></table></figure>
+<p>可以看出，a 的生命周期是整个 main 函数，所以在最后调用 print，b 的生命周期是一次 for 循环，所以 for 循环里，每次在 do_something 之后都会调用 print。</p>
+<h1>二、核心宏 API</h1>
+<h2 id="2-1-DEFINE-FREE-free">2.1 DEFINE_FREE / __free</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 定义释放函数：free_expr 在变量出作用域时执行</span><br>DEFINE_FREE(name, type, free_expr)<br><br><span class="hljs-comment">// 声明变量：value 出作用域时自动调用 DEFINE_FREE 指定的表达式</span><br>type var __free(name) = value;<br></code></pre></td></tr></table></figure>
+<h2 id="2-2-no-free-ptr-return-ptr">2.2 no_free_ptr / return_ptr</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 释放所有权，不释放资源（从 cleanup 托管中取出）</span><br>type *<span class="hljs-title function_">no_free_ptr</span><span class="hljs-params">(var)</span><br><br><span class="hljs-comment">// 释放所有权并返回指针</span><br><span class="hljs-title function_">return_ptr</span><span class="hljs-params">(var)</span><br></code></pre></td></tr></table></figure>
+<h2 id="2-3-DEFINE-GUARD-guard">2.3 DEFINE_GUARD / guard</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 定义锁的类型：</span><br><span class="hljs-comment">// lock_expr 获取锁，unlock_expr 释放锁</span><br>DEFINE_GUARD(name, type, lock_expr, unlock_expr)<br><br><span class="hljs-comment">// 在作用域内持有锁，作用域结束时自动释放</span><br>guard(name)(lock_var)<br></code></pre></td></tr></table></figure>
+<h2 id="2-4-DEFINE-GUARD-COND-ACQUIRE">2.4 DEFINE_GUARD_COND / ACQUIRE</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 条件锁（如 trylock）</span><br>DEFINE_GUARD_COND(name, ext, condlock_expr)<br><br><span class="hljs-comment">// 获取条件锁，失败时跳转到 scope_err</span><br>ACQUIRE(name, lock_var)<br><br><span class="hljs-comment">// 获取条件锁，返回错误码</span><br>ACQUIRE_ERR(name, lock_var)<br></code></pre></td></tr></table></figure>
+<h2 id="2-5-scoped-guard">2.5 scoped_guard</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 块级作用域锁，锁仅在该块内持有</span><br>scoped_guard(name, lock_var) &#123;<br>    <span class="hljs-comment">// 在此块中持有锁</span><br>    <span class="hljs-comment">// 块结束时自动释放</span><br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="2-6-CLASS">2.6 CLASS</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 声明一个带有 init/exit 作用域的类实例</span><br>CLASS(name, var) &#123; ... &#125;<br></code></pre></td></tr></table></figure>
+<h1>三、内置类型</h1>
+<p>内核已经预定义了大量的 <code>DEFINE_FREE</code> 和 <code>DEFINE_GUARD</code>，开箱即用。</p>
+<h2 id="3-1-内置-free-类型">3.1 内置 __free 类型</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">DEFINE_FREE</th>
+<th style="text-align:left">释放动作</th>
+<th style="text-align:left">定义位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>kfree</code></td>
+<td style="text-align:left"><code>kfree(_T)</code></td>
+<td style="text-align:left">cleanup.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>kvfree</code></td>
+<td style="text-align:left"><code>kvfree(_T)</code></td>
+<td style="text-align:left">cleanup.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>kfree_sensitive</code></td>
+<td style="text-align:left"><code>kfree_sensitive(_T)</code></td>
+<td style="text-align:left">cleanup.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>vfree</code></td>
+<td style="text-align:left"><code>vfree(_T)</code></td>
+<td style="text-align:left">mm.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>fput</code></td>
+<td style="text-align:left"><code>fput(_T)</code></td>
+<td style="text-align:left">file.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>fdput</code></td>
+<td style="text-align:left"><code>fdput(_T)</code></td>
+<td style="text-align:left">fdtable.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pci_dev_put</code></td>
+<td style="text-align:left"><code>pci_dev_put(_T)</code></td>
+<td style="text-align:left">pci.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>put_device</code></td>
+<td style="text-align:left"><code>put_device(_T)</code></td>
+<td style="text-align:left">device.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>put_net</code></td>
+<td style="text-align:left"><code>put_net(_T)</code></td>
+<td style="text-align:left">net_namespace.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>of_node_put</code></td>
+<td style="text-align:left"><code>of_node_put(_T)</code></td>
+<td style="text-align:left">of.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>iounmap</code></td>
+<td style="text-align:left"><code>iounmap(_T)</code></td>
+<td style="text-align:left">io.h</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>page_frag_free</code></td>
+<td style="text-align:left"><code>page_frag_free(_T)</code></td>
+<td style="text-align:left">gfp.h</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-2-内置-guard-类型">3.2 内置 guard 类型</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">DEFINE_GUARD</th>
+<th style="text-align:left">获取锁</th>
+<th style="text-align:left">释放锁</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>guard(mutex)(&amp;m)</code></td>
+<td style="text-align:left"><code>mutex_lock(m)</code></td>
+<td style="text-align:left"><code>mutex_unlock(m)</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>guard(spinlock_irq)(&amp;l)</code></td>
+<td style="text-align:left"><code>spin_lock_irq(l)</code></td>
+<td style="text-align:left"><code>spin_unlock_irq(l)</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>guard(spinlock_irqsave)(&amp;l)</code></td>
+<td style="text-align:left"><code>spin_lock_irqsave(l, flags)</code></td>
+<td style="text-align:left"><code>spin_unlock_irqrestore(l, flags)</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>guard(read_lock)(&amp;l)</code></td>
+<td style="text-align:left"><code>read_lock(l)</code></td>
+<td style="text-align:left"><code>read_unlock(l)</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>guard(write_lock)(&amp;l)</code></td>
+<td style="text-align:left"><code>write_lock(l)</code></td>
+<td style="text-align:left"><code>write_unlock(l)</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>guard(rcu)()</code></td>
+<td style="text-align:left"><code>rcu_read_lock()</code></td>
+<td style="text-align:left"><code>rcu_read_unlock()</code></td>
+</tr>
+</tbody>
+</table>
+<h1>四、基本使用</h1>
+<h2 id="4-1-自动释放-kmalloc">4.1 自动释放 kmalloc</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">foo</span> *<span class="hljs-title">p</span> __<span class="hljs-title">free</span>(<span class="hljs-title">kfree</span>) =</span> kzalloc(<span class="hljs-keyword">sizeof</span>(*p), GFP_KERNEL);<br><span class="hljs-keyword">if</span> (!p)<br>    <span class="hljs-keyword">return</span> -ENOMEM;<br><span class="hljs-comment">// 使用 p... 无需手动 kfree</span><br><span class="hljs-keyword">if</span> (err)<br>    <span class="hljs-keyword">return</span> -EINVAL;  <span class="hljs-comment">// p 自动释放</span><br><span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;            <span class="hljs-comment">// p 自动释放</span><br></code></pre></td></tr></table></figure>
+<h2 id="4-2-作用域锁">4.2 作用域锁</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 在整个函数作用域持有锁</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">my_func</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> my *m)</span><br>&#123;<br>    guard(mutex)(&amp;m-&gt;lock);<br>    <span class="hljs-comment">// 互斥访问</span><br>    <span class="hljs-comment">// 函数返回时自动释放</span><br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="4-3-块级锁">4.3 块级锁</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 锁仅在 if 块内持有</span><br><span class="hljs-keyword">if</span> (need_lock) &#123;<br>    scoped_guard(mutex, &amp;m-&gt;lock) &#123;<br>        <span class="hljs-comment">// 锁在此块中</span><br>        update_locked_data();<br>    &#125; <span class="hljs-comment">// 离开块自动释放</span><br>&#125;<br><span class="hljs-comment">// 锁已释放</span><br></code></pre></td></tr></table></figure>
+<h2 id="4-4-嵌套锁">4.4 嵌套锁</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">nested</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    guard(mutex)(&amp;outer);<br>    guard(spinlock_irqsave)(&amp;inner);<br>    <span class="hljs-comment">// 按 LIFO 顺序释放：先 inner 再 outer</span><br>&#125;<br></code></pre></td></tr></table></figure>
+<h1>五、高级用法</h1>
+<h2 id="5-1-return-ptr-—-转移所有权">5.1 return_ptr — 转移所有权</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-keyword">struct</span> obj *<span class="hljs-title function_">create_obj</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">obj</span> *<span class="hljs-title">o</span> __<span class="hljs-title">free</span>(<span class="hljs-title">kfree</span>) =</span> kzalloc(<span class="hljs-keyword">sizeof</span>(*o), GFP_KERNEL);<br>    <span class="hljs-keyword">if</span> (!o)<br>        <span class="hljs-keyword">return</span> <span class="hljs-literal">NULL</span>;<br><br>    <span class="hljs-keyword">if</span> (init_failed) &#123;<br>        <span class="hljs-keyword">return</span> <span class="hljs-literal">NULL</span>;  <span class="hljs-comment">// 自动 kfree</span><br>    &#125;<br><br>    <span class="hljs-comment">// 转移所有权给调用者</span><br>    return_ptr(o);<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="5-2-ACQUIRE-—-trylock-模式">5.2 ACQUIRE — trylock 模式</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 尝试获取锁，失败则退出</span><br>ACQUIRE(mutex_try, &amp;m-&gt;lock);<br><span class="hljs-comment">// 成功获取锁</span><br><span class="hljs-comment">// 作用域结束时自动释放</span><br></code></pre></td></tr></table></figure>
+<h2 id="5-3-scoped-guard-的-trylock-变体">5.3 scoped_guard 的 trylock 变体</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 尝试获取锁，锁可用才进入块</span><br>scoped_guard(mutex_try, &amp;m-&gt;lock) &#123;<br>    <span class="hljs-comment">// 成功获取锁</span><br>&#125; <span class="hljs-keyword">else</span> &#123;<br>    <span class="hljs-comment">// 锁不可用时的处理</span><br>&#125;<br></code></pre></td></tr></table></figure>
+<h1>六、实现原理</h1>
+<h2 id="6-1-编译器基础：attribute-cleanup">6.1 编译器基础：<strong>attribute</strong>((<strong>cleanup</strong>))</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// GCC/Clang 内置特性</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">cleanup_func</span><span class="hljs-params">(<span class="hljs-type">void</span> *ptr)</span> &#123; kfree(*(<span class="hljs-type">void</span> **)ptr); &#125;<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">test</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-comment">// 当 &#x27;p&#x27; 出作用域时，自动调用 cleanup_func(&amp;p)</span><br>    <span class="hljs-type">void</span> *p __attribute__((__cleanup__(cleanup_func))) = kmalloc(<span class="hljs-number">100</span>);<br>    <span class="hljs-keyword">return</span> p ? <span class="hljs-number">0</span> : -ENOMEM;<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="6-2-free-的实现">6.2 __free 的实现</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// cleanup.h</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> __free(name) \</span><br><span class="hljs-meta">    __attribute__((__cleanup__(__free_##name)))</span><br><br><span class="hljs-comment">// DEFINE_FREE 展开为：</span><br><span class="hljs-comment">// static inline void __free_kfree(void *p) &#123; kfree(*(void **)p); &#125;</span><br></code></pre></td></tr></table></figure>
+<h2 id="6-3-guard-的实现">6.3 guard 的实现</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// guard(mutex)(&amp;m) 展开为：</span><br><span class="hljs-comment">// 1. 在栈上创建一个匿名变量，类型为 guard_mutex</span><br><span class="hljs-comment">// 2. 初始化时调用 mutex_lock(&amp;m)</span><br><span class="hljs-comment">// 3. 析构时调用 mutex_unlock(&amp;m)</span><br><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> guard(name) \</span><br><span class="hljs-meta">    DEFINE_GUARD(name, ...)</span><br><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> DECLARE_GUARD(name, type, lock, unlock) \</span><br><span class="hljs-meta">    static inline void __guard_##name(type *p) &#123; unlock(*p); &#125; \</span><br><span class="hljs-meta">    typedef struct &#123; type lock; &#125; guard_##name; \</span><br><span class="hljs-meta">    static inline guard_##name *__guard_##name##_init(type *l) \</span><br><span class="hljs-meta">    &#123; lock(*l); return (guard_##name *)l; &#125;</span><br></code></pre></td></tr></table></figure>
+<h2 id="6-4-scoped-guard-的-for-循环技巧">6.4 scoped_guard 的 for 循环技巧</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// scoped_guard(mutex, &amp;m)</span><br><span class="hljs-comment">// 展开为利用 for 循环创建块级作用域：</span><br><span class="hljs-keyword">for</span> (guard(mutex)(&amp;m), *done = <span class="hljs-number">0</span>; done == <span class="hljs-number">0</span>; done = <span class="hljs-number">1</span>)<br>    <span class="hljs-comment">// 块只执行一次</span><br><br><span class="hljs-comment">// 因为 for 循环的初始化语句创建了一个作用域</span><br><span class="hljs-comment">// 锁在初始化时获取，在循环迭代间释放</span><br></code></pre></td></tr></table></figure>
+<h1>七、注意</h1>
+<ul>
+<li>变量定义即赋值：使用 <code>__free()</code> 时应在同一语句定义并初始化，不要在函数顶部集中声明。因为清理按定义逆序执行，若把 <code>obj _free(...) = NULL</code> 放在 <code>guard(mutex)</code> 之前，会导致 obj 的清理在锁已释放后才执行。正确写法是先 guard，再 <code>struct object *obj __free(remove_free) = alloc_add();</code></li>
+<li>不与 goto 混用：goto 可跨作用域跳转，与作用域清理语义冲突。同一函数要么全部转成 cleanup，要么都不用。</li>
+</ul>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86/" class="category-chain-item">内存管理</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86/" class="print-no-link">#内存管理</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Linux内核——cleanup特性</div>
+      <div>http://example.com/2026/08/27/Linux内核——cleanup特性/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年8月27日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94waitqueue%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90/" title="Linux内核——waitqueue源码解析">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">Linux内核——waitqueue源码解析</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/08/26/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94pinctrl%E5%AD%90%E7%B3%BB%E7%BB%9F/" title="Linux驱动——pinctrl子系统">
+                        <span class="hidden-mobile">Linux驱动——pinctrl子系统</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

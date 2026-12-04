@@ -1,0 +1,1005 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="进程是 Linux 调度和资源管理的基本对象。用户态看到的 fork()、clone()、wait4() 和 exit()，进入内核后会落到完全不同的代码路径上：有的负责复制任务，有的负责把任务放进运行队列，有的负责处理退出和回收。 本文将从进程从创建到消亡的主线展开： 1创建 -&gt; 入队 -&gt; 唤醒 -&gt; 运行 -&gt; 退出 -&gt; 僵尸 -&gt; 回收  内核版本：">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Linux内核——进程管理（一）">
+<meta property="og:url" content="http://example.com/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86%EF%BC%88%E4%B8%80%EF%BC%89/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="进程是 Linux 调度和资源管理的基本对象。用户态看到的 fork()、clone()、wait4() 和 exit()，进入内核后会落到完全不同的代码路径上：有的负责复制任务，有的负责把任务放进运行队列，有的负责处理退出和回收。 本文将从进程从创建到消亡的主线展开： 1创建 -&gt; 入队 -&gt; 唤醒 -&gt; 运行 -&gt; 退出 -&gt; 僵尸 -&gt; 回收  内核版本：">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86%EF%BC%88%E4%B8%80%EF%BC%89/1.jpeg">
+<meta property="article:published_time" content="2026-08-28T06:40:15.000Z">
+<meta property="article:modified_time" content="2026-10-25T01:44:54.720Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="Linux内核">
+<meta property="article:tag" content="进程管理">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86%EF%BC%88%E4%B8%80%EF%BC%89/1.jpeg">
+  
+  
+  
+  <title>Linux内核——进程管理（一） - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="Linux内核——进程管理（一）"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-08-28 14:40" pubdate>
+          星期五, 八月 28日 2026, 2:40 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          6.4k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          53 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Linux内核——进程管理（一）</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p>进程是 Linux 调度和资源管理的基本对象。用户态看到的 <code>fork()</code>、<code>clone()</code>、<code>wait4()</code> 和 <code>exit()</code>，进入内核后会落到完全不同的代码路径上：有的负责复制任务，有的负责把任务放进运行队列，有的负责处理退出和回收。</p>
+<p>本文将从进程从创建到消亡的主线展开：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">创建 -&gt; 入队 -&gt; 唤醒 -&gt; 运行 -&gt; 退出 -&gt; 僵尸 -&gt; 回收<br></code></pre></td></tr></table></figure>
+<blockquote>
+<p>内核版本：6.1.99</p>
+</blockquote>
+<h1>一、进程状态</h1>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// &lt;include/linux/sched.h&gt;</span><br><br><span class="hljs-comment">/* Used in tsk-&gt;state: */</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_RUNNING			0x00000000       <span class="hljs-comment">// 正在运行或位于运行队列中等待调度</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_INTERRUPTIBLE		0x00000001       <span class="hljs-comment">// 可被信号唤醒的睡眠 - 硬中断、资源、一些信号...</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_UNINTERRUPTIBLE		0x00000002   <span class="hljs-comment">// 不可被信号唤醒的睡眠</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> __TASK_STOPPED			0x00000004       <span class="hljs-comment">// 被停止执行，接收到SIGSTOP、SGITTIN、SIGSTP或SIGTTOU信号后就会进入这个状态</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> __TASK_TRACED			0x00000008       <span class="hljs-comment">// 进程被debugger等进程跟踪</span></span><br><span class="hljs-comment">/* Used in tsk-&gt;exit_state: */</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> EXIT_DEAD			0x00000010           <span class="hljs-comment">// 死亡状态，也是进程的最终状态</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> EXIT_ZOMBIE			0x00000020           <span class="hljs-comment">// 僵尸状态</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> EXIT_TRACE			(EXIT_ZOMBIE | EXIT_DEAD)</span><br><span class="hljs-comment">/* Used in tsk-&gt;state again: */</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_PARKED			0x00000040</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_DEAD			0x00000080</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_WAKEKILL			0x00000100</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_WAKING			0x00000200</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_NOLOAD			0x00000400</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_NEW			0x00000800</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_RTLOCK_WAIT		0x00001000</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_FREEZABLE			0x00002000</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> __TASK_FREEZABLE_UNSAFE	       (0x00004000 * IS_ENABLED(CONFIG_LOCKDEP))</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_FROZEN			0x00008000</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_STATE_MAX			0x00010000</span><br><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_ANY			(TASK_STATE_MAX-1)</span><br><br><span class="hljs-comment">/* Convenience macros for the sake of set_task_state */</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_KILLABLE (TASK_WAKEKILL | TASK_UNINTERRUPTIBLE)</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_STOPPED (TASK_WAKEKILL | __TASK_STOPPED)</span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> TASK_TRACED (TASK_WAKEKILL | __TASK_TRACED)</span><br></code></pre></td></tr></table></figure>
+<p>如果用 <code>ps</code> 查看，常见对应关系大致是：</p>
+<ul>
+<li><code>R</code>：<code>TASK_RUNNING</code></li>
+<li><code>S</code>：<code>TASK_INTERRUPTIBLE</code></li>
+<li><code>D</code>：<code>TASK_UNINTERRUPTIBLE</code></li>
+<li><code>T</code>：停止状态</li>
+<li><code>t</code>：被跟踪停止</li>
+<li><code>Z</code>：<code>EXIT_ZOMBIE</code></li>
+<li><code>X</code>：<code>EXIT_DEAD</code></li>
+<li><code>I</code>：<code>TASK_IDLE</code></li>
+</ul>
+<p><img src="1.jpeg" srcset="/img/loading.gif" lazyload alt></p>
+<h1>二、struct task_struct</h1>
+<p>Linux 内核用 <code>task_struct</code> 表示一个可调度的任务。无论是用户进程、用户线程还是内核线程，在调度器看来都有自己的 <code>task_struct</code>。</p>
+<p>如下是源码中 <code>task_struct</code> 结构体的简化版本：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// &lt;include/linux/sched.h&gt;</span><br><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">task_struct</span> &#123;</span><br>    <span class="hljs-comment">/* 1. 进程标识信息 */</span><br>    <span class="hljs-type">pid_t</span> pid;                <span class="hljs-comment">// 全局唯一进程 ID</span><br>    <span class="hljs-type">pid_t</span> tgid;               <span class="hljs-comment">// 线程组 ID，主线程 pid=tgid</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">task_struct</span> *<span class="hljs-title">group_leader</span>;</span>  <span class="hljs-comment">// 线程组领头进程</span><br><br>    <span class="hljs-comment">/* 2. 进程亲缘关系 */</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">task_struct</span> __<span class="hljs-title">rcu</span> *<span class="hljs-title">real_parent</span>;</span>  <span class="hljs-comment">// 实际创建当前进程的父进程</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">task_struct</span> __<span class="hljs-title">rcu</span> *<span class="hljs-title">parent</span>;</span>       <span class="hljs-comment">// 接收 SIGCHLD 信号的父进程</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">list_head</span> <span class="hljs-title">children</span>;</span>              <span class="hljs-comment">// 子进程链表头</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">list_head</span> <span class="hljs-title">sibling</span>;</span>               <span class="hljs-comment">// 兄弟进程链表节点</span><br><br>    <span class="hljs-comment">/* 3. 进程状态 */</span><br>    <span class="hljs-keyword">volatile</span> <span class="hljs-type">long</span> state;        <span class="hljs-comment">// 进程运行状态</span><br>    <span class="hljs-type">long</span> exit_state;            <span class="hljs-comment">// 进程退出状态</span><br>    <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> flags;         <span class="hljs-comment">// 进程特性标志</span><br><br>    <span class="hljs-comment">/* 4. 进程调度相关 */</span><br>    <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">sched_class</span> *<span class="hljs-title">sched_class</span>;</span>  <span class="hljs-comment">// 绑定的调度器类</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">sched_entity</span> <span class="hljs-title">se</span>;</span>     <span class="hljs-comment">// CFS 完全公平调度实体</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">sched_rt_entity</span> <span class="hljs-title">rt</span>;</span>  <span class="hljs-comment">// 实时调度实体</span><br>    <span class="hljs-type">int</span> prio;                  <span class="hljs-comment">// 动态优先级</span><br>    <span class="hljs-type">int</span> static_prio;           <span class="hljs-comment">// 静态优先级</span><br>    <span class="hljs-type">int</span> normal_prio;           <span class="hljs-comment">// 普通优先级</span><br><br>    <span class="hljs-comment">/* 5. 内存管理相关 */</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">mm_struct</span> *<span class="hljs-title">mm</span>;</span>       <span class="hljs-comment">// 用户进程内存描述符</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">mm_struct</span> *<span class="hljs-title">active_mm</span>;</span><span class="hljs-comment">// 上下文切换使用的活动 mm</span><br><br>    <span class="hljs-comment">/* 6. 文件系统与文件描述符 */</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">fs_struct</span> *<span class="hljs-title">fs</span>;</span>       <span class="hljs-comment">// 进程当前目录、根目录信息</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">files_struct</span> *<span class="hljs-title">files</span>;</span> <span class="hljs-comment">// 进程打开的文件描述符表</span><br><br>    <span class="hljs-comment">/* 进程命令名，便于调试识别 */</span><br>    <span class="hljs-type">char</span> comm[TASK_COMM_LEN];<br>&#125;;<br></code></pre></td></tr></table></figure>
+<p><code>task_struct</code> 不只是一个“进程信息结构”，它还持有一组资源对象的引用。下面把它按所有权分类：</p>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>典型字段</th>
+<th>背后对象</th>
+<th>常见共享方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>任务身份</td>
+<td><code>pid</code>、<code>tgid</code>、<code>thread_pid</code></td>
+<td><code>struct pid</code></td>
+<td>线程组共享 <code>tgid</code> 关联</td>
+</tr>
+<tr>
+<td>调度状态</td>
+<td><code>__state</code>、<code>on_rq</code>、<code>on_cpu</code>、<code>prio</code></td>
+<td>运行队列和调度类</td>
+<td>每个任务独立</td>
+</tr>
+<tr>
+<td>地址空间</td>
+<td><code>mm</code>、<code>active_mm</code></td>
+<td><code>mm_struct</code></td>
+<td><code>CLONE_VM</code> 共享</td>
+</tr>
+<tr>
+<td>文件资源</td>
+<td><code>files</code>、<code>fs</code></td>
+<td><code>files_struct</code>、<code>fs_struct</code></td>
+<td><code>CLONE_FILES</code>、<code>CLONE_FS</code></td>
+</tr>
+<tr>
+<td>信号资源</td>
+<td><code>sighand</code>、<code>signal</code></td>
+<td>信号处理表和线程组信号信息</td>
+<td><code>CLONE_SIGHAND</code>、<code>CLONE_THREAD</code></td>
+</tr>
+<tr>
+<td>命名空间</td>
+<td><code>nsproxy</code></td>
+<td>PID、mount、network 等 namespace</td>
+<td><code>CLONE_NEW*</code> 或继承</td>
+</tr>
+<tr>
+<td>凭据与安全</td>
+<td><code>cred</code>、<code>real_cred</code>、<code>seccomp</code></td>
+<td><code>cred</code> 和 seccomp filter</td>
+<td>引用计数共享</td>
+</tr>
+<tr>
+<td>父子关系</td>
+<td><code>real_parent</code>、<code>parent</code>、<code>children</code></td>
+<td>进程树链表</td>
+<td>受 <code>tasklist_lock</code>、RCU 保护</td>
+</tr>
+<tr>
+<td>生命周期</td>
+<td><code>usage</code>、<code>rcu_users</code>、<code>exit_state</code></td>
+<td>引用计数和退出状态</td>
+<td>延迟释放</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>这里最重要的是理解“共享”与“复制”的区别。普通 <code>fork()</code> 会为子任务创建新的 <code>task_struct</code>，但地址空间可以采用写时复制，文件表和信号处理表也可以被复制。线程使用的是另一组 clone flags，因此多个任务可以指向同一个 <code>mm_struct</code>、<code>files_struct</code> 或 <code>sighand_struct</code>。</p>
+</blockquote>
+<p>Linux 内核的角度来看，<code>task_struct</code> 是进程管理的核心，掌握它就如同掌握了开启内核进程管理大门的钥匙。当我们深入探究内核如何创建、调度和销毁进程时，<code>task_struct</code> 贯穿始终。例如，在进程创建过程中，内核会为新进程分配一个 <code>task_struct</code> 结构体，并初始化其中的各种成员，如为 pid 分配唯一的进程标识符，设置 state 为初始状态等。通过研究 <code>task_struct</code> 在这个过程中的变化，我们能清晰地了解进程是如何诞生并被纳入内核管理体系的。在进程调度时，内核依据 <code>task_struct</code> 中的调度相关信息，如优先级等，来决定哪个进程能够获得 CPU 时间片，从而实现高效的进程调度。了解 <code>task_struct</code>，能让我们深入理解内核的调度算法和机制，明白系统是如何有条不紊地管理众多进程的运行的。</p>
+<h1>三、进程创建：fork 都做了些什么</h1>
+<p>在 Linux 内核中，供用户创建进程的 API 调用有 <code>fork()</code>、<code>vfork()</code>、<code>clone()</code>，这三个函数的对应的系统调用是 <code>sys_fork()</code>、<code>sys_clone()</code>、<code>sys_vfork()</code>。</p>
+<blockquote>
+<p>fork、vfork 以及 clone 的区别</p>
+<table>
+<thead>
+<tr>
+<th>系统调用</th>
+<th>描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fork</td>
+<td>fork 创造的子进程是父进程的完整副本，复制了父进程的资源：task_struct，打开文件表，信号，命名空间虚拟地址空间（包括堆栈等）等。（<strong>写时复制</strong>）</td>
+</tr>
+<tr>
+<td>vfork</td>
+<td>vfork 创建的子进程与父进程<strong>共享虚拟地址空间</strong>，所以子进程的改变会影响父进程中的数据。vfork 创建子进程后，父进程会被阻塞直到子进程调用 exec 或 exit。</td>
+</tr>
+<tr>
+<td>clone</td>
+<td>系统调用 fork() 和 vfork() 是无参数的，而 clone() 则带有参数。fork() 是全部复制，vfork() 是共享内存，而 <strong>clone()是则可以将父进程资源有选择地复制给子进程</strong>。具体要复制哪些资源给子进程，由参数列表中的 clone_flags 决定。</td>
+</tr>
+</tbody>
+</table>
+</blockquote>
+<p><code>fork()</code>、<code>vfork()</code> 和 <code>clone()</code> 最终都会进入同一条创建主路径。核心入口是：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// &lt;kernel/fork.c&gt;</span><br><br>SYSCALL_DEFINE0(fork)<br>&#123;<br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_MMU</span><br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">kernel_clone_args</span> <span class="hljs-title">args</span> =</span> &#123;<br>		.exit_signal = SIGCHLD,<br>	&#125;;<br><br>	<span class="hljs-keyword">return</span> kernel_clone(&amp;args);<br><span class="hljs-meta">#<span class="hljs-keyword">else</span></span><br>	<span class="hljs-comment">/* can not support in nommu mode */</span><br>	<span class="hljs-keyword">return</span> -EINVAL;<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>&#125;<br><br>SYSCALL_DEFINE0(vfork)<br>&#123;<br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">kernel_clone_args</span> <span class="hljs-title">args</span> =</span> &#123;<br>		.flags		= CLONE_VFORK | CLONE_VM,<br>		.exit_signal	= SIGCHLD,<br>	&#125;;<br><br>	<span class="hljs-keyword">return</span> kernel_clone(&amp;args);<br>&#125;<br><br>SYSCALL_DEFINE5(clone, <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span>, clone_flags, <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span>, newsp,<br>		 <span class="hljs-type">int</span> __user *, parent_tidptr,<br>		 <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span>, tls,<br>		 <span class="hljs-type">int</span> __user *, child_tidptr)<br>&#123;<br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">kernel_clone_args</span> <span class="hljs-title">args</span> =</span> &#123;<br>		.flags		= (lower_32_bits(clone_flags) &amp; ~CSIGNAL),<br>		.pidfd		= parent_tidptr,<br>		.child_tid	= child_tidptr,<br>		.parent_tid	= parent_tidptr,<br>		.exit_signal	= (lower_32_bits(clone_flags) &amp; CSIGNAL),<br>		.<span class="hljs-built_in">stack</span>		= newsp,<br>		.tls		= tls,<br>	&#125;;<br><br>	<span class="hljs-keyword">return</span> kernel_clone(&amp;args);<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="3-1-kernel-clone">3.1 kernel_clone</h2>
+<p>参数 <code>kernel_clone_args</code> 的定义：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">kernel_clone_args</span> &#123;</span><br>        <span class="hljs-comment">/*创建进程的标志位集合*/</span><br>        u64 flags;<br>  <br>        <span class="hljs-type">int</span> __user *pidfd;<br>        <span class="hljs-comment">/*指向用户空间子进程ID*/</span><br>        <span class="hljs-type">int</span> __user *child_tid;<br>        <span class="hljs-comment">/*指向用户空间父进程ID*/</span><br>        <span class="hljs-type">int</span> __user *parent_tid;<br>        <span class="hljs-type">int</span> exit_signal;<br>        <span class="hljs-comment">/*用户态栈起始地址*/</span><br>        <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> <span class="hljs-built_in">stack</span>;<br>        <span class="hljs-comment">/*用户态栈大小，通常设置为0*/</span><br>        <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> stack_size;<br>        <span class="hljs-comment">/*线程本地存储（Thread Local Storage）*/</span><br>        <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> tls;<br>        <span class="hljs-type">pid_t</span> *set_tid;<br>        <span class="hljs-comment">/* Number of elements in *set_tid */</span><br>        <span class="hljs-type">size_t</span> set_tid_size;<br>        <span class="hljs-type">int</span> cgroup;<br>        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">cgroup</span> *<span class="hljs-title">cgrp</span>;</span><br>        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">css_set</span> *<span class="hljs-title">cset</span>;</span><br>&#125;;<br></code></pre></td></tr></table></figure>
+<ul>
+<li>
+<p><code>stack</code> ： 只在创建线程时有意义， 用来指定线程的用户栈的地址</p>
+</li>
+<li>
+<p><code>stack_size</code>：只在创建线程时有意义， 用来指定线程的用户栈的大小</p>
+</li>
+<li>
+<p><code>flags</code> : clone 标志</p>
+<ul>
+<li><code>CLONE_VM</code>: 共享进程地址空间</li>
+<li><code>CLONE_FS</code>: 共享文件系统信息</li>
+<li><code>CLONE_FILES</code>: 共享打开文件描述符表</li>
+<li><code>CLONE_NOFILES</code>: 子进程不共享打开文件描述符表</li>
+<li><code>CLONE_SIGHAND</code>: 共享信号处理程序</li>
+<li><code>CLONE_PID</code>: 新进程与父进程拥有相同的进程 ID (PID)</li>
+<li><code>CLONE_PIDFD</code>: 共享 pidfd 文件描述符表</li>
+<li><code>CLONE_PTRACE</code>: 允许父进程对子进程进行跟踪</li>
+<li><code>CLONE_VFORK</code>: 子进程处于 vfork 状态</li>
+<li><code>CLONE_VFORKDONE</code>: 等待 vfork 子进程完成</li>
+<li><code>CLONE_PARENT</code>: 子进程的父进程被设置为与调用 <code>fork</code> 的进程相同</li>
+<li><code>CLONE_THREAD</code>: 创建一个线程而不是独立进程</li>
+<li><code>CLONE_SYSVSEM</code>: 共享 System V 信号量</li>
+<li><code>CLONE_SETTLS</code>: 设置新进程的 TLS (Thread Local Storage)</li>
+<li><code>CLONE_UNTRACED</code>: 对子进程进行跟踪，但不报告其停止状态</li>
+<li><code>CLONE_RESTART</code>: 如果父进程在等待期间被信号中断，则重新启动子进程</li>
+<li><code>CLONE_PARENT_SETTID</code>: 将子进程设置为父进程中的字段 TID（用于获取新创建线程的线程 ID）</li>
+<li><code>CLONE_CHILD_CLEARTID</code>: 在子进程退出时清除子进程中的字段 TID</li>
+<li><code>CLONE_CHILD_SETTID</code>: 将子进程设置为子进程中的字段 TID（用于获取线程 ID）</li>
+<li><code>CLONE_CHILD_STOPPED</code>: 在创建子进程后将其暂停</li>
+<li><code>CLONE_NEWNS</code>: 创建一个新的挂载命名空间</li>
+<li><code>CLONE_NEWPIDFD</code>: 创建一个新的 pidfd 命名空间</li>
+<li><code>CLONE_NEWUTS</code>: 创建一个新的 UTS 命名空间</li>
+<li><code>CLONE_NEWIPC</code>: 创建一个新的 IPC 命名空间</li>
+<li><code>CLONE_NEWUSER</code>: 创建一个新的用户命名空间</li>
+<li><code>CLONE_NEWPID</code>: 创建一个新的 PID 命名空间</li>
+<li><code>CLONE_NEWNET</code>: 创建一个新的网络命名空间</li>
+<li><code>CLONE_IO</code>: 新进程共享 I/O 上下文</li>
+<li><code>CLONE_NEWCGROUP</code>: 创建一个新的 cgroup 命名空间</li>
+<li><code>CLONE_NEWTIME</code>: 创建一个新的时间命名空间</li>
+</ul>
+</li>
+</ul>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// &lt;kernel/fork.c&gt;</span><br><br><span class="hljs-type">pid_t</span> <span class="hljs-title function_">kernel_clone</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> kernel_clone_args *args)</span><br>&#123;<br>    u64 clone_flags = args-&gt;flags;<br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">completion</span> <span class="hljs-title">vfork</span>;</span><br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">pid</span> *<span class="hljs-title">pid</span>;</span><br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">task_struct</span> *<span class="hljs-title">p</span>;</span><br>	<span class="hljs-type">int</span> trace = <span class="hljs-number">0</span>;<br>	<span class="hljs-type">pid_t</span> nr;<br><br>	<span class="hljs-keyword">if</span> ((args-&gt;flags &amp; CLONE_PIDFD) &amp;&amp;<br>	    (args-&gt;flags &amp; CLONE_PARENT_SETTID) &amp;&amp;<br>	    (args-&gt;pidfd == args-&gt;parent_tid))<br>		<span class="hljs-keyword">return</span> -EINVAL;<br><br>	<span class="hljs-keyword">if</span> (!(clone_flags &amp; CLONE_UNTRACED)) &#123;<br>		<span class="hljs-keyword">if</span> (clone_flags &amp; CLONE_VFORK)<br>			trace = PTRACE_EVENT_VFORK;<br>		<span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (args-&gt;exit_signal != SIGCHLD)<br>			trace = PTRACE_EVENT_CLONE;<br>		<span class="hljs-keyword">else</span><br>			trace = PTRACE_EVENT_FORK;<br><br>		<span class="hljs-keyword">if</span> (likely(!ptrace_event_enabled(current, trace)))<br>			trace = <span class="hljs-number">0</span>;<br>	&#125;<br><br>    <span class="hljs-comment">// 创建一个进程并返回task_struct指针</span><br>	p = copy_process(<span class="hljs-literal">NULL</span>, trace, NUMA_NO_NODE, args);<br>	add_latent_entropy();<br><br>	<span class="hljs-keyword">if</span> (IS_ERR(p))<br>		<span class="hljs-keyword">return</span> PTR_ERR(p);<br><br>	trace_sched_process_fork(current, p);<br><br>    <span class="hljs-comment">// 获取pid</span><br>	pid = get_task_pid(p, PIDTYPE_PID);<br>    <span class="hljs-comment">// 获取虚拟的pid</span><br>	nr = pid_vnr(pid);<br><br>	<span class="hljs-keyword">if</span> (clone_flags &amp; CLONE_PARENT_SETTID)<br>		put_user(nr, args-&gt;parent_tid);<br><br>	<span class="hljs-keyword">if</span> (clone_flags &amp; CLONE_VFORK) &#123;<br>		p-&gt;vfork_done = &amp;vfork;<br>		init_completion(&amp;vfork);<br>		get_task_struct(p);<br>	&#125;<br><br>	<span class="hljs-keyword">if</span> (IS_ENABLED(CONFIG_LRU_GEN) &amp;&amp; !(clone_flags &amp; CLONE_VM)) &#123;<br>		task_lock(p);<br>		lru_gen_add_mm(p-&gt;mm);<br>		task_unlock(p);<br>	&#125;<br><br>    <span class="hljs-comment">// 将进程加入到就绪队里额</span><br>	wake_up_new_task(p);<br><br>	<span class="hljs-keyword">if</span> (unlikely(trace))<br>		ptrace_event_pid(trace, pid);<br><br>    <span class="hljs-comment">// vfork()</span><br>	<span class="hljs-keyword">if</span> (clone_flags &amp; CLONE_VFORK) &#123;<br>        <span class="hljs-comment">// 等待子进程调用exec()或exit()</span><br>		<span class="hljs-keyword">if</span> (!wait_for_vfork_done(p, &amp;vfork))<br>			ptrace_event_pid(PTRACE_EVENT_VFORK_DONE, pid);<br>	&#125;<br><br>	put_pid(pid);<br>	<span class="hljs-keyword">return</span> nr;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>可以把它概括为以下几步：</p>
+<ol>
+<li><code>copy_process</code>：创建一个进程并返回 task_struct 指针</li>
+<li><code>wake_up_new_task</code>：将新创建的进程加入就绪队列，等待调度器调度</li>
+<li><code>wait_for_vfork_done</code>：如果是 vfork 创建的子进程，保证子进程先运行，调用 exec 或 exit 之前，父子进程共享数据，调用 exec 或 exit 之后父进程才可以运行，这主要通过 <code>wait_for_vfork_done</code> 来保证，它会等待子进程调用 exec 或 exit</li>
+<li>返回到用户空间，父进程返回 pid，子进程返回 0</li>
+</ol>
+<p>这里要注意：<code>copy_process()</code> 并不负责唤醒新任务。它负责构造任务，真正把任务送进调度系统的是后面的 <code>wake_up_new_task()</code>。</p>
+<h2 id="3-2-copy-process">3.2 copy_process</h2>
+<p><code>copy_process()</code> 的代码同样在 <code>kernel/fork.c</code> 中，它主要做了以下这些事：</p>
+<figure class="highlight coq"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br></pre></td><td class="code"><pre><code class="hljs coq">copy_process(struct pid *pid, int trace,int node,struct kernel_clone_args *args)<br>    |<span class="hljs-type">--u64</span> clone_flags = args-&gt;flags;<br>    |<span class="hljs-type">--根据clone_flags</span>进行检查<br>    |<span class="hljs-type">--对相关信号进行发送或延迟发送处理</span><br><span class="hljs-type">    |  //分配一个task_struct</span>实例<br>    |<span class="hljs-type">--p</span> = dup_task_struct(current, node);<br>    |  <span class="hljs-type">//复制父进程的证书</span><br><span class="hljs-type">    |--retval</span> = copy_creds(p, clone_flags);<br>    |  <span class="hljs-type">//task_struct</span>中的delays成员记录等待的统计数据供用户空间使用<br>    |<span class="hljs-type">--delayacct_tsk_init</span>(p);<br>    |  <span class="hljs-type">//设置进程为非超级用户，非work</span>线程，不能运行标志，相关标识含义见下<br>    |<span class="hljs-type">--p</span>-&gt;flags &amp;= ~(PF_SUPERPRIV | <span class="hljs-type">PF_WQ_WORKER</span> | <span class="hljs-type">PF_IDLE</span>);<br>    |  <span class="hljs-type">p</span>-&gt;flags |<span class="hljs-type">= PF_FORKNOEXEC</span>;<br>    |  <span class="hljs-type">//初始化新进程的子进程链表</span><br><span class="hljs-type">    |--INIT_LIST_HEAD</span>(&amp;p-&gt;children); <br>    |  <span class="hljs-type">//初始化新进程的兄弟进程链表</span><br><span class="hljs-type">    |  INIT_LIST_HEAD</span>(&amp;p-&gt;sibling);<br>    |  <span class="hljs-type">//对PREMPT_RCU</span>和TASKS_RCU进程初始化<br>    |<span class="hljs-type">--rcu_copy_process</span>(p);<br>    |<span class="hljs-type">--对从父进程拷贝来的task_struct</span>进行一些重新初始化<br>    |  <span class="hljs-type">//进程调度相关的初始化，并将进程指派到某一个cpu</span><br>    |<span class="hljs-type">--retval</span> = sched_fork(clone_flags, p);<br>    |<span class="hljs-type">--copy_semundo</span>(clone_flags, p);<br>    |  <span class="hljs-type">//复制父进程打开的文件等信息</span><br><span class="hljs-type">    |--copy_files</span>(clone_flags, p);<br>    |  <span class="hljs-type">//复制父进程的fs_struct</span>信息<br>    |<span class="hljs-type">--copy_fs</span>(clone_flags, p);<br>    |  <span class="hljs-type">//复制父进程的信号系统</span><br><span class="hljs-type">    |--copy_sighand</span>(clone_flags, p);<br>    |<span class="hljs-type">--copy_signal</span>(clone_flags, p);<br>    |  <span class="hljs-type">//复制父进程的进程地址空间页表信息</span><br><span class="hljs-type">    |--copy_mm</span>(clone_flags, p);<br>    |  <span class="hljs-type">//复制父进程命名空间</span><br><span class="hljs-type">    |--copy_namespaces</span>(clone_flags, p);<br>    |  <span class="hljs-type">//复制父进程的io</span>相关内容<br>    |<span class="hljs-type">--copy_io</span>(clone_flags, p);<br>    |<span class="hljs-type">--copy_thread</span>(clone_flags, args-&gt;stack, args-&gt;stack_size, p, args-&gt;tls);<br>    |  <span class="hljs-type">//为新进程分配pid</span>数据结构和PID<br>    |<span class="hljs-type">--if</span> (pid != &amp;init_struct_pid)<br>    |      <span class="hljs-type">pid</span> = alloc_pid(p-&gt;nsproxy-&gt;pid_ns_for_children, args-&gt;set_tid,args-&gt;set_tid_size);<br>    |<span class="hljs-type">--p</span>-&gt;pid = pid_nr(pid);<br>    |  <span class="hljs-type">//子进程是归属于父进程线程组</span><br><span class="hljs-type">    |--if</span> (clone_flags &amp; CLONE_THREAD)<br>    |      <span class="hljs-type">p</span>-&gt;group_leader = current-&gt;group_leader;<br>    |      <span class="hljs-type">p</span>-&gt;tgid = current-&gt;tgid;<br>    |  <span class="hljs-type">子进程线程组领头进程</span><br><span class="hljs-type">    |  else</span><br>    |      <span class="hljs-type">p</span>-&gt;group_leader = p;<br>    |       <span class="hljs-type">p</span>-&gt;tgid = p-&gt;pid;<br>    |<span class="hljs-type">--将新进程p</span>加入进程管理管理流程<br></code></pre></td></tr></table></figure>
+<p>注意，这不是简单的“把所有东西复制一份”。每个 <code>clone</code> flag 都会改变资源的共享方式。</p>
+<table>
+<thead>
+<tr>
+<th>资源</th>
+<th>普通 <code>fork()</code></th>
+<th>共享标志</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>task_struct</code></td>
+<td>复制</td>
+<td>无</td>
+<td>每个任务一份</td>
+</tr>
+<tr>
+<td>地址空间</td>
+<td><code>dup_mm()</code></td>
+<td><code>CLONE_VM</code></td>
+<td>子任务共享 <code>mm_struct</code></td>
+</tr>
+<tr>
+<td>文件描述符表</td>
+<td><code>dup_fd()</code></td>
+<td><code>CLONE_FILES</code></td>
+<td>共享文件描述符表</td>
+</tr>
+<tr>
+<td>当前目录与根目录</td>
+<td><code>copy_fs_struct()</code></td>
+<td><code>CLONE_FS</code></td>
+<td>共享 <code>fs_struct</code></td>
+</tr>
+<tr>
+<td>信号处理表</td>
+<td>分配并复制</td>
+<td><code>CLONE_SIGHAND</code></td>
+<td>共享 <code>sighand_struct</code></td>
+</tr>
+<tr>
+<td>线程组信号信息</td>
+<td>新进程分配</td>
+<td><code>CLONE_THREAD</code></td>
+<td>线程共享 <code>signal_struct</code></td>
+</tr>
+<tr>
+<td>线程上下文</td>
+<td>各架构实现</td>
+<td>无</td>
+<td><code>copy_thread()</code> 设置首次执行上下文</td>
+</tr>
+</tbody>
+</table>
+<p>这里几个约束值得记住：</p>
+<ul>
+<li><code>CLONE_SIGHAND</code> 必须和 <code>CLONE_VM</code> 一起使用，否则共享信号处理函数会破坏地址空间隔离假设。</li>
+<li><code>CLONE_THREAD</code> 必须同时使用 <code>CLONE_SIGHAND</code>，进而也要求共享地址空间。</li>
+<li><code>fork()</code> 使用写时复制，页表会先复制，物理页并不立即全部复制。</li>
+</ul>
+<p><code>copy_process</code> 主要为新进程创建 <code>task_struct</code>，复制父进程资源，并分配 pid</p>
+<ol>
+<li>根据 clone_flags 进行检查：对于互斥的 clone_flags，报错退出</li>
+<li>对相关信号进行发送或延迟发送处理：强制在此点之前接收到的任何信号在 fork 发生之前被传送。 收集在 fork 过程中发生的发送到多个进程的信号，并将它们延迟，使它们看起来在fork后发生</li>
+<li><code>dup_task_struct</code>：分配一个 <code>task_struct</code> 实例</li>
+<li><code>copy_creds</code>：复制父进程的证书</li>
+<li><code>sched_fork</code>：进程调度相关的初始化，并将进程指派到某一个 cpu</li>
+<li><code>copy_files</code>：复制父进程打开的文件等信息</li>
+<li><code>copy_fs</code>：复制父进程的 <code>fs_struct</code> 信息</li>
+<li><code>copy_sighand</code>：复制父进程的信号系统</li>
+<li><code>copy_mm</code>： 复制父进程的内存空间，如果父进程为线程无单独的内存空间；如果要与父进程共享内存空间则将进程的mm指针指向父进程的即可</li>
+<li><code>copy_io</code>：复制父进程的io相关内容</li>
+<li><code>copy_thread</code>：如果不是内核线程，将父进程的寄存器复制到子进程中，保存在 <code>thread_info-&gt;cpu_contex</code><br>
+设置 <code>thread_info-&gt;cpu_contex </code>的 PC 为 <code>ret_from_fork()</code>，sp 为新进程的内核栈</li>
+</ol>
+<h3 id="3-2-1-dup-task-struct">3.2.1 dup_task_struct</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs text">dup_task_struct(struct task_struct *orig, int node)<br>    |--struct vm_struct *stack_vm_area __maybe_unused;<br>    |  //分配一个进程描述符<br>    |--tsk = alloc_task_struct_node(node);<br>    |  //为新进程分配内核栈空间，对ARM64分配16KB的页面<br>    |--stack = alloc_thread_stack_node(tsk, node);<br>    |--memcg_charge_kernel_stack(tsk)<br>    |--stack_vm_area = task_stack_vm_area(tsk);<br>    |  //父进程的进程描述符内容直接复制给子进程<br>    |--arch_dup_task_struct(tsk, orig)<br>    |  //新进程的stack指向新分配的内核栈<br>    |--tsk-&gt;stack = stack;<br>    |  tsk-&gt;stack_vm_area = stack_vm_area;<br>    |  //拷贝thread_info<br>    |--setup_thread_stack(tsk, orig);<br>    |  clear_user_return_notifier(tsk);<br>    |  clear_tsk_need_resched(tsk);<br>    |  //在内核栈最高地址处设置幻数，用于溢出检测<br>    |  set_task_stack_end_magic(tsk);<br>    |  refcount_set(&amp;tsk-&gt;rcu_users, 2);<br>    |  refcount_set(&amp;tsk-&gt;usage, 1);<br>    |  account_kernel_stack(tsk, 1);<br>    |  kcov_task_init(tsk);<br>    |--return tsk;<br></code></pre></td></tr></table></figure>
+<p><code>dup_task_struct</code> 分配一个 <code>task_struct</code> 实例，并将父进程的实例拷贝给子进程。</p>
+<h3 id="3-2-2-shed-fork">3.2.2 shed_fork</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs text">sched_fork(unsigned long clone_flags, struct task_struct *p)<br>    |  // 初始化进程调度相关的数据结构<br>    |--__sched_fork(clone_flags, p);<br>    |--p-&gt;state = TASK_NEW;<br>    |  //初始化动态优先级<br>    |--p-&gt;prio = current-&gt;normal_prio;<br>    |  //Revert to default priority/policy on fork if requested<br>    |--if (unlikely(p-&gt;sched_reset_on_fork))<br>    |      if (task_has_dl_policy(p) || task_has_rt_policy(p))<br>    |          p-&gt;policy = SCHED_NORMAL;<br>    |          p-&gt;static_prio = NICE_TO_PRIO(0);<br>    |          p-&gt;rt_priority = 0;<br>    |      else if (PRIO_TO_NICE(p-&gt;static_prio) &lt; 0)<br>    |          p-&gt;static_prio = NICE_TO_PRIO(0);<br>    |      p-&gt;prio = p-&gt;normal_prio = __normal_prio(p);<br>    |      set_load_weight(p, false);<br>    |      p-&gt;sched_reset_on_fork = 0;<br>    |--if (dl_prio(p-&gt;prio))<br>    |      return -EAGAIN;<br>    |  else if (rt_prio(p-&gt;prio))<br>    |      p-&gt;sched_class = &amp;rt_sched_class;<br>    |  else<br>    |      p-&gt;sched_class = &amp;fair_sched_class;<br>    |--init_entity_runnable_average(&amp;p-&gt;se);<br>    |--rseq_migrate(p);<br>    |--__set_task_cpu(p, smp_processor_id());<br>    |  //调用调度类中的task_fork方法，如果调度类为CFS,则调用CFS调度器的task_fork_fair，p为新创建的task_struct<br>    |--if (p-&gt;sched_class-&gt;task_fork)<br>    |      p-&gt;sched_class-&gt;task_fork(p);<br>    \--init_task_preempt_count(p);<br></code></pre></td></tr></table></figure>
+<p>sched_fork 初始化与进程调度相关的数据结构，调度实体用 <code>sched_entity</code> 数据结构来抽象，每个进程或线程都是一个调度实体</p>
+<ol>
+<li><code>__sched_fork</code>： 初始化进程调度相关的数据结构。把新创建的调度实体 se 相关成员初始化为 0，因为这些值不能复用父进程，子进程将来要加入调度器参与调度，与父进程分道扬镳</li>
+<li><code>p-&gt;state = TASK_NEW</code>：Linux4.8 新增进程状态，状态设置为 TASK_NEW，可以保证调度器不会运行此进程，也不会被信号或外部时间唤醒，但是可以插入就绪队列</li>
+<li><code>p-&gt;prio = current-&gt;normal_prio</code>：在概述部分讨论过进程优先级，此处可以看到进程（无论实时还是非实时）的动态优先级初始化为父进程的普通优先级，动态优先级将参与进程调度，决定调度的优先顺序</li>
+<li><code>__set_task_cpu</code>：为子进程设置运行的 CPU，也就是子进程将加入此 CPU 的运行队列</li>
+<li><code>p-&gt;sched_class-&gt;task_fork</code>：调用调度类中的 <code>task_fork</code> 方法，完成与调度器相关的初始化，如果调度类为 CFS,则调用 CFS 调度器的 <code>task_fork_fair</code>，p 为新创建的 <code>task_struct</code></li>
+<li><code>init_task_preempt_count</code>： 初始化 <code>preempt _count</code> 计数，为 0 可以抢占当前进程，大于 0 禁止抢占当前进程，此处初始化为 1 禁止抢占当前进程</li>
+</ol>
+<h3 id="3-2-3-copy-mm">3.2.3 copy_mm</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs text">copy_mm(unsigned long clone_flags, struct task_struct *tsk)<br>    |--struct mm_struct *mm, *oldmm;<br>    |--tsk-&gt;min_flt = tsk-&gt;maj_flt = 0;<br>    |  tsk-&gt;nvcsw = tsk-&gt;nivcsw = 0;<br>    |  tsk-&gt;mm = NULL;<br>    |  tsk-&gt;active_mm = NULL;<br>    |  //mm为空则为内核线程，无用户地址空间<br>    |--oldmm = current-&gt;mm;<br>    |  if (!oldmm)<br>    |      return 0;<br>    |  //initialize the new vmacache entries<br>    |--vmacache_flush(tsk);<br>    |  //父子进程共享内存描述符和所有的页表，是vfork创建子进程<br>    |--if (clone_flags &amp; CLONE_VM)<br>    |      mmget(oldmm);<br>    |      mm = oldmm;<br>    |      goto good_mm;<br>    |--mm = dup_mm(tsk, current-&gt;mm);<br>good_mm:<br>    \--tsk-&gt;mm = mm;<br>       tsk-&gt;active_mm = mm;<br></code></pre></td></tr></table></figure>
+<p>如果父子进程共享 mm，如 vfork 创建子进程，则只是增加引用计数，否则将父进程的 <code>mm_struct</code> 通过 <code>dup_mm</code> 拷贝给子进程。<code>dup_mm</code> 会通过 <code>allocate_mm</code> 为子进程创建 mm 内存描述符，并将父进程的 mm 拷贝给子进程的 mm，<code>mm_init</code> 会为子进程创建 pgd，<code>dup_mm-&gt;dup_mmap</code> 会遍历父进程所有的 VMAs，并为子进程创建对应 VMA，将所有父进程 VMA 对应的 pte 页表项复制到新进程的 VMA 对应的 pte 页表项</p>
+<blockquote>
+<p>注：只复制 pte 页表项，并未复制 vma 对应页面内容</p>
+</blockquote>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs text">dup_mm(tsk, current-&gt;mm);<br>    |--mm = allocate_mm()<br>    |--memcpy(mm, oldmm, sizeof(*mm))<br>    |--mm_init(mm, tsk, mm-&gt;user_ns)<br>    |      |--mm_alloc_pgd(mm)<br>    |      |--init_new_context(p, mm)<br>    |      |--mm-&gt;user_ns = get_user_ns(user_ns)<br>    \--dup_mmap(mm, oldmm)<br>           |--struct vm_area_struct *mpnt, *tmp;<br>           |--for (mpnt = oldmm-&gt;mmap; mpnt; mpnt = mpnt-&gt;vm_next)<br>                  //分配新的vma<br>                  tmp = vm_area_dup(mpnt);<br>                  tmp-&gt;vm_mm = mm;<br>                  vma_dup_policy(mpnt, tmp)<br>                  //创建属于子进程的anon_vma数据结构<br>                  anon_vma_fork(tmp, mpnt)<br>                  //把新创建的vma插入到子进程的mm中<br>                  __vma_link_rb(mm, tmp, rb_link, rb_parent)<br>                  //拷贝页表项到子进程<br>                  copy_page_range(tmp, mpnt);<br>                  rb_parent = &amp;tmp-&gt;vm_rb;<br></code></pre></td></tr></table></figure>
+<p><code>dup_mm</code> 会通过 <code>allocate_mm</code> 为子进程创建 mm 内存描述符，并将父进程的 mm 拷贝给子进程的 mm，<code>mm_init</code> 会为子进程创建 pgd，<code>dup_mm-&gt;dup_mmap</code> 会遍历父进程所有的 VMAs，并为子进程创建对应 VMA，将所有父进程 VMA 对应的 pte 页表项复制到新进程的 VMA 对应的 pte 页表项。其中 <code>copy_page_range-&gt;copy_pte_range-&gt;copy_one_pte</code> 最能体现写时复制的精华。</p>
+<blockquote>
+<p><code>copy_one_pte</code> 中会判断父进程 vma 属性，如果是一个写时复制映射，即没有设置 <code>VM_SHARED</code>，那么父进程和子进程对应的 PTE 都要设置为写保护，通过 <code>pte_wrprotect</code> 函数设置为 PTE 属性为只读</p>
+</blockquote>
+<h3 id="3-2-4-copy-thread">3.2.4 copy_thread</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs text">copy_thread(clone_flags, stack_start, stk_sz, struct task_struct *p, unsigned long tls)<br>    |--struct pt_regs *childregs = task_pt_regs(p);<br>    |  //对用户进程的处理<br>    |--if (likely(!(p-&gt;flags &amp; PF_KTHREAD)))<br>    |      //获取父进程的pt regs复制给子进程<br>    |      *childregs = *current_pt_regs();<br>    |      //此处将x0置为0，就保证了子进程返回用户空间时的返回值为0，通过x0来传递返回值<br>    |      childregs-&gt;regs[0] = 0;<br>    |      //Read the current TLS pointer from tpidr_el0<br>    |      *task_user_tls(p) = read_sysreg(tpidr_el0);<br>    |      childregs-&gt;sp = stack_start;<br>    |      if (clone_flags &amp; CLONE_SETTLS)<br>    |           p-&gt;thread.uw.tp_value = tls;<br>    |  //对内核线程的处理<br>    |  else<br>    |      memset(childregs, 0, sizeof(struct pt_regs));<br>    |      childregs-&gt;pstate = PSR_MODE_EL1h;<br>    |      p-&gt;thread.cpu_context.x19 = stack_start;<br>    |      p-&gt;thread.cpu_context.x20 = stk_sz;<br>    \--p-&gt;thread.cpu_context.pc = (unsigned long)ret_from_fork;<br>       p-&gt;thread.cpu_context.sp = (unsigned long)childregs;<br></code></pre></td></tr></table></figure>
+<p><code>copy_thread</code>：如果是用户线程，将父进程的 pt regs 复制给子进程，设置栈指针</p>
+<ol>
+<li><code>task_pt_regs</code>：<code>task_pt_regs</code> 为进程栈顶的位置，它保存了 CPU 的寄存器上下文</li>
+<li>对于用户进程：<code>read_sysreg(tpidr_el0)</code> 通过 <code>tpidr_el0</code> 寄存器可以查到当前进程的 TLS 指针，存放到 <code>thread.uw.tp_value</code> 中</li>
+<li>对于内核线程：x19 保存了栈起始地址，x20 保存了栈大小</li>
+<li>更新子进程的 PC 为 <code>ret_from_fork</code>，更新子进程的 SP 为 childregs，这样子进程在加入就绪队列后就会从 PC 指向的地址即 <code>ret_from_fork</code> 开始执行</li>
+</ol>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">/*  </span><br><span class="hljs-comment"> * This is how we return from a fork.</span><br><span class="hljs-comment"> */</span>   <br>SYM_CODE_START(ret_from_fork)<br>        bl      schedule_tail<br>        cbz     x19, <span class="hljs-number">1f</span>                         <span class="hljs-comment">// not a kernel thread</span><br>        mov     x0, x20<br>        blr     x19<br><span class="hljs-number">1</span>:      get_current_task tsk<br>        b       ret_to_user<br><span class="hljs-title function_">SYM_CODE_END</span><span class="hljs-params">(ret_from_fork)</span><br><span class="hljs-title function_">NOKPROBE</span><span class="hljs-params">(ret_from_fork)</span><br></code></pre></td></tr></table></figure>
+<p>子进程在经过 <code>kernel_clone</code> 后会加入到就绪队列，当得到调度执行时会执行 PC 指向的函数指针，也就是 <code>ret_from_fork</code>，<code>ret_from_fork</code> 中通过检查 x19 来区分用户进程还是内核线程（x20 存放线程的参数）：</p>
+<ul>
+<li>如果是内核线程将跳转到 x19，即内核线程处理函数；</li>
+<li>如果是用户进程，则会跳转到 <code>ret_to_user</code> 来返回到用户空间，对于新创建的用户进程，<code>ret_to_user</code> 会返回到用户空间中调用 fork 或 clone 系统调用的的下一条指令，这里可参考 glibc 中 clone 或 fork 函数的反汇编实现。</li>
+</ul>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">/*</span><br><span class="hljs-comment"> * &quot;slow&quot; syscall return path.</span><br><span class="hljs-comment"> */</span><br>SYM_CODE_START_LOCAL(ret_to_user)<br>        disable_daif<br>        gic_prio_kentry_setup tmp=x3<br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_TRACE_IRQFLAGS</span><br>        bl      trace_hardirqs_off<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>        ldr     x19, [tsk, #TSK_TI_FLAGS]<br>        and     x2, x19, #_TIF_WORK_MASK<br>        cbnz    x2, work_pending<br>finish_ret_to_user:<br>        user_enter_irqoff<br>        <span class="hljs-comment">/* Ignore asynchronous tag check faults in the uaccess routines */</span><br>        clear_mte_async_tcf<br>        enable_step_tsk x19, x2<br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_GCC_PLUGIN_STACKLEAK</span><br>        bl      stackleak_erase<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>        kernel_exit <span class="hljs-number">0</span><br><br><span class="hljs-comment">/*</span><br><span class="hljs-comment"> * Ok, we need to do extra processing, enter the slow path.</span><br><span class="hljs-comment"> */</span><br>work_pending:<br>        mov     x0, sp                          <span class="hljs-comment">// &#x27;regs&#x27;</span><br>        mov     x1, x19<br>        bl      do_notify_resume<br>        ldr     x19, [tsk, #TSK_TI_FLAGS]       <span class="hljs-comment">// re-check for single-step</span><br>        b       finish_ret_to_user<br>SYM_CODE_END(ret_to_user)<br></code></pre></td></tr></table></figure>
+<h2 id="3-3-wake-up-new-task">3.3 wake_up_new_task</h2>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text">wake_up_new_task(struct task_struct *p)<br>    |--p-&gt;state = TASK_RUNNING;<br>    |--p-&gt;recent_used_cpu = task_cpu(p)<br>    |  //select_task_rq会调用CFS的select_task_rq来选择一个调度域最闲的CPU<br>    |--__set_task_cpu(p, select_task_rq(p, task_cpu(p), SD_BALANCE_FORK, 0));<br>    |--activate_task(rq, p, ENQUEUE_NOCLOCK);<br>    |--check_preempt_curr(rq, p, WF_FORK);<br>    |      \--check_preempt_wakeup() 假设为CFS调度器<br>    |             |  //检查唤醒的进程是否满足抢占当前进程的条件<br>    |             |--if (wakeup_preempt_entity(se, pse) == 1)<br>    |             |       if (!next_buddy_marked)<br>    |             |           set_next_buddy(pse);<br>    |             |           goto preempt;<br>preempt：         |  //如果可以抢占当前进程，设置TIF_NEED_RESCHED flag<br>                  \--resched_curr(rq)<br></code></pre></td></tr></table></figure>
+<p>wake_up_new_task 将新创建的进程加入就绪队列，等待调度器调度</p>
+<ol>
+<li>set_task_cpu: 将select_task_rq获取的CPU绑定到新的进程, 此处重新设置CPU的原因是在fork新进程的过程中，cpus_allowed有可能发生变化，另外一个原因是之前选择的CPU有可能已经关闭了，因此重新选择CPU</li>
+<li>activate_task：将进程加入就绪队列，通过调用调度类中 enqueue_task 方法</li>
+<li>check_preempt_curr：既然新进程已经准备就绪，那么此时需要检查新进程是否满足抢占当前正在运行进程的条件，如果满足抢占条件需要设置当前进程 <code>TIF_NEED_RESCHED</code> 标志位。<br>
+当唤醒一个新进程的时候，此时也是一个检测抢占的机会。因为唤醒的进程有可能具有更高的优先级或者更小的虚拟时间，分两种情况：<br>
+(1) 唤醒的进程和当前的进程同属于一个调度类，直接调用调度类的 <code>check_preempt_curr</code> 方法检查抢占条件。毕竟调度器自己管理的进程，自己最清楚是否适合抢占当前进程。<br>
+(2) 如果唤醒的进程和当前进程不属于一个调度类，就需要比较调度类的优先级。例如，当期进程是CFS调度类，唤醒的进程是 RT 调度类，自然实时进程是需要抢占当前进程的，因为优先级更高。</li>
+</ol>
+<blockquote>
+<p><code>wakeup_preempt_entity()</code> 函数检查唤醒的进程是否满足抢占当前进程的条件，可以返回 3 种结果:<br>
+(1) 如果 curr 虚拟时间比 se 小，返回-1；<br>
+(2) 如果 curr 虚拟时间比 se 大，并且两者差值小于 gran，返回 0；<br>
+(3) 否则返回 1<br>
+默认情况下，<code>wakeup_gran()</code> 函数返回的值是 1ms 根据调度实体 se 的权重计算的虚拟时间。因此，满足抢占的条件就是，唤醒的进程的虚拟时间首先要比正在运行进程的虚拟时间小，并且差值还要小于一定的值才行（这个值是 <code>sysctl_sched_wakeup_granularity</code>，称作唤醒抢占粒度）。这样做的目的是避免抢占过于频繁，导致大量上下文切换影响系统性能。</p>
+</blockquote>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br></pre></td><td class="code"><pre><code class="hljs text">activate_task(struct rq *rq, struct task_struct *p, int flags)<br>    |--enqueue_task(rq, p, flags);<br>    |      |--if (!(flags &amp; ENQUEUE_NOCLOCK))<br>    |      |      //更新cpu运行队列的clock<br>    |      |      update_rq_clock(rq);<br>    |      |--if (!(flags &amp; ENQUEUE_RESTORE))<br>    |      |      sched_info_queued(rq, p);<br>    |      |      psi_enqueue(p, flags &amp; ENQUEUE_WAKEUP);<br>    |      |  //把新进程加入到CFS就绪队列中<br>    |      |--enqueue_task_fair(rq, p,flags)<br>    |             |--struct sched_entity *se = &amp;p-&gt;se;<br>    |             |  //对于没有定义FAIR_SCHED_GROUP的指的是调度实体，只循环一次<br>    |             |--for_each_sched_entity(se)<br>    |             |       |  //把调度实体加入到CFS就绪队列中<br>    |             |       \--enqueue_entity(cfs_rq, se, flags) <br>    |             |              |  //新创建的进程需要加上min_vruntim<br>    |             |              |--se-&gt;vruntime += cfs_rq-&gt;min_vruntime<br>    |             |              |  //更新当前进程（父进程）的vruntime和CFS就绪队列的min_vruntime<br>    |             |              |--update_curr(cfs_rq)<br>    |             |              |  //When enqueuing a sched_entity, we must:<br>    |             |              |  //Update task and its cfs_rq load average<br>    |             |              |--update_load_avg(cfs_rq, se, UPDATE_TG | DO_ATTACH);<br>    |             |              |  //Add its load to cfs_rq-&gt;runnable_avg<br>    |             |              |  se_update_runnable(se);<br>    |             |              |  //For group_entity, update its weight to reflect the new share of its group cfs_rq<br>    |             |              |  update_cfs_group(se);<br>    |             |              |  //Add its new weight to cfs_rq-&gt;load.weight<br>    |             |              |--account_entity_enqueue(cfs_rq, se) <br>    |             |              |--if (flags &amp; ENQUEUE_WAKEUP)<br>    |             |              |      place_entity(cfs_rq, se, 0) <br>    |             |              |  //将se加入就绪队列维护的红黑树中，所有的se以vruntime为key<br>    |             |              |--__enqueue_entity(cfs_rq, se) <br>    |             |              \--se-&gt;on_rq = 1//调度实体已经加入到CFS就绪队列中，置位<br>    |             \--for_each_sched_entity(se)<br>    |                    cfs_rq = cfs_rq_of(se)<br>    |                    //更新该调度实体的负载load_avg_contrib和就绪队列的负载runnable_load_avg<br>    |                    update_load_avg(cfs_rq, se, UPDATE_TG);<br>    |                    se_update_runnable(se);<br>    |                    update_cfs_group(se);<br>    \--p-&gt;on_rq = TASK_ON_RQ_QUEUED<br></code></pre></td></tr></table></figure>
+<p>以 CFS 为例，来说明 <code>activate_task</code> 的执行过程，<code>activate_task</code> 将进程加入就绪队列，通过调用调度类中 <code>enqueue_task</code> 方法，此处对于 CFS 来说就是 <code>enqueue_task_fair</code></p>
+<ol>
+<li><code>se-&gt;vruntime += cfs_rq-&gt;min_vruntime</code>：新创建的进程需要加上 <code>min_vruntim</code>，因为之前 <code>task_fork_fair</code> 在计算新进程虚拟时间时会减去 min_vruntime。每个就绪队列的 min_vruntime 可能发生变化，因此此时加较准确</li>
+<li>When enqueuing a sched_entity, we must:<br>
+-Update loads to have both entity and cfs_rq synced with now.<br>
+-Add its load to cfs_rq-&gt;runnable_avg<br>
+-For group_entity, update its weight to reflect the new share of its group cfs_rq<br>
+-Add its new weight to cfs_rq-&gt;load.weight</li>
+<li><code>place_entity(cfs_rq, se, 0)</code>：针对唤醒的进程（flag 有 <code>ENQUEUE_WAKEUP</code> 标识），我们是需要根据情况给予一定的补偿。当然这里针对新进程第一次加入就绪队列是不需要调用的</li>
+</ol>
+<h1>四、实例： init 进程的创建和运行</h1>
+<p>init 是 kernel 运行的第一个进程， 我们来看看它是怎么创建和运行起来。</p>
+<p>在 <code>rest_init</code> 中，会调用 <code>kernel_thread</code> 创建 init进程</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// &lt;init/main.c&gt;</span><br><br>noinline <span class="hljs-type">void</span> __ref <span class="hljs-title function_">rest_init</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">task_struct</span> *<span class="hljs-title">tsk</span>;</span><br>	<span class="hljs-type">int</span> pid;<br><br>	rcu_scheduler_starting();<br>	pid = user_mode_thread(kernel_init, <span class="hljs-literal">NULL</span>, CLONE_FS);<br><br>	rcu_read_lock();<br>	tsk = find_task_by_pid_ns(pid, &amp;init_pid_ns);<br>	tsk-&gt;flags |= PF_NO_SETAFFINITY;<br>	set_cpus_allowed_ptr(tsk, cpumask_of(smp_processor_id()));<br>	rcu_read_unlock();<br><br>	numa_default_policy();<br>	pid = kernel_thread(kthreadd, <span class="hljs-literal">NULL</span>, CLONE_FS | CLONE_FILES);<br>	rcu_read_lock();<br>	kthreadd_task = find_task_by_pid_ns(pid, &amp;init_pid_ns);<br>	rcu_read_unlock();<br><br>	system_state = SYSTEM_SCHEDULING;<br><br>	complete(&amp;kthreadd_done);<br><br>	schedule_preempt_disabled();<br>	cpu_startup_entry(CPUHP_ONLINE);<br>&#125;<br><br><span class="hljs-comment">// &lt;kernel/fork.c&gt;</span><br><br><span class="hljs-type">pid_t</span> <span class="hljs-title function_">kernel_thread</span><span class="hljs-params">(<span class="hljs-type">int</span> (*fn)(<span class="hljs-type">void</span> *), <span class="hljs-type">void</span> *arg, <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> flags)</span><br>&#123;<br>	<span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">kernel_clone_args</span> <span class="hljs-title">args</span> =</span> &#123;<br>		.flags		= ((lower_32_bits(flags) | CLONE_VM |<br>				    CLONE_UNTRACED) &amp; ~CSIGNAL),<br>		.exit_signal	= (lower_32_bits(flags) &amp; CSIGNAL),<br>		.<span class="hljs-built_in">stack</span>		= (<span class="hljs-type">unsigned</span> <span class="hljs-type">long</span>)fn,<br>		.stack_size	= (<span class="hljs-type">unsigned</span> <span class="hljs-type">long</span>)arg,<br>	&#125;;<br><br>	<span class="hljs-keyword">return</span> kernel_clone(&amp;args);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>可以看到 <code>kernel_thread</code> 其实也是调用 <code>kernel_clone</code> 创建线程，其中 stack 被设置成了入口函数，<code>stack_size</code> 被设置成了参数。</p>
+<p>在 <code>kernel_init</code> 中， 会尝试装载 init 进程。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// &lt;init/main.c&gt;</span><br><br><span class="hljs-type">static</span> <span class="hljs-type">int</span> __ref <span class="hljs-title function_">kernel_init</span><span class="hljs-params">(<span class="hljs-type">void</span> *unused)</span><br>&#123;<br>.....<br><span class="hljs-keyword">if</span> (ramdisk_execute_command) &#123;<br>       ret = run_init_process(ramdisk_execute_command);<br>       <span class="hljs-keyword">if</span> (!ret)<br>         <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>       pr_err(<span class="hljs-string">&quot;Failed to execute %s (error %d)\n&quot;</span>,<br>              ramdisk_execute_command, ret);<br>    &#125;<br>....<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>装载完成之后， 就会调转到用户态的 init 进程执行了。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E5%86%85%E6%A0%B8%E5%89%96%E6%9E%90/" class="category-chain-item">内核剖析</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E5%86%85%E6%A0%B8%E5%89%96%E6%9E%90/%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/" class="category-chain-item">进程管理</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/Linux%E5%86%85%E6%A0%B8/" class="print-no-link">#Linux内核</a>
+      
+        <a href="/tags/%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/" class="print-no-link">#进程管理</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Linux内核——进程管理（一）</div>
+      <div>http://example.com/2026/08/28/Linux内核——进程管理（一）/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年8月28日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/" title="Linux内核——进程管理（一）">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">Linux内核——进程管理（一）</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94waitqueue%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90/" title="Linux内核——waitqueue源码解析">
+                        <span class="hidden-mobile">Linux内核——waitqueue源码解析</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

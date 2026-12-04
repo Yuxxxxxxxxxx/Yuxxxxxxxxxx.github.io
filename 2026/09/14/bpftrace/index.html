@@ -1,0 +1,1419 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="bpftrace 是一个基于 BPF 的高级跟踪语言，由 Alastair Robertson 创建，属于 IO Visor 项目。它的探针定义沿袭了 DTrace 的风格，语句语法接近 awk，把原本需要写 C 程序加 Python 胶水代码的跟踪过程压缩成一条命令。bpftrace 以 LLVM 作为后端，在运行时把脚本翻译成 BPF 字节码装载进内核，因此写完即可运行，没有单独的编译步骤。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="bpftrace">
+<meta property="og:url" content="http://example.com/2026/09/14/bpftrace/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="bpftrace 是一个基于 BPF 的高级跟踪语言，由 Alastair Robertson 创建，属于 IO Visor 项目。它的探针定义沿袭了 DTrace 的风格，语句语法接近 awk，把原本需要写 C 程序加 Python 胶水代码的跟踪过程压缩成一条命令。bpftrace 以 LLVM 作为后端，在运行时把脚本翻译成 BPF 字节码装载进内核，因此写完即可运行，没有单独的编译步骤。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/09/14/bpftrace/1.png">
+<meta property="og:image" content="http://example.com/2026/09/14/bpftrace/2.png">
+<meta property="og:image" content="http://example.com/2026/09/14/bpftrace/3.png">
+<meta property="article:published_time" content="2026-09-14T05:27:46.000Z">
+<meta property="article:modified_time" content="2026-11-30T08:07:05.619Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/09/14/bpftrace/1.png">
+  
+  
+  
+  <title>bpftrace - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="bpftrace"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-14 13:27" pubdate>
+          星期一, 九月 14日 2026, 1:27 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          6.9k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          58 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">bpftrace</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p>bpftrace 是一个基于 BPF 的高级跟踪语言，由 Alastair Robertson 创建，属于 IO Visor 项目。它的探针定义沿袭了 DTrace 的风格，语句语法接近 awk，把原本需要写 C 程序加 Python 胶水代码的跟踪过程压缩成一条命令。bpftrace 以 LLVM 作为后端，在运行时把脚本翻译成 BPF 字节码装载进内核，因此写完即可运行，没有单独的编译步骤。</p>
+<p>它与 BCC 的关系是分工而不是替代：bpftrace 适合快速编写单行程序、临时调查和轻量工具，几行脚本就能出结果，代价是依赖 LLVM、启动比预编译工具慢、表达能力也有限；BCC 用完整的 C 和 Python 编写，适合开发复杂工具和需要定制输出的生产工具。例如，下面的单行程序以直方图形式统计 <code>vfs_read()</code> 的返回值（读取的字节数或错误码）：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> bpftrace -e <span class="hljs-string">&#x27;kretprobe:vfs_read &#123;@bytes = hist(retval); &#125;&#x27;</span></span><br>Attaching 1 probe...<br>^C<br>@bytes:<br>[0]                   84 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@      |<br>[1]                    1 |                                                    |<br>[2, 4)                18 |@@@@@@@@@                                           |<br>[4, 8)                 0 |                                                    |<br>[8, 16)               30 |@@@@@@@@@@@@@@@@                                    |<br>[16, 32)              24 |@@@@@@@@@@@@@                                       |<br>[32, 64)              25 |@@@@@@@@@@@@@                                       |<br>[64, 128)             35 |@@@@@@@@@@@@@@@@@@@                                 |<br>[128, 256)            12 |@@@@@@                                              |<br>[256, 512)            24 |@@@@@@@@@@@@@                                       |<br>[512, 1K)             94 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[1K, 2K)              39 |@@@@@@@@@@@@@@@@@@@@@                               |<br>[2K, 4K)              20 |@@@@@@@@@@@                                         |<br></code></pre></td></tr></table></figure>
+<h1>一、bpftrace 的组件</h1>
+<p>下图展示了 bpftrace 的高层目录结构：</p>
+<p><img src="1.png" srcset="/img/loading.gif" lazyload alt="bpftrace的结构"></p>
+<p>bpftrace 由以下几部分组成：</p>
+<ul>
+<li><strong>语言前端</strong>。负责解析 bpftrace 脚本，生成抽象语法树 (AST)，然后做语义分析和类型检查。探针名是否合法、映射表的键值类型是否一致、聚合函数用在什么位置，都在这一层判定。</li>
+<li><strong>LLVM 后端</strong>。bpftrace 不自带代码生成器，而是把脚本翻译成 LLVM 中间表示 (IR)，再交由 LLVM 编译为目标体系结构的 BPF 字节码，同时完成寄存器分配和指令优化。</li>
+<li><strong>内核接口</strong>。编译产物通过 <code>bpf()</code> 系统调用装载进内核，同时创建脚本中用到的映射表；探针通过 <code>perf_event_open()</code> 挂载到事件上。bpftrace 与 BCC 在最底层走的是同一套内核接口。</li>
+<li><strong>符号与类型信息</strong>。内核符号从 <code>/proc/kallsyms</code> 获取，用户态符号来自 ELF 符号表，结构体成员的偏移和类型由 BTF (BPF Type Format) 提供。BTF 是 bpftrace 相对 BCC 的一个重要区别：访问 <code>args-&gt;filename</code> 或 <code>task-&gt;pid</code> 这类成员时不需要再包含内核头文件。</li>
+<li><strong>输出层</strong>。用户态读取映射表，把计数、求和、直方图格式化成表格打印出来。</li>
+</ul>
+<p>早期版本的 bpftrace 复用 BCC 的库来完成装载，新版本已改用 libbpf，但对使用者而言这个变化是透明的。</p>
+<h1>二、bpftrace 的特性</h1>
+<table>
+<thead>
+<tr>
+<th>特性</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>探针类型</td>
+<td>kprobe、kretprobe、tracepoint、uprobe、uretprobe、USDT、profile、interval、software、hardware、BEGIN、END</td>
+</tr>
+<tr>
+<td>语言风格</td>
+<td>探针定义类似 DTrace，语句接近 awk，支持 C 风格的运算符和函数调用</td>
+</tr>
+<tr>
+<td>单行程序</td>
+<td>一条 <code>-e</code> 命令即可完成一次调查，不需要建工程、写 Makefile</td>
+</tr>
+<tr>
+<td>变量</td>
+<td>内置变量 (pid、comm、nsecs 等) 加自定义变量，支持命令行位置参数</td>
+</tr>
+<tr>
+<td>数据结构</td>
+<td>关联数组 (映射表)，键可以是整数、字符串或元组</td>
+</tr>
+<tr>
+<td>聚合</td>
+<td>count、sum、avg、min、max、stats、hist、lhist 八种，聚合在内核完成</td>
+</tr>
+<tr>
+<td>调用栈</td>
+<td>kstack、ustack，可直接作为映射表的键</td>
+</tr>
+<tr>
+<td>类型信息</td>
+<td>基于 BTF，无需头文件即可读取内核结构体成员</td>
+</tr>
+<tr>
+<td>输出</td>
+<td>printf 定制格式，聚合结果自动整理成表</td>
+</tr>
+<tr>
+<td>后端</td>
+<td>LLVM，脚本运行时编译为 BPF 字节码</td>
+</tr>
+</tbody>
+</table>
+<p>它的局限同样明确。bpftrace 无法定义复杂的输出数据结构，不能调用任意库函数，复杂逻辑写起来会很快撞到语言边界；每次运行都要经过 LLVM 编译，启动延迟在百毫秒量级，不适合对启动时间敏感的场景。书里给出的判断标准是：几行能说清的问题用 bpftrace，需要成百上千行、要长期维护的工具用 BCC 或 libbpf。</p>
+<h1>三、安装</h1>
+<p>内核要求与 BCC 相同，最低 4.9，建议 4.19 及以上。需要开启的配置项：</p>
+<ul>
+<li><code>CONFIG_BPF=y</code></li>
+<li><code>CONFIG_BPF_SYSCALL=y</code></li>
+<li><code>CONFIG_BPF_EVENTS=y</code></li>
+<li><code>CONFIG_BPF_JIT=y</code></li>
+<li><code>CONFIG_HAVE_EBPF_JIT=y</code></li>
+<li><code>CONFIG_KPROBES=y</code>（使用 kprobe 类探针时必须）</li>
+</ul>
+<p>Ubuntu 从 19.04 起仓库里就有 bpftrace 包，20.04 提供的是 0.9.4，18.04 则需要按上面的步骤从源码构建：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> apt-get install bpftrace</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace --version</span><br>bpftrace v0.9.4<br></code></pre></td></tr></table></figure>
+<p>从源码构建需要 cmake、flex、bison、LLVM 开发包和 libelf：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">git <span class="hljs-built_in">clone</span> https://github.com/iovisor/bpftrace</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">cd</span> bpftrace</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">mkdir</span> build &amp;&amp; <span class="hljs-built_in">cd</span> build</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">cmake -DCMAKE_BUILD_TYPE=Release ..</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">make -j$(<span class="hljs-built_in">nproc</span>)</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> make install</span><br></code></pre></td></tr></table></figure>
+<p>bpftrace 需要 root 权限或 <code>CAP_SYS_ADMIN</code>，因为它要装载 BPF 程序并打开探针。使用 hardware 探针时还受 <code>kernel.perf_event_paranoid</code> 影响，该值大于 2 时普通用户和非 root 环境下 PMC 事件不可用。</p>
+<h1>四、bpftrace 工具</h1>
+<p><img src="2.png" srcset="/img/loading.gif" lazyload alt="bpftrace性能工具"></p>
+<p>bpftrace 仓库的 <code>tools/</code> 目录自带一批用脚本写成的工具，后缀是 <code>.bt</code>。它们的功能与 BCC 中同名工具基本对应，但实现只有几十行，方便直接修改。</p>
+<p>常用的工具如下：</p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>功能</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://execsnoop.bt">execsnoop.bt</a></td>
+<td>跟踪新进程的创建</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://opensnoop.bt">opensnoop.bt</a></td>
+<td>跟踪文件打开</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://biolatency.bt">biolatency.bt</a></td>
+<td>块 I/O 延迟直方图</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://biosnoop.bt">biosnoop.bt</a></td>
+<td>逐条打印块 I/O</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://biotop.bt">biotop.bt</a></td>
+<td>按进程汇总块 I/O</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://bitesize.bt">bitesize.bt</a></td>
+<td>块 I/O 大小分布</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://runqlat.bt">runqlat.bt</a></td>
+<td>调度器运行队列延迟直方图</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://runqlen.bt">runqlen.bt</a></td>
+<td>运行队列长度采样</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://syscount.bt">syscount.bt</a></td>
+<td>系统调用计数</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://killsnoop.bt">killsnoop.bt</a></td>
+<td>跟踪信号发送</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://oomkill.bt">oomkill.bt</a></td>
+<td>跟踪 OOM 杀进程</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://statsnoop.bt">statsnoop.bt</a></td>
+<td>跟踪 stat 系列调用</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://syncsnoop.bt">syncsnoop.bt</a></td>
+<td>跟踪 sync 系列调用</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://tcpconnect.bt">tcpconnect.bt</a></td>
+<td>跟踪 TCP 主动连接</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://tcpaccept.bt">tcpaccept.bt</a></td>
+<td>跟踪 TCP 被动连接</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://tcplife.bt">tcplife.bt</a></td>
+<td>TCP 连接生命周期</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://tcpretrans.bt">tcpretrans.bt</a></td>
+<td>TCP 重传</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://tcptop.bt">tcptop.bt</a></td>
+<td>按连接汇总吞吐</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://vfscount.bt">vfscount.bt</a></td>
+<td>VFS 函数调用计数</td>
+</tr>
+<tr>
+<td><a target="_blank" rel="noopener" href="http://vfsstat.bt">vfsstat.bt</a></td>
+<td>VFS 操作统计</td>
+</tr>
+</tbody>
+</table>
+<p>运行方式和普通脚本一样，用 bpftrace 解释执行：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">./execsnoop.bt</span><br>Attaching 3 probes...<br>Tracing exec()s. Ctrl-C to end.<br>PID   PPID  ARGS<br>2284  2261  /usr/bin/man ls<br>2290  2284  /usr/bin/less<br>^C<br></code></pre></td></tr></table></figure>
+<p>这些工具都支持 <code>-h</code> 查看用法，也可以把路径写全用 <code>bpftrace tools/execsnoop.bt</code> 运行。</p>
+<h1>五、bpftrace 单行程序</h1>
+<p>下面是一些例子：</p>
+<p>跟踪系统调用与文件：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">跟踪每个进程打开的文件</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:syscalls:sys_enter_openat &#123; printf(&quot;%s %s\n&quot;, comm, str(args-&gt;filename)); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">统计各进程的系统调用次数</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:raw_syscalls:sys_enter &#123; @[comm] = count(); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">跟踪新程序的执行</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:syscalls:sys_enter_execve &#123; printf(&quot;%s -&gt; %s\n&quot;, comm, str(args-&gt;filename)); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">读取操作的数据量分布</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:syscalls:sys_exit_read /args-&gt;ret &gt; 0/ &#123; @bytes = hist(args-&gt;ret); &#125;&#x27;</span></span><br></code></pre></td></tr></table></figure>
+<p>跟踪阻塞与延迟：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">哪些进程在睡眠</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;kprobe:do_nanosleep &#123; @[comm] = count(); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">睡眠时长的分布，用 enter/exit 配对求差</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:syscalls:sys_enter_nanosleep &#123; @ts[tid] = nsecs; &#125;</span></span><br>               tracepoint:syscalls:sys_exit_nanosleep /@ts[tid]/ &#123; @us = hist((nsecs - @ts[tid]) / 1000); delete(@ts[tid]); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪块 I/O：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">块 I/O 大小分布</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:block:block_rq_complete &#123; @ = hist(args-&gt;nr_sector * 512); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">按进程看块 I/O 大小</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:block:block_rq_complete &#123; @[comm] = hist(args-&gt;nr_sector * 512); &#125;&#x27;</span></span><br></code></pre></td></tr></table></figure>
+<p>跟踪内存：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">每秒缺页次数，按进程分组</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;software:faults:1 &#123; @[comm] = count(); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">内核内存分配的大小分布</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:kmem:kmalloc &#123; @bytes = hist(args-&gt;bytes_alloc); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">内核分配的调用栈</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:kmem:kmalloc &#123; @[kstack] = count(); &#125;&#x27;</span></span><br></code></pre></td></tr></table></figure>
+<p>跟踪调度与 CPU：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">每秒上下文切换，按进程分组</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:sched:sched_switch &#123; @[comm] = count(); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">以 99Hz 采样各 CPU 的内核栈</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;profile:hz:99 &#123; @[kstack] = count(); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">以 99Hz 采样用户态调用栈</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;profile:hz:99 &#123; @[ustack] = count(); &#125;&#x27;</span></span><br></code></pre></td></tr></table></figure>
+<p>跟踪栈的来源：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">谁在调用 vfs_read，按内核栈计数</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;kprobe:vfs_read &#123; @[kstack] = count(); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">谁在调用 vfs_read，按用户栈计数</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;kprobe:vfs_read &#123; @[ustack] = count(); &#125;&#x27;</span></span><br></code></pre></td></tr></table></figure>
+<p>跟踪网络与信号：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">TCP 主动连接的发起进程</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;kprobe:tcp_connect &#123; @[comm] = count(); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">信号发送</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;tracepoint:signal:signal_generate &#123; printf(&quot;%s -&gt; %s sig %d\n&quot;, comm, str(args-&gt;comm), args-&gt;sig); &#125;&#x27;</span></span><br></code></pre></td></tr></table></figure>
+<p>定时输出：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">每秒打印一次，不累积</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;interval:s:1 &#123; printf(&quot;tick\n&quot;); &#125;&#x27;</span></span><br><span class="hljs-meta prompt_"></span><br><span class="hljs-meta prompt_"># </span><span class="language-bash">每秒打印全部映射表并清零</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;interval:s:1 &#123; print(@); clear(@); &#125;&#x27;</span></span><br></code></pre></td></tr></table></figure>
+<p>单行程序只适合一次性调查。一旦发现自己反复敲同一条命令，就应该把它存成 <code>.bt</code> 文件，加上参数解析和注释，这就是 <code>tools/</code> 目录里那些工具的来源。</p>
+<h1>六、bpftrace 编程</h1>
+<h2 id="6-1-用法">6.1 用法</h2>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">! /usr/bin/bpftrace</span><br>USAGE:<br>    bpftrace [options] filename<br>    bpftrace [options] - &lt;stdin input&gt;<br>    bpftrace [options] -e &#x27;program&#x27;<br><br>OPTIONS:<br>    -B MODE        output buffering mode (&#x27;full&#x27;, &#x27;none&#x27;)<br>    -f FORMAT      output format (&#x27;text&#x27;, &#x27;json&#x27;)<br>    -o file        redirect bpftrace output to file<br>    -d             debug info dry run<br>    -dd            verbose debug info dry run<br>    -e &#x27;program&#x27;   execute this program<br>    -h, --help     show this help message<br>    -I DIR         add the directory to the include search path<br>    --include FILE add an #include file before preprocessing<br>    -l [search]    list probes<br>    -p PID         enable USDT probes on PID<br>    -c &#x27;CMD&#x27;       run CMD and enable USDT probes on resulting process<br>    --usdt-file-activation<br>                   activate usdt semaphores based on file path<br>    --unsafe       allow unsafe builtin functions<br>    -q             keep messages quiet<br>    -v             verbose messages<br>    --info         Print information about kernel BPF support<br>    -k             emit a warning when a bpf helper returns an error (except read functions)<br>    -kk            check all bpf helper functions<br>    -V, --version  bpftrace version<br>    --no-warnings  disable all warning messages<br><br>ENVIRONMENT:<br>    BPFTRACE_STRLEN             [default: 64] bytes on BPF stack per str()<br>    BPFTRACE_NO_CPP_DEMANGLE    [default: 0] disable C++ symbol demangling<br>    BPFTRACE_MAP_KEYS_MAX       [default: 4096] max keys in a map<br>    BPFTRACE_CAT_BYTES_MAX      [default: 10k] maximum bytes read by cat builtin<br>    BPFTRACE_MAX_PROBES         [default: 512] max number of probes<br>    BPFTRACE_LOG_SIZE           [default: 1000000] log size in bytes<br>    BPFTRACE_PERF_RB_PAGES      [default: 64] pages per CPU to allocate for ring buffer<br>    BPFTRACE_NO_USER_SYMBOLS    [default: 0] disable user symbol resolution<br>    BPFTRACE_CACHE_USER_SYMBOLS [default: auto] enable user symbol cache<br>    BPFTRACE_VMLINUX            [default: none] vmlinux path used for kernel symbol resolution<br>    BPFTRACE_BTF                [default: none] BTF file<br><br>EXAMPLES:<br>bpftrace -l &#x27;*sleep*&#x27;<br>    list probes containing &quot;sleep&quot;<br>bpftrace -e &#x27;kprobe:do_nanosleep &#123; printf(&quot;PID %d sleeping...\n&quot;, pid); &#125;&#x27;<br>    trace processes calling sleep<br>bpftrace -e &#x27;tracepoint:raw_syscalls:sys_enter &#123; @[comm] = count(); &#125;&#x27;<br>    count syscalls by process name<br></code></pre></td></tr></table></figure>
+<p>最常用的几个：<code>-e</code> 直接执行程序，<code>-l</code> 列探针，<code>-p</code> 限定进程并启用该进程的 USDT 探针，<code>-c</code> 运行命令并跟踪它产生的进程，<code>-d</code> 系列用于调试。</p>
+<h2 id="6-2-程序结构">6.2 程序结构</h2>
+<p>一个 bpftrace 程序由若干个「探针、过滤条件、动作」三元组构成：</p>
+<figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs nginx"><span class="hljs-attribute">probe</span> /filter/ &#123; <span class="hljs-attribute">action</span> &#125;<br></code></pre></td></tr></table></figure>
+<ul>
+<li><strong>探针</strong>决定动作在什么事件上执行，语法是 <code>类型:标识符</code>。</li>
+<li><strong>过滤条件</strong>是可选的谓词，写在斜杠之间，结果为真才执行动作。</li>
+<li><strong>动作</strong>写在大括号里，可以有多条语句。</li>
+</ul>
+<p>多个探针可以共用同一个动作，用逗号分隔：</p>
+<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs dts"><span class="hljs-symbol">kprobe:</span>vfs_read,<br><span class="hljs-symbol">kprobe:</span><span class="hljs-title class_">vfs_write</span><br><span class="hljs-punctuation">&#123;</span><br>    @[comm] = count()<span class="hljs-punctuation">;</span><br><span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
+<p>一个程序里也可以有多组探针动作，每组之间用换行分隔。动作内部的语句用分号或换行分隔：</p>
+<figure class="highlight scss"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs scss">BEGIN &#123; <span class="hljs-built_in">printf</span>(&quot;start\n&quot;); &#125;<br>interval:s:<span class="hljs-number">1</span> &#123; <span class="hljs-built_in">print</span>(@); <span class="hljs-attribute">clear</span>(@); &#125;<br>END &#123; <span class="hljs-built_in">printf</span>(&quot;end\n&quot;); &#125;<br></code></pre></td></tr></table></figure>
+<p>只有当过滤表达式为真时，相应的动作才会执行。</p>
+<h2 id="6-3-注释">6.3 注释</h2>
+<p>支持 C 风格的两种注释：</p>
+<figure class="highlight actionscript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs actionscript"><span class="hljs-comment">// 单行注释</span><br><br><span class="hljs-comment">/*</span><br><span class="hljs-comment"> * 多行注释</span><br><span class="hljs-comment"> */</span><br></code></pre></td></tr></table></figure>
+<h2 id="6-4-探针格式">6.4 探针格式</h2>
+<p>探针的基本形式是 <code>类型:标识符</code>，需要的层次越多，冒号后面的部分越长：</p>
+<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs dts"><span class="hljs-symbol">type:</span>identifier1[:identifier2[...]]<br><span class="hljs-symbol"></span><br><span class="hljs-symbol">kprobe:</span>vfs_read<br><span class="hljs-symbol">kretprobe:</span>vfs_read<br><span class="hljs-symbol">uprobe:</span><span class="hljs-keyword">/bin/</span>bash:readline<br><span class="hljs-symbol">uretprobe:</span><span class="hljs-keyword">/bin/</span>bash:readline<br><span class="hljs-symbol">usdt:</span><span class="hljs-keyword">/usr/</span>bin/node:node:gc__start<br><span class="hljs-symbol">tracepoint:</span>syscalls:sys_enter_openat<br><span class="hljs-symbol">profile:</span>hz:<span class="hljs-number">99</span><br><span class="hljs-symbol">interval:</span>s:<span class="hljs-number">1</span><br><span class="hljs-symbol">software:</span>faults:<span class="hljs-number">1</span><br><span class="hljs-symbol">hardware:</span>cache-misses:<span class="hljs-number">1000000</span><br></code></pre></td></tr></table></figure>
+<p>探针标识符支持通配符，<code>bpftrace -l</code> 的写法与程序里一致：</p>
+<figure class="highlight avrasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs avrasm"><span class="hljs-symbol">kprobe:</span>vfs_*<br><span class="hljs-symbol">tracepoint:</span>sched:*<br></code></pre></td></tr></table></figure>
+<p><code>BEGIN</code> 和 <code>END</code> 是特殊的探针，分别在程序开始运行时和结束时各触发一次，一个程序里各只能有一个。</p>
+<p>下面测试一下：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> bpftrace -l <span class="hljs-string">&#x27;kprobe:vfs_*&#x27;</span></span><br>kprobe:vfs_cancel_lock<br>kprobe:vfs_clean_context<br>kprobe:vfs_cleanup_quota_inode<br>kprobe:vfs_clone_file_range<br>kprobe:vfs_cmd_create<br>kprobe:vfs_copy_file_range<br></code></pre></td></tr></table></figure>
+<h2 id="6-5-过滤器">6.5 过滤器</h2>
+<p>过滤器是一个布尔表达式，它决定一个动作是否被执行。下面这个过滤条件：</p>
+<figure class="highlight abnf"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs abnf">/pid <span class="hljs-operator">=</span><span class="hljs-operator">=</span> <span class="hljs-number">123</span>/<br></code></pre></td></tr></table></figure>
+<p>只在内置变量 PID 等于 123 时才会触发执行后续动作。如果没有指定具体的测试条件：</p>
+<figure class="highlight awk"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs awk"><span class="hljs-regexp">/pid/</span><br></code></pre></td></tr></table></figure>
+<p>过滤器会检查内容是否为非零值 (<code>/pid/</code> 等价于 <code>/pid!=0/</code>)。过滤器还可以使用布尔运算符进行组合，比如使用逻辑与(&amp;&amp;)。例如：</p>
+<figure class="highlight tcl"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs tcl">/<span class="hljs-keyword">pid</span> &gt; <span class="hljs-number">100</span> &amp;&amp; <span class="hljs-keyword">pid</span> &lt; <span class="hljs-number">1000</span>/<br></code></pre></td></tr></table></figure>
+<p>此过滤器要求两个子表达式的值都为真。</p>
+<h2 id="6-6-动作">6.6 动作</h2>
+<p>一个动作既可以是单条语句，也可以是使用分号分隔的多条语句：</p>
+<figure class="highlight fortran"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs fortran">&#123; <span class="hljs-keyword">action</span> one; <span class="hljs-keyword">action</span> two; <span class="hljs-keyword">action</span> three &#125;<br></code></pre></td></tr></table></figure>
+<p>全部语句最后也可以加分号。语句使用 bpftrace 语言写成，和 C 语言类似，可以操作变量和执行 bpftrace 函数调用。例如，动作：</p>
+<figure class="highlight perl"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs perl">&#123; <span class="hljs-variable">$x</span> = <span class="hljs-number">42</span>; <span class="hljs-keyword">printf</span>(<span class="hljs-string">&quot;<span class="hljs-variable">$x</span> is <span class="hljs-variable">%d</span>&quot;</span>, <span class="hljs-variable">$x</span>); &#125;<br></code></pre></td></tr></table></figure>
+<p>为变量 <code>$x</code> 赋值为 42，然后使用 <code>printf()</code> 打印。</p>
+<h2 id="6-7-函数">6.7  函数</h2>
+<p>除了使用 <code>printf()</code>进行格式化输出外，其他内置函数还包括如下几个。</p>
+<ul>
+<li><code>exit()</code>：退出 bpftrace。</li>
+<li><code>str(char *)</code>：输入一个指针，返回字符串。</li>
+<li><code>system(format[, arguments ...])</code>：在 shell 中运行命令。</li>
+</ul>
+<h2 id="6-8-变量">6.8 变量</h2>
+<p>有 3 种类型的变量:内置变量、临时变量和映射表变量。</p>
+<ol>
+<li>
+<p>内置变量：由 bpftrace 预先定义好并提供，通常是一个只读的信息源。内置变量包括表示进程 id 的 pid，表示进程名字的 comm，表示以纳秒为时间戳单位的 nsecs，表示当前线程的 task struct 结构体的地址的 curtask。</p>
+</li>
+<li>
+<p>临时变量：可以被用于临时的计算，字首加“$”作为前缀。它们的名字和类型在首次赋值时被确定。以下语句：</p>
+<figure class="highlight gams"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs gams"><span class="hljs-meta"><span class="hljs-keyword">$x</span> = 1;</span><br><span class="hljs-meta"><span class="hljs-keyword">$y</span> = &quot;hello&quot;;</span><br><span class="hljs-meta"><span class="hljs-keyword">$z</span> = (struct task_struct *)curtask;</span><br></code></pre></td></tr></table></figure>
+</li>
+<li>
+<p>映射表变量：使用 BPF 映射表来存储对象，名字带有“@”前缀。它们可以用作全局存储，在不同动作之间传递数据。程序</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-selector-tag">probe1</span> &#123; <span class="hljs-variable">@a</span> = <span class="hljs-number">1</span>; &#125;<br><span class="hljs-selector-tag">probe2</span> &#123; <span class="hljs-variable">@x</span> = <span class="hljs-variable">@a</span>; &#125;<br></code></pre></td></tr></table></figure>
+<p>在 probe1 触发时将 1 赋值给 @a，然后在 probe2 触发时将 @a 赋值给 <code>$x</code>。如果 probe1 先于 probe2 被触发，<code>$x</code> 会被设置为 1，否则为 0(未初始化)。</p>
+</li>
+</ol>
+<h2 id="6-9-映射表函数">6.9 映射表函数</h2>
+<p>映射表可以通过特定的统计函数赋值。这些函数以特殊方式来存储和打印数据。以下赋值：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-variable">@x</span> = <span class="hljs-built_in">count</span>();<br></code></pre></td></tr></table></figure>
+<p>对事件进行累计统计，打印时会打印出累计结果。这里使用了每 CPU 独立的映射表，@x 成为一个特殊的 count 类型的对象。下面这个语句也会对事件进行计数：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-variable">@x</span>++;<br></code></pre></td></tr></table></figure>
+<p>不过，这里使用的是一个全局映射表，而非每 CPU 独立的映射表，这里 @x 的类型是整数。有的时候，由于程序需要整数而非 count 类型，所以这里提供了两种支持，但是要记住，这里可能因为并发更新而产生小误差。</p>
+<p>下面的赋值：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-variable">@y</span> = <span class="hljs-built_in">sum</span>($x);<br></code></pre></td></tr></table></figure>
+<p>会对变量 $x 求和，打印时打印出总数。赋值：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-variable">@z</span> = <span class="hljs-built_in">hist</span>($x);<br></code></pre></td></tr></table></figure>
+<p>将 $x 保存在一个以 2 的幂为区间的直方图中，当输出时，会打印桶的数值和 ASCII 字符形式的直方图。</p>
+<p>有些函数直接操作映射表。比如：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-selector-tag">print</span>(<span class="hljs-variable">@x</span>);<br></code></pre></td></tr></table></figure>
+<p>会打印 @x 映射表的内容。不过这并不常用，因为为方便起见，所有的映射表都会在 bpftrace 程序退出时自动打印。</p>
+<p>有些函数对映射表的键进行操作。比如：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-selector-tag">delete</span>(<span class="hljs-variable">@start</span>[tid])<br></code></pre></td></tr></table></figure>
+<p>会从 @start 中删除键为 tid 的键值对。</p>
+<h2 id="6-10-对-vfs-read-计时">6.10 对 vfs_read() 计时</h2>
+<p>程序 <a target="_blank" rel="noopener" href="http://vfsread.bt">vfsread.bt</a> 对内核函数 vfs_read() 进行计时，并将时长以直方图形式打印（单位为微秒）：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs less">#! /<span class="hljs-selector-tag">usr</span>/<span class="hljs-selector-tag">locall</span>/<span class="hljs-selector-tag">bpftrace</span><br><br><span class="hljs-selector-tag">kprobe</span>:<span class="hljs-selector-tag">vfs_read</span><br>&#123;<br>        <span class="hljs-variable">@start</span>[tid] = nsecs;<br>&#125;<br><br>kretprobe:vfs_read<br>/@start[tid]/<br>&#123;<br>        $duration_us = (nsecs - @start[tid]) / 1000;<br>        <span class="hljs-variable">@us</span> = <span class="hljs-built_in">hist</span>($duration_us);<br>        <span class="hljs-selector-tag">delete</span>(<span class="hljs-variable">@start</span>[tid]);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>这段程序通过 kprobe 对函数的开始位置进行插桩，将时间戳以线程 id 作为键存放到 @start 哈希表中，然后以 kretprobe 对函数的结束位置进行插桩，计算时间差：now- start，最终实现对内核函数 <code>vfs_read()</code> 运行时长的记录。这里使用了过滤条件，是为了确保只关注那些已经记录了开始时间的调用；否则会出现无效值：now-0。</p>
+<p>下面是输出：</p>
+<figure class="highlight gherkin"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs gherkin">$ sudo bpftrace vfsread.bt<br>Attaching 2 probes...<br>^C<br><br><span class="hljs-meta">@start[40411]:</span> 18261828970869<br><span class="hljs-meta">@start[3261]:</span> 18261829043807<br><span class="hljs-meta">@start[564]:</span> 18261842220150<br><span class="hljs-meta">@start[40457]:</span> 18261859477070<br><span class="hljs-meta">@us:</span><br>[0]                  139 |<span class="hljs-string">@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@</span>|<br>[1]                   33 |<span class="hljs-string">@@@@@@@@@@@@                                        </span>|<br>[2, 4)                58 |<span class="hljs-string">@@@@@@@@@@@@@@@@@@@@@                               </span>|<br>[4, 8)                19 |<span class="hljs-string">@@@@@@@                                             </span>|<br>[8, 16)               28 |<span class="hljs-string">@@@@@@@@@@                                          </span>|<br>[16, 32)              15 |<span class="hljs-string">@@@@@                                               </span>|<br>[32, 64)               7 |<span class="hljs-string">@@                                                  </span>|<br>[64, 128)              2 |<span class="hljs-string">                                                    </span>|<br>[128, 256)             2 |<span class="hljs-string">                                                    </span>|<br>[256, 512)             0 |<span class="hljs-string">                                                    </span>|<br>[512, 1K)              0 |<span class="hljs-string">                                                    </span>|<br>[1K, 2K)               0 |<span class="hljs-string">                                                    </span>|<br>[2K, 4K)               0 |<span class="hljs-string">                                                    </span>|<br>[4K, 8K)               0 |<span class="hljs-string">                                                    </span>|<br>[8K, 16K)              0 |<span class="hljs-string">                                                    </span>|<br>[16K, 32K)             0 |<span class="hljs-string">                                                    </span>|<br>[32K, 64K)             0 |<span class="hljs-string">                                                    </span>|<br>[64K, 128K)            0 |<span class="hljs-string">                                                    </span>|<br>[128K, 256K)           0 |<span class="hljs-string">                                                    </span>|<br>[256K, 512K)           0 |<span class="hljs-string">                                                    </span>|<br>[512K, 1M)             0 |<span class="hljs-string">                                                    </span>|<br>[1M, 2M)               0 |<span class="hljs-string">                                                    </span>|<br>[2M, 4M)               0 |<span class="hljs-string">                                                    </span>|<br>[4M, 8M)               0 |<span class="hljs-string">                                                    </span>|<br>[8M, 16M)              0 |<span class="hljs-string">                                                    </span>|<br>[16M, 32M)             0 |<span class="hljs-string">                                                    </span>|<br>[32M, 64M)             0 |<span class="hljs-string">                                                    </span>|<br>[64M, 128M)            0 |<span class="hljs-string">                                                    </span>|<br>[128M, 256M)           0 |<span class="hljs-string">                                                    </span>|<br>[256M, 512M)           0 |<span class="hljs-string">                                                    </span>|<br>[512M, 1G)             0 |<span class="hljs-string">                                                    </span>|<br>[1G, 2G)               0 |<span class="hljs-string">                                                    </span>|<br>[2G, 4G)               6 |<span class="hljs-string">@@                                                  </span>|<br></code></pre></td></tr></table></figure>
+<p>这个脚本也可以根据需要进行定制。可以考虑改变 <code>hist()</code> 赋值这行代码：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-variable">@us</span>[pid, comm] = <span class="hljs-built_in">hist</span>($duration_us);<br></code></pre></td></tr></table></figure>
+<p>这会把每个进程 ID 和进程名组成的对都保存为一个直方图。此时输出变成：</p>
+<figure class="highlight mel"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br></pre></td><td class="code"><pre><code class="hljs mel">$ sudo bpftrace vfsread.bt<br>Attaching <span class="hljs-number">2</span> probes...<br>^C<br><br>@start[<span class="hljs-number">43739</span>]: <span class="hljs-number">18813316728034</span><br>@start[<span class="hljs-number">3261</span>]: <span class="hljs-number">18813317112291</span><br>@start[<span class="hljs-number">564</span>]: <span class="hljs-number">18813342214189</span><br>@start[<span class="hljs-number">43741</span>]: <span class="hljs-number">18813350350611</span><br>@us[<span class="hljs-number">43739</span>, sudo]:<br>[<span class="hljs-number">8</span>, <span class="hljs-number">16</span>)                <span class="hljs-number">1</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@us[<span class="hljs-number">3116</span>, pipewire-media-]:<br>[<span class="hljs-number">2</span>G, <span class="hljs-number">4</span>G)               <span class="hljs-number">2</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@us[<span class="hljs-number">1115</span>, pipewire-media-]:<br>[<span class="hljs-number">2</span>G, <span class="hljs-number">4</span>G)               <span class="hljs-number">2</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@us[<span class="hljs-number">43741</span>, bpftrace]:<br>[<span class="hljs-number">2</span>G, <span class="hljs-number">4</span>G)               <span class="hljs-number">2</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@us[<span class="hljs-number">43754</span>, sleep]:<br>[<span class="hljs-number">0</span>]                    <span class="hljs-number">4</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[<span class="hljs-number">1</span>]                    <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">2</span>, <span class="hljs-number">4</span>)                 <span class="hljs-number">1</span> |@@@@@@@@@@@@@                                       |<br><br>@us[<span class="hljs-number">43749</span>, head]:<br>[<span class="hljs-number">0</span>]                    <span class="hljs-number">2</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                  |<br>[<span class="hljs-number">1</span>]                    <span class="hljs-number">3</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[<span class="hljs-number">2</span>, <span class="hljs-number">4</span>)                 <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">4</span>, <span class="hljs-number">8</span>)                 <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">8</span>, <span class="hljs-number">16</span>)                <span class="hljs-number">2</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                  |<br>[<span class="hljs-number">16</span>, <span class="hljs-number">32</span>)               <span class="hljs-number">1</span> |@@@@@@@@@@@@@@@@@                                   |<br><br>@us[<span class="hljs-number">43751</span>, tail]:<br>[<span class="hljs-number">0</span>]                    <span class="hljs-number">6</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[<span class="hljs-number">1</span>]                    <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">2</span>, <span class="hljs-number">4</span>)                 <span class="hljs-number">1</span> |@@@@@@@@                                            |<br>[<span class="hljs-number">4</span>, <span class="hljs-number">8</span>)                 <span class="hljs-number">1</span> |@@@@@@@@                                            |<br>[<span class="hljs-number">8</span>, <span class="hljs-number">16</span>)                <span class="hljs-number">1</span> |@@@@@@@@                                            |<br><br>@us[<span class="hljs-number">3261</span>, sshd]:<br>[<span class="hljs-number">1</span>]                    <span class="hljs-number">1</span> |@@@@@@@@@@                                          |<br>[<span class="hljs-number">2</span>, <span class="hljs-number">4</span>)                 <span class="hljs-number">5</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[<span class="hljs-number">4</span>, <span class="hljs-number">8</span>)                 <span class="hljs-number">2</span> |@@@@@@@@@@@@@@@@@@@@                                |<br>[<span class="hljs-number">8</span>, <span class="hljs-number">16</span>)                <span class="hljs-number">1</span> |@@@@@@@@@@                                          |<br>[<span class="hljs-number">16</span>, <span class="hljs-number">32</span>)               <span class="hljs-number">1</span> |@@@@@@@@@@                                          |<br><br>@us[<span class="hljs-number">43753</span>, who]:<br>[<span class="hljs-number">0</span>]                    <span class="hljs-number">9</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[<span class="hljs-number">1</span>]                    <span class="hljs-number">1</span> |@@@@@                                               |<br>[<span class="hljs-number">2</span>, <span class="hljs-number">4</span>)                 <span class="hljs-number">2</span> |@@@@@@@@@@@                                         |<br><br>@us[<span class="hljs-number">43752</span>, df]:<br>[<span class="hljs-number">0</span>]                    <span class="hljs-number">6</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[<span class="hljs-number">1</span>]                    <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">2</span>, <span class="hljs-number">4</span>)                 <span class="hljs-number">3</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@                          |<br>[<span class="hljs-number">4</span>, <span class="hljs-number">8</span>)                 <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">8</span>, <span class="hljs-number">16</span>)                <span class="hljs-number">3</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@                          |<br>[<span class="hljs-number">16</span>, <span class="hljs-number">32</span>)               <span class="hljs-number">2</span> |@@@@@@@@@@@@@@@@@                                   |<br><br>@us[<span class="hljs-number">43750</span>, head]:<br>[<span class="hljs-number">0</span>]                    <span class="hljs-number">8</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[<span class="hljs-number">1</span>]                    <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">2</span>, <span class="hljs-number">4</span>)                 <span class="hljs-number">3</span> |@@@@@@@@@@@@@@@@@@@                                 |<br>[<span class="hljs-number">4</span>, <span class="hljs-number">8</span>)                 <span class="hljs-number">5</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                    |<br>[<span class="hljs-number">8</span>, <span class="hljs-number">16</span>)                <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">16</span>, <span class="hljs-number">32</span>)               <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">32</span>, <span class="hljs-number">64</span>)               <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">64</span>, <span class="hljs-number">128</span>)              <span class="hljs-number">1</span> |@@@@@@                                              |<br>[<span class="hljs-number">128</span>, <span class="hljs-number">256</span>)             <span class="hljs-number">1</span> |@@@@@@                                              |<br><br>@us[<span class="hljs-number">564</span>, systemd-oomd]:<br>[<span class="hljs-number">0</span>]                   <span class="hljs-number">12</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[<span class="hljs-number">1</span>]                    <span class="hljs-number">8</span> |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                  |<br>[<span class="hljs-number">2</span>, <span class="hljs-number">4</span>)                 <span class="hljs-number">0</span> |                                                    |<br>[<span class="hljs-number">4</span>, <span class="hljs-number">8</span>)                 <span class="hljs-number">4</span> |@@@@@@@@@@@@@@@@@                                   |<br>[<span class="hljs-number">8</span>, <span class="hljs-number">16</span>)                <span class="hljs-number">5</span> |@@@@@@@@@@@@@@@@@@@@@                               |<br>[<span class="hljs-number">16</span>, <span class="hljs-number">32</span>)               <span class="hljs-number">2</span> |@@@@@@@@                                            |<br>[<span class="hljs-number">32</span>, <span class="hljs-number">64</span>)               <span class="hljs-number">1</span> |@@@@                                                |<br></code></pre></td></tr></table></figure>
+<h1>七、探针类型</h1>
+<p>bpftrace 支持的探针类型及各自能拿到什么数据：</p>
+<table>
+<thead>
+<tr>
+<th>类型</th>
+<th>缩写</th>
+<th>格式示例</th>
+<th>说明</th>
+<th>可用参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kprobe</td>
+<td>k</td>
+<td><code>kprobe:vfs_read</code></td>
+<td>内核函数入口动态插桩</td>
+<td><code>arg0</code>～<code>arg9</code>、<code>func</code></td>
+</tr>
+<tr>
+<td>kretprobe</td>
+<td>kr</td>
+<td><code>kretprobe:vfs_read</code></td>
+<td>内核函数返回时插桩</td>
+<td><code>retval</code>、<code>func</code></td>
+</tr>
+<tr>
+<td>tracepoint</td>
+<td>t</td>
+<td><code>tracepoint:syscalls:sys_enter_openat</code></td>
+<td>内核静态跟踪点</td>
+<td><code>args-&gt;字段</code></td>
+</tr>
+<tr>
+<td>uprobe</td>
+<td>u</td>
+<td><code>uprobe:/bin/bash:readline</code></td>
+<td>用户态函数入口动态插桩</td>
+<td><code>arg0</code>～<code>arg9</code></td>
+</tr>
+<tr>
+<td>uretprobe</td>
+<td>ur</td>
+<td><code>uretprobe:/bin/bash:readline</code></td>
+<td>用户态函数返回时插桩</td>
+<td><code>retval</code></td>
+</tr>
+<tr>
+<td>usdt</td>
+<td>u</td>
+<td><code>usdt:/usr/bin/node:node:gc__start</code></td>
+<td>用户态静态定义探针</td>
+<td><code>arg0</code>～<code>arg9</code></td>
+</tr>
+<tr>
+<td>profile</td>
+<td>p</td>
+<td><code>profile:hz:99</code></td>
+<td>按频率在所有 CPU 上采样</td>
+<td>依赖上下文</td>
+</tr>
+<tr>
+<td>interval</td>
+<td>i</td>
+<td><code>interval:s:1</code></td>
+<td>按固定周期触发一次</td>
+<td>无</td>
+</tr>
+<tr>
+<td>software</td>
+<td>s</td>
+<td><code>software:faults:1</code></td>
+<td>内核软件性能事件</td>
+<td>事件本身无参</td>
+</tr>
+<tr>
+<td>hardware</td>
+<td>h</td>
+<td><code>hardware:cache-misses:1000000</code></td>
+<td>PMC 硬件计数器采样</td>
+<td>无</td>
+</tr>
+<tr>
+<td>BEGIN / END</td>
+<td></td>
+<td><code>BEGIN</code>、<code>END</code></td>
+<td>程序开始和结束</td>
+<td>无</td>
+</tr>
+</tbody>
+</table>
+<p>几点使用上的差异值得记下来：</p>
+<ul>
+<li><strong>kprobe 和 uprobe 是动态插桩</strong>，函数名随内核版本变化，<code>arg0</code>～<code>arg9</code> 只覆盖寄存器传参，x86_64 上实际能对上的只有前 6 个参数，其余参数在栈上，需要配合 <code>reg()</code> 或读取栈才能拿到。</li>
+<li><strong>tracepoint 是静态插桩</strong>，参数定义在内核里，稳定性好得多。字段名可以通过 <code>bpftrace -lv</code> 或 tracefs 下对应事件的 <code>format</code> 文件查到。</li>
+<li><strong>uprobe 要求目标文件带符号表</strong>，二进制被 strip 过就找不到函数名。</li>
+<li><strong>USDT 要求程序编译时嵌入了探针</strong>，不是所有软件都有。</li>
+<li><strong>profile 和 hardware 是采样</strong>，得到的是统计画像；其余探针是事件驱动的跟踪，得到的是完整记录，开销也更高。</li>
+<li><strong>hardware 探针依赖 PMU 和 <code>perf_event_paranoid</code> 设置</strong>，虚拟机里通常受限。</li>
+</ul>
+<h1>八、控制流</h1>
+<h2 id="8-1-谓词过滤">8.1 谓词过滤</h2>
+<p>谓词写在探针和动作之间，只对本次事件生效：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">tracepoint:syscalls:sys_enter_openat /comm == <span class="hljs-string">&quot;nginx&quot;</span>/<br>&#123;<br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;%s\n&quot;</span>, str(args-&gt;filename));<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="8-2-if-语句">8.2 if 语句</h2>
+<p>动作内部可以用 if 做分支，条件可以引用本次事件的参数：</p>
+<figure class="highlight scss"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs scss">kprobe:vfs_read<br>&#123;<br>    if (arg2 &gt; <span class="hljs-number">4096</span>) &#123;<br>        <span class="hljs-keyword">@big</span>[comm] = count();<br>    &#125; else &#123;<br>        <span class="hljs-keyword">@small</span>[comm] = count();<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="8-3-循环展开">8.3 循环展开</h2>
+<p>受限环境中，其必须能够验证一个程序可以结束而不会陷入无限循环。对于需要循环功能的程序来说，bpftrace 支持使用<code>unroll()</code> 进行循环的展开：</p>
+<figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs nginx"><span class="hljs-attribute">unroll</span> (count) &#123; <span class="hljs-attribute">statements</span> &#125;<br></code></pre></td></tr></table></figure>
+<p>count 是一个整数数字(常量),最大值为20。</p>
+<figure class="highlight wren"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs wren"><span class="hljs-variable">kprobe</span>:<span class="hljs-title function_">vfs_read</span><br>&#123;<br>    <span class="hljs-title function_">unroll</span>(4) &#123;<br>        <span class="hljs-title function_">printf</span>(<span class="hljs-string">&quot;%d<span class="hljs-char escape_">\n</span>&quot;</span>, <span class="hljs-variable">arg0</span>);<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>unroll(n)</code> 在编译期把循环体展开 n 份，因此 n 必须是常量，BPF 的验证器要求程序在有限步骤内结束，不确定次数的循环会被拒绝。新版本的 bpftrace 已经支持 <code>while</code>，但循环次数仍然受验证器约束。</p>
+<h1>九、运算符</h1>
+<table>
+<thead>
+<tr>
+<th>类别</th>
+<th>运算符</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>算术</td>
+<td><code>+</code>、<code>-</code>、<code>*</code>、<code>/</code>、<code>%</code></td>
+</tr>
+<tr>
+<td>比较</td>
+<td><code>==</code>、<code>!=</code>、<code>&lt;</code>、<code>&lt;=</code>、<code>&gt;</code>、<code>&gt;=</code></td>
+</tr>
+<tr>
+<td>逻辑</td>
+<td><code>&amp;&amp;</code>、`</td>
+</tr>
+<tr>
+<td>位运算</td>
+<td><code>&amp;</code>、`</td>
+</tr>
+<tr>
+<td>赋值</td>
+<td><code>=</code></td>
+</tr>
+</tbody>
+</table>
+<p>赋值语句用于给自定义变量或映射表写值，合并进入和退出事件时最常用：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs less">tracepoint:syscalls:sys_enter_openat &#123; @start[tid] = nsecs; &#125;<br>tracepoint:syscalls:sys_exit_openat /@start[tid]/ &#123; @ns = hist(nsecs - @start[tid]); <span class="hljs-selector-tag">delete</span>(<span class="hljs-variable">@start</span>[tid]); &#125;<br></code></pre></td></tr></table></figure>
+<h1>十、变量</h1>
+<h2 id="10-1-内置变量">10.1 内置变量</h2>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pid</code></td>
+<td>u32</td>
+<td>进程 ID</td>
+</tr>
+<tr>
+<td><code>tid</code></td>
+<td>u32</td>
+<td>线程 ID</td>
+</tr>
+<tr>
+<td><code>comm</code></td>
+<td>string</td>
+<td>当前进程名</td>
+</tr>
+<tr>
+<td><code>uid</code>、<code>gid</code></td>
+<td>u32</td>
+<td>用户 ID、组 ID</td>
+</tr>
+<tr>
+<td><code>nsecs</code></td>
+<td>u64</td>
+<td>开机以来的纳秒数（单调时钟）</td>
+</tr>
+<tr>
+<td><code>elapsed</code></td>
+<td>u64</td>
+<td>脚本启动以来的纳秒数</td>
+</tr>
+<tr>
+<td><code>cpu</code></td>
+<td>u32</td>
+<td>当前 CPU 编号</td>
+</tr>
+<tr>
+<td><code>curtask</code></td>
+<td>struct task_struct *</td>
+<td>当前任务的 task_struct 指针</td>
+</tr>
+<tr>
+<td><code>args</code></td>
+<td>struct</td>
+<td>tracepoint 参数结构体</td>
+</tr>
+<tr>
+<td><code>retval</code></td>
+<td>u64</td>
+<td>kretprobe、uretprobe 的返回值</td>
+</tr>
+<tr>
+<td><code>func</code></td>
+<td>string</td>
+<td>当前探针所在的函数名</td>
+</tr>
+<tr>
+<td><code>probe</code></td>
+<td>string</td>
+<td>当前探针的完整名称</td>
+</tr>
+<tr>
+<td><code>arg0</code>～<code>arg9</code></td>
+<td>u64</td>
+<td>探针参数</td>
+</tr>
+<tr>
+<td><code>sarg0</code>～<code>sarg9</code></td>
+<td>i64</td>
+<td>有符号版本的探针参数</td>
+</tr>
+<tr>
+<td><code>$1</code>～<code>$N</code></td>
+<td>由输入决定</td>
+<td>命令行位置参数</td>
+</tr>
+<tr>
+<td><code>$#</code></td>
+<td>u32</td>
+<td>命令行参数个数</td>
+</tr>
+<tr>
+<td><code>username</code></td>
+<td>string</td>
+<td>当前用户名</td>
+</tr>
+</tbody>
+</table>
+<p><code>$1</code> 这类位置参数让同一个脚本可以重复使用：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftrace -e <span class="hljs-string">&#x27;kprobe:vfs_read /pid == $1/ &#123; @[kstack] = count(); &#125;&#x27;</span> 1234</span><br></code></pre></td></tr></table></figure>
+<p><code>curtask</code> 配合 BTF 可以直接读内核结构体字段，用来把调用栈之外的状态也纳入观测：</p>
+<figure class="highlight xl"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs xl">kprobe:do_nanosleep<br>&#123;<br>    @[<span class="hljs-function"><span class="hljs-title">curtask</span>-&gt;</span>state, comm] = count();<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="10-2-自定义变量">10.2 自定义变量</h2>
+<p>以 <code>$</code> 开头的变量是脚本内的临时变量，只在本次事件处理中有效，不能跨事件保存：</p>
+<figure class="highlight perl"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs perl">kprobe:vfs_read<br>&#123;<br>    <span class="hljs-variable">$size</span> = arg2;<br>    <span class="hljs-variable">$mb</span> = <span class="hljs-variable">$size</span> / <span class="hljs-number">1048576</span>;<br>    <span class="hljs-keyword">printf</span>(<span class="hljs-string">&quot;<span class="hljs-variable">%d</span> MB\n&quot;</span>, <span class="hljs-variable">$mb</span>);<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="10-3-映射表">10.3 映射表</h2>
+<p>以 <code>@</code> 开头的变量是映射表，存放在内核中，可以跨事件、跨探针累积，是整个脚本的全局状态。按类型分为两种用法：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-comment">// 聚合：整个映射表只存一个聚合值</span><br><span class="hljs-variable">@bytes</span> = <span class="hljs-built_in">hist</span>(arg2);<br><br><span class="hljs-comment">// 按维度聚合：键可以是整数、字符串或元组</span><br><span class="hljs-variable">@count</span>[comm] = <span class="hljs-built_in">count</span>();<br><span class="hljs-variable">@lat</span>[comm, pid] = <span class="hljs-built_in">hist</span>(nsecs - <span class="hljs-variable">@start</span>[tid]);<br></code></pre></td></tr></table></figure>
+<p>聚合函数只做汇总，同一条键写入多次不会覆盖，而是累积。只有赋值语句 <code>=</code> 才是覆盖语义。正是这个差别让 enter/exit 配对的写法成立：<code>@start[tid] = nsecs</code> 覆盖旧值，<code>@ns = hist(...)</code> 累积分布。</p>
+<h1>十一、函数</h1>
+<table>
+<thead>
+<tr>
+<th>函数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>printf(fmt, ...)</code></td>
+<td>按格式打印，支持 <code>%d</code>、<code>%u</code>、<code>%x</code>、<code>%s</code>、<code>%p</code></td>
+</tr>
+<tr>
+<td><code>str(ptr)</code></td>
+<td>从指针读取 C 字符串</td>
+</tr>
+<tr>
+<td><code>join(char *addr[])</code></td>
+<td>将多个字符串使用空格进行连接并打印出来</td>
+</tr>
+<tr>
+<td><code>buf(ptr, len)</code></td>
+<td>读取指定长度内存，按十六进制打印</td>
+</tr>
+<tr>
+<td><code>kaddr(&quot;sym&quot;)</code></td>
+<td>取内核符号地址</td>
+</tr>
+<tr>
+<td><code>uaddr(&quot;sym&quot;)</code></td>
+<td>取用户态符号地址，需配合 <code>-p</code> 或 <code>-c</code></td>
+</tr>
+<tr>
+<td><code>reg(&quot;reg&quot;)</code></td>
+<td>读取寄存器值，如 x86_64 上的 <code>reg(&quot;di&quot;)</code></td>
+</tr>
+<tr>
+<td><code>kstack([limit])</code></td>
+<td>抓取内核调用栈，可限制深度</td>
+</tr>
+<tr>
+<td><code>ustack([limit])</code></td>
+<td>抓取用户态调用栈，可限制深度</td>
+</tr>
+<tr>
+<td><code>ksym(addr)</code></td>
+<td>将内核地址解析为对应的函数名称（字符串）</td>
+</tr>
+<tr>
+<td><code>usym(addr)</code></td>
+<td>将用户地址解析为对应的函数名称（字符串）</td>
+</tr>
+<tr>
+<td><code>cat(path)</code></td>
+<td>打印文件内容</td>
+</tr>
+<tr>
+<td><code>system(cmd)</code></td>
+<td>执行 shell 命令，会带来明显开销，慎用</td>
+</tr>
+<tr>
+<td><code>time(fmt)</code></td>
+<td>打印时间，格式如 <code>time(&quot;%H:%M:%S &quot;)</code></td>
+</tr>
+<tr>
+<td><code>strftime(fmt)</code></td>
+<td>格式化当前时间</td>
+</tr>
+<tr>
+<td><code>exit()</code></td>
+<td>结束脚本</td>
+</tr>
+</tbody>
+</table>
+<p><code>str()</code> 和 <code>buf()</code> 是读内存的唯一安全方式。BPF 程序不能直接解引用指针，验证器会拒绝，必须通过辅助函数完成拷贝。把内核指针当字符串直接传给 <code>%s</code> 会报验证错误，需要写成 <code>str(ptr)</code>。</p>
+<h1>十二、映射表的操作函数</h1>
+<table>
+<thead>
+<tr>
+<th>函数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>count()</code></td>
+<td>计数，最常用，不带参数时表示触发次数</td>
+</tr>
+<tr>
+<td><code>sum(x)</code></td>
+<td>求和</td>
+</tr>
+<tr>
+<td><code>avg(x)</code></td>
+<td>平均值</td>
+</tr>
+<tr>
+<td><code>min(x)</code>、<code>max(x)</code></td>
+<td>最小值和最大值</td>
+</tr>
+<tr>
+<td><code>stats(x)</code></td>
+<td>一次输出 count、average、total 三项</td>
+</tr>
+<tr>
+<td><code>hist(x)</code></td>
+<td>以 2 的幂为区间的直方图</td>
+</tr>
+<tr>
+<td><code>lhist(x, min, max, step)</code></td>
+<td>线性区间的直方图</td>
+</tr>
+<tr>
+<td><code>delete(@m[key])</code></td>
+<td>删除指定键</td>
+</tr>
+<tr>
+<td><code>clear(@m)</code></td>
+<td>清空整个映射表，保留定义</td>
+</tr>
+<tr>
+<td><code>zero(@m)</code></td>
+<td>把所有值清零，常用于 interval 周期性统计</td>
+</tr>
+<tr>
+<td><code>print(@m)</code></td>
+<td>显式打印映射表</td>
+</tr>
+</tbody>
+</table>
+<p>直方图是 bpftrace 最实用的输出形式。<code>hist()</code> 的区间按 2 的幂自动划分，适合看延迟这种跨越多个数量级的数据；<code>lhist()</code> 的区间固定，适合范围已知且需要精确分段的场景：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-comment">// 微秒级延迟的幂次直方图</span><br><span class="hljs-variable">@us</span> = <span class="hljs-built_in">hist</span>((nsecs - <span class="hljs-variable">@start</span>[tid]) / <span class="hljs-number">1000</span>);<br><br><span class="hljs-comment">// 0 到 10 毫秒、步长 1 毫秒的线性直方图</span><br><span class="hljs-variable">@ms</span> = <span class="hljs-built_in">lhist</span>((nsecs - <span class="hljs-variable">@start</span>[tid]) / <span class="hljs-number">1000000</span>, <span class="hljs-number">0</span>, <span class="hljs-number">10</span>, <span class="hljs-number">1</span>);<br></code></pre></td></tr></table></figure>
+<p>需要控制输出时机时，把 <code>interval</code> 探针和 <code>print</code>、<code>clear</code> 组合起来，就得到一份持续的、不累积的周期性统计：</p>
+<figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs less">interval:s:5<br>&#123;<br>    printf(&quot;--- %s ---\n&quot;, strftime(&quot;%H:%M:%S&quot;));<br>    <span class="hljs-selector-tag">print</span>(<span class="hljs-variable">@lat</span>);<br>    <span class="hljs-selector-tag">clear</span>(<span class="hljs-variable">@lat</span>);<br>&#125;<br></code></pre></td></tr></table></figure>
+<h1>十三、内部运作</h1>
+<p><img src="3.png" srcset="/img/loading.gif" lazyload alt></p>
+<p>bpftrace 把一个脚本变成运行中的探针，经历的步骤如下：</p>
+<ol>
+<li>解析脚本，生成 AST。</li>
+<li>语义分析：检查探针是否存在、变量类型是否匹配、聚合函数的使用是否合法。</li>
+<li>把 AST 翻译成 LLVM IR：每个探针-动作对生成一个 BPF 程序，映射表生成对应的 map 定义。</li>
+<li>LLVM 把 IR 优化并编译为目标体系结构的 BPF 字节码。</li>
+<li>通过 <code>bpf()</code> 系统调用装载每个程序，创建映射表。</li>
+<li>通过 <code>perf_event_open()</code> 打开探针事件，把程序挂上去，再通过对文件描述符执行 <code>ioctl</code> 使能。</li>
+<li>事件触发时，对应的 BPF 程序在内核中运行：读取上下文、更新映射表，必要时通过 perf 缓冲区向用户态发送数据。</li>
+<li>用户态在脚本结束或 <code>interval</code> 触发时读取映射表，做符号翻译和格式化输出；退出时卸载探针、释放程序。</li>
+</ol>
+<p>其中第 6 步是理解「探针类型差异」的关键：kprobe 和 uprobe 都是通过内核的 perf 事件接口挂载的，探针本身也是由 tracefs 的 <code>kprobe_events</code>、<code>uprobe_events</code> 机制创建的；tracepoint 走 perf 的 tracepoint 类型；profile、software、hardware 都是 perf 事件；interval 和 BEGIN、END 则由用户态驱动。挂载方式不同，决定了哪种探针能拿到什么参数。</p>
+<h1>十四、调试</h1>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因</th>
+<th>排查方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>语法错误</td>
+<td>解析失败</td>
+<td><code>-d</code> 打印 AST，定位出错位置</td>
+</tr>
+<tr>
+<td>验证器报 <code>invalid mem access</code></td>
+<td>直接解引用了指针</td>
+<td>改用 <code>str()</code> 或 <code>buf()</code> 读取</td>
+</tr>
+<tr>
+<td>探针挂不上</td>
+<td>函数被内联或符号不存在</td>
+<td><code>bpftrace -l</code> 确认，<code>/proc/kallsyms</code> 查符号</td>
+</tr>
+<tr>
+<td>输出为空</td>
+<td>谓词过严或事件没发生</td>
+<td>去掉谓词先确认探针触发</td>
+</tr>
+<tr>
+<td>脚本运行但有警告</td>
+<td>类型不匹配或映射表用法问题</td>
+<td>看 bpftrace 打印的警告行号</td>
+</tr>
+</tbody>
+</table>
+<h2 id="14-1-语法错误">14.1 语法错误</h2>
+<p><code>-d</code> 只做解析和语义检查，不装载程序，最快的验证方式：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> bpftrace -d -e <span class="hljs-string">&#x27;k:vfs_read &#123; @[pid] = count(); &#125;&#x27;</span></span><br>[sudo] password for yuxin:<br>ERROR: BTF: failed to read data (Invalid argument) from: /sys/kernel/btf/vmlinux<br>ERROR: BTF: failed to find BTF data<br>ERROR: BTF: failed to read data (Invalid argument) from: /sys/kernel/btf/vmlinux<br>ERROR: BTF: failed to find BTF data<br><br>AST after: parser<br>-------------------<br>Program<br> kprobe:vfs_read<br>  =<br>   map: @ :: type[none, ctx: 0]<br>    builtin: pid :: type[none, ctx: 0]<br>   call: count :: type[none, ctx: 0]<br><br><br>AST after: Semantic<br>-------------------<br>Program<br> kprobe:vfs_read<br>  =<br>   map: @ :: type[count, ctx: 0]<br>    builtin: pid :: type[unsigned int64, ctx: 0]<br>   call: count :: type[count, ctx: 0]<br><br><br>AST after: NodeCounter<br>-------------------<br>Program<br> kprobe:vfs_read<br>  =<br>   map: @ :: type[count, ctx: 0]<br>    builtin: pid :: type[unsigned int64, ctx: 0]<br>   call: count :: type[count, ctx: 0]<br><br><br>AST after: ResourceAnalyser<br>-------------------<br>Program<br> kprobe:vfs_read<br>  =<br>   map: @ :: type[count, ctx: 0]<br>    builtin: pid :: type[unsigned int64, ctx: 0]<br>   call: count :: type[count, ctx: 0]<br><br>; ModuleID = &#x27;bpftrace&#x27;<br>source_filename = &quot;bpftrace&quot;<br>target datalayout = &quot;e-m:e-p:64:64-i64:64-i128:128-n32:64-S128&quot;<br>target triple = &quot;bpf-pc-linux&quot;<br><br>; Function Attrs: nounwind<br>declare i64 @llvm.bpf.pseudo(i64 %0, i64 %1) #0<br><br>define i64 @&quot;kprobe:vfs_read&quot;(i8* nocapture readnone %0) local_unnamed_addr section &quot;s_kprobe:vfs_read_1&quot; &#123;<br>entry:<br><span class="hljs-meta prompt_">  %</span><span class="language-bash"><span class="hljs-string">&quot;@_val&quot;</span> = alloca i64, align 8</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash"><span class="hljs-string">&quot;@_key&quot;</span> = alloca i64, align 8</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">get_pid_tgid = <span class="hljs-built_in">tail</span> call i64 inttoptr (i64 14 to i64 ()*)()</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">1 = lshr i64 %get_pid_tgid, 32</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">2 = bitcast i64* %<span class="hljs-string">&quot;@_key&quot;</span> to i8*</span><br>  call void @llvm.lifetime.start.p0i8(i64 -1, i8* nonnull %2)<br>  store i64 %1, i64* %&quot;@_key&quot;, align 8<br><span class="hljs-meta prompt_">  %</span><span class="language-bash">pseudo = <span class="hljs-built_in">tail</span> call i64 @llvm.bpf.pseudo(i64 1, i64 0)</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">lookup_elem = call i8* inttoptr (i64 1 to i8* (i64, i64*)*)(i64 %pseudo, i64* nonnull %<span class="hljs-string">&quot;@_key&quot;</span>)</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">map_lookup_cond.not = icmp eq i8* %lookup_elem, null</span><br>  br i1 %map_lookup_cond.not, label %lookup_merge, label %lookup_success<br><br>lookup_success:                                   ; preds = %entry<br><span class="hljs-meta prompt_">  %</span><span class="language-bash">cast = bitcast i8* %lookup_elem to i64*</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">3 = load i64, i64* %cast, align 8</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">phi.bo = add i64 %3, 1</span><br>  br label %lookup_merge<br><br>lookup_merge:                                     ; preds = %entry, %lookup_success<br><span class="hljs-meta prompt_">  %</span><span class="language-bash">lookup_elem_val.0 = phi i64 [ %phi.bo, %lookup_success ], [ 1, %entry ]</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">4 = bitcast i64* %<span class="hljs-string">&quot;@_val&quot;</span> to i8*</span><br>  call void @llvm.lifetime.start.p0i8(i64 -1, i8* nonnull %4)<br>  store i64 %lookup_elem_val.0, i64* %&quot;@_val&quot;, align 8<br><span class="hljs-meta prompt_">  %</span><span class="language-bash">pseudo1 = call i64 @llvm.bpf.pseudo(i64 1, i64 0)</span><br><span class="hljs-meta prompt_">  %</span><span class="language-bash">update_elem = call i64 inttoptr (i64 2 to i64 (i64, i64*, i64*, i64)*)(i64 %pseudo1, i64* nonnull %<span class="hljs-string">&quot;@_key&quot;</span>, i64* nonnull %<span class="hljs-string">&quot;@_val&quot;</span>, i64 0)</span><br>  call void @llvm.lifetime.end.p0i8(i64 -1, i8* nonnull %4)<br>  call void @llvm.lifetime.end.p0i8(i64 -1, i8* nonnull %2)<br>  ret i64 0<br>&#125;<br><br>; Function Attrs: argmemonly nounwind willreturn<br>declare void @llvm.lifetime.start.p0i8(i64 immarg %0, i8* nocapture %1) #1<br><br>; Function Attrs: argmemonly nounwind willreturn<br>declare void @llvm.lifetime.end.p0i8(i64 immarg %0, i8* nocapture %1) #1<br><br>attributes #0 = &#123; nounwind &#125;<br>attributes #1 = &#123; argmemonly nounwind willreturn &#125;<br></code></pre></td></tr></table></figure>
+<p><code>-dd</code> 会进一步打印生成的 BPF IR，<code>-ddd</code> 连汇编一起打印。排查「脚本能跑但结果不对」时，先确认生成的程序是否符合预期。</p>
+<h2 id="14-2-逻辑错误">14.2 逻辑错误</h2>
+<p>在动作里插入 <code>printf()</code> 打印中间值，是排查逻辑错误最直接的方法：</p>
+<figure class="highlight perl"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs perl">kprobe:vfs_read<br>&#123;<br>    <span class="hljs-keyword">printf</span>(<span class="hljs-string">&quot;arg0=<span class="hljs-variable">%d</span> arg2=<span class="hljs-variable">%d</span>\n&quot;</span>, arg0, arg2);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>输出会进入 bpftrace 的正常输出通道，不需要像 BCC 那样去读 <code>trace_pipe</code>。</p>
+<p>使用 -v 可以开启详情模式，bpftrace 会在运行时打印出额外的信息。比如：</p>
+<figure class="highlight nestedtext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><code class="hljs nestedtext">$ sudo bpftrace -v -e &#x27;k:vfs_read &#123; @[pid] = count(); &#125;&#x27;<br><span class="hljs-attribute">INFO</span><span class="hljs-punctuation">:</span> <span class="hljs-string">node count: 7</span><br><span class="hljs-attribute">Attaching 1 probe...</span><br><span class="hljs-attribute"></span><br><span class="hljs-attribute">Program ID</span><span class="hljs-punctuation">:</span> <span class="hljs-string">95</span><br><br><span class="hljs-attribute">The verifier log</span><span class="hljs-punctuation">:</span><br>processed 30 insns (limit 1000000) max_states_per_insn 0 total_states 2 peak_states 2 mark_read 1<br><br>Attaching kprobe:vfs_read<br><span class="hljs-attribute">^C</span><br><span class="hljs-attribute"></span><br><span class="hljs-attribute">@[398]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">1</span><br><span class="hljs-attribute">@[61154]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">1</span><br><span class="hljs-attribute">@[32733]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">1</span><br><span class="hljs-attribute">@[32732]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">3</span><br><span class="hljs-attribute">@[61169]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">5</span><br><span class="hljs-attribute">@[61175]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">5</span><br><span class="hljs-attribute">@[61163]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">5</span><br><span class="hljs-attribute">@[61158]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">8</span><br><span class="hljs-attribute">@[61170]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">8</span><br><span class="hljs-attribute">@[61164]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">8</span><br><span class="hljs-attribute">@[61166]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">9</span><br><span class="hljs-attribute">@[61172]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">9</span><br><span class="hljs-attribute">@[61160]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">9</span><br><span class="hljs-attribute">@[877]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">9</span><br><span class="hljs-attribute">@[61162]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">12</span><br><span class="hljs-attribute">@[61168]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">12</span><br><span class="hljs-attribute">@[61174]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">12</span><br><span class="hljs-attribute">@[61173]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">14</span><br><span class="hljs-attribute">@[61161]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">14</span><br><span class="hljs-attribute">@[61167]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">14</span><br><span class="hljs-attribute">@[61171]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">18</span><br><span class="hljs-attribute">@[61165]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">18</span><br><span class="hljs-attribute">@[61159]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">18</span><br><span class="hljs-attribute">@[3261]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">26</span><br><span class="hljs-attribute">@[564]</span><span class="hljs-punctuation">:</span> <span class="hljs-string">94</span><br></code></pre></td></tr></table></figure>
+<h2 id="14-3-系统调用错误">14.3 系统调用错误</h2>
+<p>装载失败、验证器拒绝等错误会打印在终端上，同时内核日志里也有记录：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">dmesg | <span class="hljs-built_in">tail</span></span><br></code></pre></td></tr></table></figure>
+<p>用 <code>bpftool</code> 可以检查已经被装载的程序：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> bpftool prog show</span><br><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> bpftool prog dump xlated <span class="hljs-built_in">id</span> 12</span><br></code></pre></td></tr></table></figure>
+<h1></h1>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>bpftrace</div>
+      <div>http://example.com/2026/09/14/bpftrace/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月14日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/" title="利用BPF分析CPU">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">利用BPF分析CPU</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/" title="BCC——BPF Compiler Collection">
+                        <span class="hidden-mobile">BCC——BPF Compiler Collection</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

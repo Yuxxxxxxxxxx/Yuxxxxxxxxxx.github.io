@@ -1,0 +1,786 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、BPF 简介 BPF 是 Berkeley Packet Filter (伯克利数据包过滤器) 的缩写，这项冷门技术诞生于 1992 年，其作用是提升网络包过滤工具的性能。2013 年，Alexei Starovoitov 向 Linux 社区提交了重新实现 BPF 的内核补丁，经过他和 Daniel Borkmann 的共同完善，相关工作在 2014 年正式并入 Linux 内核主线。此举将">
+<meta property="og:type" content="article">
+<meta property="og:title" content="BPF初识">
+<meta property="og:url" content="http://example.com/2026/09/10/BPF%E5%88%9D%E8%AF%86/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、BPF 简介 BPF 是 Berkeley Packet Filter (伯克利数据包过滤器) 的缩写，这项冷门技术诞生于 1992 年，其作用是提升网络包过滤工具的性能。2013 年，Alexei Starovoitov 向 Linux 社区提交了重新实现 BPF 的内核补丁，经过他和 Daniel Borkmann 的共同完善，相关工作在 2014 年正式并入 Linux 内核主线。此举将">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/09/10/BPF%E5%88%9D%E8%AF%86/1.png">
+<meta property="og:image" content="http://example.com/2026/09/10/BPF%E5%88%9D%E8%AF%86/2.png">
+<meta property="og:image" content="http://example.com/2026/09/10/BPF%E5%88%9D%E8%AF%86/3.png">
+<meta property="og:image" content="http://example.com/2026/09/10/BPF%E5%88%9D%E8%AF%86/4.png">
+<meta property="og:image" content="http://example.com/2026/09/10/BPF%E5%88%9D%E8%AF%86/5.png">
+<meta property="article:published_time" content="2026-09-10T09:00:31.000Z">
+<meta property="article:modified_time" content="2026-11-27T11:01:27.055Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/09/10/BPF%E5%88%9D%E8%AF%86/1.png">
+  
+  
+  
+  <title>BPF初识 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="BPF初识"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-10 17:00" pubdate>
+          星期四, 九月 10日 2026, 5:00 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          3.2k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          27 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">BPF初识</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、BPF 简介</h1>
+<p>BPF 是 Berkeley Packet Filter (伯克利数据包过滤器) 的缩写，这项冷门技术诞生于 1992 年，其作用是提升网络包过滤工具的性能。2013 年，Alexei Starovoitov 向 Linux 社区提交了重新实现 BPF 的内核补丁，经过他和 Daniel Borkmann 的共同完善，相关工作在 2014 年正式并入 Linux 内核主线。此举将 BPF 变成了一个更通用的执行引擎，其可以完成多种任务，包括用来创建先进的性能分析工具。</p>
+<p>BPF 的功能很多：BPF 提供了一种在各种内核事件和应用程序事件发生时运行一段小程序的机制。如果你熟悉JavaScript，可能会看到一些相似之处：JavaScript 允许网站在浏览器中发生某事件 (比如鼠标单击) 时运行一段小程序，这样就催生了各式各样基于 Web 的应用程序。BPF 则允许内核在系统和应用程序事件 (如磁盘 I/O 事件) 发生时运行一段小程序，这样就催生了新的系统编程技术。该技术将内核变得完全可编程，允许用户 (包括非专业内核开发人员) 定制和控制他们的系统，以解决现实问题。</p>
+<p>BPF 是一项灵活而高效的技术，由指令集、存储对象和辅助函数等几部分组成。由于它采用了虚拟指令集规范，因此也可将它视作一种虚拟机实现。这些指令由 Linux 内核的 BPF 运行时模块执行，具体来说，该运行时模块提供两种执行机制：一个解释器和一个将 BPF 指令动态转换为本地化指令的即时 (JIT) 编译器。在实际执行之前，BPF 指令必须先通过验证器的安全性检查，以确保BPF程序自身不会崩溃或者损坏内核。</p>
+<p>目前 BPF 的三个主要应用领域分别是网络、可观测性和安全。扩展后的 BPF 通常缩写为 eBPF，但官方的缩写仍然是BPF，不带“e”，</p>
+<h1>二、跟踪、嗅探、采样、剖析和可观测性</h1>
+<h2 id="2-1-跟踪">2.1 跟踪</h2>
+<p>跟踪 (tracing) 是基于事件的记录——这也是 BPF 工具所使用的监测方式。你可能已经使用过一些特定用途的跟踪工具。</p>
+<ul>
+<li>Linux 下的 <code>strace</code>，可以记录和打印系统调用事件的信息</li>
+<li>有许多工具并不跟踪事件，而是使用固定的计数器统计监测事件的频次，然后打印出摘要信息。<code>top</code>便是这样的一个例子。</li>
+</ul>
+<p>跟踪工具的一个显著标志是，它具备记录原始事件和事件元数据的能力。但是这类数据的数量不少，因此可能需要经过后续处理生成摘要信息。BPF 技术，催生了可编程的跟踪工具的出现，这些工具可以在事件发生时，通过运行一段小程序来进行定制化的实时统计摘要生成或其他动作。</p>
+<h2 id="2-2-嗅探">2.2 嗅探</h2>
+<p><code>strace</code> 的名字中有“trace”(跟踪)字样，但并非所有跟踪工具的名字中都带“trace”。例如，<code>tcpdump</code> 是一个专门用于网络数据包的跟踪工具。</p>
+<p>Solaris 操作系统有它自己的 <code>tcpdump</code> 版本,称为 <code>snoop</code>(嗅探器)。之所以起这个名字，是因为它是用来嗅探网络数据包的。</p>
+<h2 id="2-3-采样">2.3 采样</h2>
+<p>采样 (sampling) 工具通过获取全部观测量的子集来描绘目标的大致图像；这也被称作生成性能剖析样本或 profiling。有一个 BPF 工具就叫 <code>profile</code>，它基于计时器来对运行中的代码定时采样。例如，它可以每 10 毫秒采样一次，换句话说，它可以每秒采样 100 次 (在每个 CPU 上)。采样工具的一个优点是，其性能开销比跟踪工具小，因为只对大量事件中的一部分进行测量。采样的缺点是，它只提供了一个大致的画像，会遗漏事件。</p>
+<h2 id="2-4-可观测性">2.4 可观测性</h2>
+<p>可观测性 (observability) 是指通过全面观测来理解一个系统，可以实现这一目标的工具就可以归类为可观测性工具。这其中包括跟踪工具、采样工具和基于固定计数器的工具。但不包括基准测量 (benchmark) 工具，基准测量工具在系统上模拟业务负载，会更改系统的状态。</p>
+<h1>三、BPF 跟踪的可见度</h1>
+<p>BPF 跟踪可以在整个软件栈范围内提供能见度，允许我们随时根据需要开发新的工具和监测功能。在生产环境中可以立刻部署 BPF 跟踪程序，不需要重启系统，也不需要以特殊方式重启应用软件。</p>
+<p><img src="1.png" srcset="/img/loading.gif" lazyload alt></p>
+<h1>四、BPF 跟踪技术</h1>
+<p><img src="2.png" srcset="/img/loading.gif" lazyload alt></p>
+<h2 id="4-1-BPF">4.1 BPF</h2>
+<p>BPF 的工作方式十分有趣：最终用户使用 BPF 虚拟机的指令集 (有时也称 BPF 字节码) 定义过滤器表达式，然后传递给内核，由解释器执行。这使得包过滤可以在内核中直接进行，避免了向用户态进程复制每个数据包，从而提升了数据包过滤的性能，<code>tcpdump</code> 就是这样工作的。BPF 还提供了安全性保障，因为用户定义的过滤器在执行前必须首先通过安全性验证。早期的包过滤必须在内核空间执行，安全是一个硬性要求。下图展示了它的工作过程：</p>
+<p><img src="3.png" srcset="/img/loading.gif" lazyload alt="tcpdump和BPF"></p>
+<p>在运行 <code>tcpdump 时带上命令行参数 </code>-d`，可以打印出使用过滤器表达式的 BPF 指令。例如:</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">tcpdump -d host 127.0.0.1 and port 80</span><br>Warning: assuming Ethernet<br>(000) ldh      [12]<br>(001) jeq      #0x800           jt 2    jf 18<br>(002) ld       [26]<br>(003) jeq      #0x7f000001      jt 6    jf 4<br>(004) ld       [30]<br>(005) jeq      #0x7f000001      jt 6    jf 18<br>(006) ldb      [23]<br>(007) jeq      #0x84            jt 10   jf 8<br>(008) jeq      #0x6             jt 10   jf 9<br>(009) jeq      #0x11            jt 10   jf 18<br>(010) ldh      [20]<br>(011) jset     #0x1fff          jt 18   jf 12<br>(012) ldxb     4*([14]&amp;0xf)<br>(013) ldh      [x + 14]<br>(014) jeq      #0x50            jt 17   jf 15<br>(015) ldh      [x + 16]<br>(016) jeq      #0x50            jt 17   jf 18<br>(017) ret      #262144<br>(018) ret      #0<br></code></pre></td></tr></table></figure>
+<h2 id="4-2-扩展版BPF">4.2 扩展版BPF</h2>
+<p>扩展版的 BPF (eBPF) 中增加了更多寄存器，并将字长从 32 位增至 64 位，创建了灵活的 BPF 映射型存储 (map)，并允许调用一些受限制的内核功能。同时，eBPF 被设计为可以使用即时编译，机器指令与寄存器可以一对一映射。这就使得先前的处理器本地指令优化技术，可以重用于 BPF 之上。BPF 验证器也进行了更新以便支持这些扩展，而且能够拒绝任何不安全的代码。</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>经典BPF</th>
+<th>扩展版BPF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>寄存器数量</td>
+<td>2 个：寄存器 A 和 X</td>
+<td>10 个：R0 ~ R9，此外 R10 是只读的帧指针寄存器</td>
+</tr>
+<tr>
+<td>寄存器宽度</td>
+<td>32 位</td>
+<td>64 位</td>
+</tr>
+<tr>
+<td>存储</td>
+<td>16 个内存槽位：M[0-15]</td>
+<td>512 字节大小的栈空间，外加无限制的映射型存储</td>
+</tr>
+<tr>
+<td>受限的内核调用</td>
+<td>非常受限，JIT 专用</td>
+<td>可用，通过 <code>bpf_call</code> 指令</td>
+</tr>
+<tr>
+<td>支持的事件类型</td>
+<td>网络数据包，seccomp-BPF</td>
+<td>网络数据包、内核函数、用户态函数、跟踪点、用户态标记、PMC</td>
+</tr>
+</tbody>
+</table>
+<p>Linux BPF 运行时 (runtime) 的各模块的架构如下图所示，它展示了 BPF 指令如何通过 BPF 验证器验证，再由 BPF 虚拟机执行。BPF 虚拟机的实现既包括一个解释器，又包括一个 JIT 编译器：JIT 编译器负责生成处理器可直接执行的机器指令。验证器会拒绝那些不安全的操作，这包括针对无界循环的检查：BPF 程序必须在有限的时间内完成。</p>
+<p><img src="4.png" srcset="/img/loading.gif" lazyload alt="BPF运行时的内部结构"></p>
+<p>BPF 可以利用辅助函数获取内核状态，利用 BPF 映射表进行存储。BPF 程序在特定事件发生时执行，包括 kprobes、uprobes 和跟踪点等事件。</p>
+<h1>五、BPF 的应用</h1>
+<p>下面以一个直方图工具为例说明 BPF 的作用。</p>
+<p><code>bitehist</code> 工具用直方图的形式展示磁盘 I/O  的尺寸分布：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">bitehist</span><br>Tracing block device I/0.. Interval 5 secs. Ctrl-C to end.<br><br>	kbytes				: count			distribution<br>        0 -&gt; 1				: 3		     |                                     |<br>        2-&gt; 3				: 0 		 |                                     |<br>        4 -&gt; 7				: 3395		 |*************************************|<br>        8 -&gt; 15				: 1			 |                                     |<br>        16 -&gt; 31			: 2			 |                                     |<br>        32 -&gt; 63			: 738		 |*******                              |<br>        64 -&gt; 127			: 3			 |                                     |<br>        128 -&gt; 255			: 1			 |                                     |<br></code></pre></td></tr></table></figure>
+<p>如下图是使用 BPF 工具前后的对比，这里的关键变化是，直方图可以在内核上下文中生成，这大大减少了需要复制到用户空间的数据量。这里的效率提升是如此的显著，以至于工具的额外开销减小到可以在生产环境下直接运行的程度。具体来说，在使用 BPF 之前，制作这一直方图摘要的完整步骤如下。</p>
+<p><img src="5.png" srcset="/img/loading.gif" lazyload alt="使用BPF之前和之后生成直方图过程的对比"></p>
+<ol>
+<li>在内核中：开启磁盘 I/O 事件的插桩观测。</li>
+<li>在内核中，针对每个事件：向 perf 缓冲区写入一条记录。如果使用了跟踪点技术(推荐方式)，记录中会包含关于磁盘 I/O 的几个元数据字段。</li>
+<li>在用户空间：周期性地将所有事件的缓冲区内容复制到用户空间。</li>
+<li>在用户空间：遍历每个事件，解析字节字段的事件元数据字段。其他字段会被忽略。</li>
+<li>在用户空间：生成字节字段的直方图摘要。</li>
+</ol>
+<p>其中步骤 2 到步骤 4 对于高 I/O 的系统来说性能开销非常大。可以想象一下，将 10000 个磁盘 I/O 跟踪记录复制到用户空间程序中，然后解析以生成摘要信息——每秒执行 1 次。</p>
+<p>使用 BPF 后，bitesize 程序执行的步骤如下。</p>
+<ol>
+<li>在内核中：启用磁盘 I/O 事件的插桩观测，并挂载一个由 <code>bitesize</code> 工具定义的 BPF 程序。</li>
+<li>在内核中，对每次事件：运行 BPF 程序。它只获取字节字段，并将其保存到自定义的BPF直方图映射数据结构中。</li>
+<li>在用户空间:一次性读取BPF直方图映射表并输出结果。</li>
+</ol>
+<p>这个过程避免了将事件复制到用户空间并再次对其处理的成本，也避免了对未使用的元数据字段的复制。如前面的程序输出截图所示，唯一需要复制到用户空间的数据是“count”列，其是一个数字数组。</p>
+<h1>六、bpftool</h1>
+<p>Linux 4.15 中添加了 <code>bpftool</code> 这个工具，可用来查看和操作 BPF 对象，包括 BPF 程序和对应的映射表。它的源代码位于 Linux 源代码的 <code>tools/bpf/bpftool</code> 中。在本节中，我们将了解如何使用 `bpftool 来展示加载的 BPF 程序并打印它们的指令。</p>
+<p><code>bpftool</code> 的默认输出展示了它所操作的 BPF 对象类型。</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftool</span><br>Usage: bpftool [OPTIONS] OBJECT &#123; COMMAND | help &#125;<br>       bpftool batch file FILE<br>       bpftool version<br><br>       OBJECT := &#123; prog | map | link | cgroup | perf | net | feature | btf | gen | struct_ops | iter &#125;<br>       OPTIONS := &#123; &#123;-j|--json&#125; [&#123;-p|--pretty&#125;] | &#123;-d|--debug&#125; |<br>                    &#123;-V|--version&#125; &#125;<br></code></pre></td></tr></table></figure>
+<p>对于每一类对象，都有一个专门的帮助文档。比如，对于“prog”(程序)对象：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash">bpftool prog <span class="hljs-built_in">help</span></span><br>Usage: bpftool prog &#123; show | list &#125; [PROG]<br>       bpftool prog dump xlated PROG [&#123; file FILE | [opcodes] [linum] [visual] &#125;]<br>       bpftool prog dump jited  PROG [&#123; file FILE | [opcodes] [linum] &#125;]<br>       bpftool prog pin   PROG FILE<br>       bpftool prog &#123; load | loadall &#125; OBJ  PATH \<br>                         [type TYPE] [&#123; offload_dev | xdpmeta_dev &#125; NAME] \<br>                         [map &#123; idx IDX | name NAME &#125; MAP]\<br>                         [pinmaps MAP_DIR]<br>                         [autoattach]<br>       bpftool prog attach PROG ATTACH_TYPE [MAP]<br>       bpftool prog detach PROG ATTACH_TYPE [MAP]<br>       bpftool prog run PROG \<br>                         data_in FILE \<br>                         [data_out FILE [data_size_out L]] \<br>                         [ctx_in FILE [ctx_out FILE [ctx_size_out M]]] \<br>                         [repeat N]<br>......<br></code></pre></td></tr></table></figure>
+<h2 id="6-1-bpftool-perf">6.1 bpftool perf</h2>
+<p><code>perf</code> 子命令显示了哪些 BPF 程序正在通过 <code>perf_event_open()</code> 进行挂载，这在 Linux 4.17 以及之后属于 BCC 和<code>bpftrace</code> 程序的常规动作。比如：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">bpftool perf</span><br>pid 1765 fd 6: prog_id 26 kprobe func blk_account io start offset 0<br>pid 1765 fd 8: prog id 27 kprobe func blk_account io done offset 0<br>......<br></code></pre></td></tr></table></figure>
+<h2 id="6-2-bpftool-prog-show">6.2 bpftool prog show</h2>
+<p><code>prog show</code> 子命令会列出全部的程序 (不只是那些基于 <code>perf_event_open()</code> 的:</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">sudo</span> bpftool prog show</span><br>2: tracing  name hid_tail_call  tag 7cc47bbf07148bfe  gpl<br>        loaded_at 2026-09-09T16:25:32+0800  uid 0<br>        xlated 56B  jited 138B  memlock 4096B  map_ids 2<br>        btf_id 2<br>5: cgroup_device  tag e3dbd137be8d6168  gpl<br>        loaded_at 2026-09-09T16:25:34+0800  uid 0<br>        xlated 504B  jited 314B  memlock 4096B<br>6: cgroup_skb  tag 6deef7357e7b4530  gpl<br>        loaded_at 2026-09-09T16:25:34+0800  uid 0<br>        xlated 64B  jited 59B  memlock 4096B<br>7: cgroup_skb  tag 6deef7357e7b4530  gpl<br>        loaded_at 2026-09-09T16:25:34+0800  uid 0<br>        xlated 64B  jited 59B  memlock 4096B<br>8: cgroup_device  tag 0ecd07b7b633809f  gpl<br>        loaded_at 2026-09-09T16:25:34+0800  uid 0<br>        xlated 496B  jited 312B  memlock 4096B<br></code></pre></td></tr></table></figure>
+<h2 id="6-3-bpftool-prog-dump-xlated">6.3 bpftool prog dump xlated</h2>
+<p>每个 BPF 程序都可以通过它的 ID 被打印 (dump) 出来。xlated 模式将 BPF 指令翻译为汇编指令打印出来。下面是程序 234、bpftrace 块 I/O 完成跟踪程序的输出：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">bpftool prog dump xlated <span class="hljs-built_in">id</span> 234</span><br>    0: (bf) r6 = rl<br>    1: (07) r6 += 112<br>    2: (bf) rl = r10<br>    3: (07) rl += -8<br>    4: (b7) r2 = 8<br>    5: (bf) r3 = r6<br>    6: (85) call bpf_probe_read#-51584<br>    7: (79) r1 = * (u64 *) (r10 -8)<br>    8: (7b) * (u64 *) (r10 -16) = rl<br>    9: (18) r1 = map[id:128]<br>......<br></code></pre></td></tr></table></figure>
+<h2 id="6-4-bpftool-prog-dump-jited">6.4 bpftool prog dump jited</h2>
+<p><code>prog dump jited</code> 子命令显示了经过 JIT 编译之后的机器码。这里显示的是 x86_64 体系结构；BPF 已经支持 Linux 内核支持的大多数体系结构的 JIT 功能。下面是 BCC 的块 I/O 完成跟踪程序：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">bpftool prog dump jited <span class="hljs-built_in">id</span> 263</span><br>int trace_req done (struct pt_regs * ctx):<br>Oxffffffffc082dc6f:<br>; struct request *req = ctx-&gt;di;<br>0:   push   %rbp<br>1:   mov 	%rsp, %rbp<br>4:   sub	$0x38, %rsp<br>b:   mov	$0x28, %rbp<br>f:   mov	$rbx, 0x8(%rbp)<br>13:  mov    $r13, 0x8(%rbp)<br>17:  mov    $r14, 0x10(%rbp)<br>......<br></code></pre></td></tr></table></figure>
+<h2 id="6-5-bpftool-btf">6.5 bpftool btf</h2>
+<p><code>bpftool</code> 可以打印 BTF 的 ID。比如，BTF ID 5 是 BCC 的块 I/O 的完成事件的输出：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs shell"><span class="hljs-meta prompt_"># </span><span class="language-bash">bpftool btf dump <span class="hljs-built_in">id</span> 5</span><br>[1] PTR &#x27;(anon)&#x27; type_id=0<br>[2] TYPEDEF &#x27;u64&#x27; type_id=3<br>[3] TYPEDEF &#x27; u64&#x27; type_id=4<br>[4] INT &#x27;long long unsigned int&#x27; size=8 bits offset=0 nr bits=64 encoding=(none)<br>[5] FUNC_PROTO &#x27;(anon) ret_type_id=2 vlen=4<br>    &#x27;pkt&#x27; type_id=1<br>    &#x27;off&#x27; type_id=2<br>    &#x27;bofs&#x27; type_id=2<br>    &#x27;bsz&#x27; type_id=2<br>......<br></code></pre></td></tr></table></figure>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>BPF初识</div>
+      <div>http://example.com/2026/09/10/BPF初识/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月10日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/" title="BCC——BPF Compiler Collection">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">BCC——BPF Compiler Collection</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/02/U-Boot%E5%90%AF%E5%8A%A8%E6%B5%81%E7%A8%8B%E5%88%86%E6%9E%90/" title="U-Boot启动流程分析">
+                        <span class="hidden-mobile">U-Boot启动流程分析</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

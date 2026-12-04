@@ -1,0 +1,1205 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、背景知识 1.1 I&#x2F;O 软件栈  主链路是：应用程序 → POSIX 标准层 → 系统调用 → 虚拟文件系统接口 → 文件系统 → 卷管理器 → 磁盘设备子系统 → 磁盘设备。&quot;应用程序运行时&quot;和&quot;系统库&quot;是与 POSIX 层并列的旁支；&quot;裸 I&#x2F;O&quot;是从系统调用层直接落到磁盘设备子系统、跳过 VFS 和文件系统的旁路。 逻辑 I&#x2F;">
+<meta property="og:type" content="article">
+<meta property="og:title" content="利用BPF分析文件系统">
+<meta property="og:url" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、背景知识 1.1 I&#x2F;O 软件栈  主链路是：应用程序 → POSIX 标准层 → 系统调用 → 虚拟文件系统接口 → 文件系统 → 卷管理器 → 磁盘设备子系统 → 磁盘设备。&quot;应用程序运行时&quot;和&quot;系统库&quot;是与 POSIX 层并列的旁支；&quot;裸 I&#x2F;O&quot;是从系统调用层直接落到磁盘设备子系统、跳过 VFS 和文件系统的旁路。 逻辑 I&#x2F;">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/1.png">
+<meta property="og:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/2.png">
+<meta property="og:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/3.png">
+<meta property="article:published_time" content="2026-09-18T00:21:21.000Z">
+<meta property="article:modified_time" content="2026-12-04T01:35:27.820Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta property="article:tag" content="文件系统">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/1.png">
+  
+  
+  
+  <title>利用BPF分析文件系统 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="利用BPF分析文件系统"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-18 08:21" pubdate>
+          星期五, 九月 18日 2026, 8:21 早上
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          16k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          131 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">利用BPF分析文件系统</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、背景知识</h1>
+<h2 id="1-1-I-O-软件栈">1.1 I/O 软件栈</h2>
+<p><img src="1.png" srcset="/img/loading.gif" lazyload alt="I/O服务栈"></p>
+<p>主链路是：应用程序 → POSIX 标准层 → 系统调用 → 虚拟文件系统接口 → 文件系统 → 卷管理器 → 磁盘设备子系统 → 磁盘设备。&quot;应用程序运行时&quot;和&quot;系统库&quot;是与 POSIX 层并列的旁支；&quot;裸 I/O&quot;是从系统调用层直接落到磁盘设备子系统、跳过 VFS 和文件系统的旁路。</p>
+<p><strong>逻辑 I/O 与物理 I/O</strong> 是这张图给出的最重要的区分。逻辑 I/O 指发往文件系统的请求；这些请求最终必须由磁盘设备服务时，才变成物理 I/O。并非所有逻辑 I/O 都会转化为物理 I/O——很多逻辑读直接从文件系统缓存返回，根本不发往磁盘。裸 I/O（bare I/O）这个术语现在已很少使用，指应用程序绕过文件系统层、直接使用磁盘设备的方式。</p>
+<p><strong>VFS 层</strong>是文件系统的访问接口，即虚拟文件系统层。它是通用内核接口，用同一套系统调用对接不同的文件系统实现，新增文件系统只需要实现这套接口。该接口层提供 <code>read()</code>、<code>write()</code>、<code>open()</code>、<code>close()</code> 等操作接口，这些操作最终映射到具体文件系统的实现函数。</p>
+<p><strong>卷管理器与块 I/O 子系统</strong>：文件系统之下还可能有一层卷管理器（管理存储设备），再往下是块 I/O 子系统，负责管理具体发往设备的请求，包括队列、请求合并等功能。</p>
+<h2 id="1-2-文件系统缓存">1.2 文件系统缓存</h2>
+<p><img src="2.png" srcset="/img/loading.gif" lazyload alt="Linux文件系统缓存"></p>
+<p>三种缓存：</p>
+<ul>
+<li><strong>页缓存</strong>：缓存的内容是虚拟内存页，包括文件的内容以及 I/O 缓冲的信息（后者曾经存放于一个单独的&quot;缓冲缓存&quot;中）。它主要提高文件性能和目录 I/O 性能。</li>
+<li><strong>inode 缓存</strong>：inode（索引节点）是文件系统用来描述所存对象的数据结构。VFS 层有一个通用版本的 inode，Linux 维护这个缓存，是因为检查权限和读取其他元数据时对这些结构体的读取非常频繁。</li>
+<li><strong>目录缓存</strong>：又叫 dcache，保存目录元素名到 VFS inode 之间的映射信息，提高路径名查找的速度。</li>
+</ul>
+<p><strong>页缓存比另外两种大得多</strong>，因为它既缓存文件内容，也缓存已被修改但尚未写回磁盘的页（脏页）。脏页写回由三种情况触发：预先设定的定时写回（例如每 30 秒）、显式调用 <code>sync()</code>、以及之前讲过的页换出守护进程 <code>kswapd</code>。</p>
+<p><strong>预读取</strong>（read-ahead，又称预缓存）检测到顺序读操作后，预测接下来会被使用的页并主动加载进页缓存。它一般只能提升顺序读性能，不能提升乱序读性能。Linux 同时支持显式的 <code>readahead()</code> 系统调用。</p>
+<p><strong>写回</strong>：Linux 以写回模式（write-back）处理文件系统写操作——先修改内存中的缓存页，过一段时间由内核工作线程把修改写入磁盘，应用程序不必阻塞在较慢的磁盘 I/O 上。</p>
+<h2 id="1-3-BPF-的分析能力">1.3 BPF 的分析能力</h2>
+<p>传统性能工具主要关注磁盘 I/O，几乎不分析文件系统；BPF 工具填补的正是这段可观测性空缺——它可以展示每个文件系统的每个操作、延迟信息和内部函数调用。</p>
+<p>BPF 能帮助回答的问题：</p>
+<ul>
+<li>发往文件系统的请求有哪些？可以按类型分别计数。</li>
+<li>文件系统的读请求大小如何？</li>
+<li>有多少写 I/O 是同步请求？</li>
+<li>文件访问模式是随机请求还是顺序请求？</li>
+<li>哪些文件正在被访问？按进程和代码路径统计？按字节数和 I/O 数量统计？</li>
+<li>发生了哪些文件系统错误？哪些类型的文件错误，是哪个进程造成的？</li>
+<li>文件系统的延迟来源是哪里？是磁盘，某段代码调用路径，还是锁？</li>
+<li>文件系统延迟的分布情况如何？</li>
+<li>Dcache 和 Icache 的命中率和命空率的比例如何？</li>
+<li>对读操作来说，页缓存的命中率如何？</li>
+<li>预读取/预缓存的效果如何？这些是否需要调整？</li>
+</ul>
+<p><strong>I/O 类型和事件源</strong></p>
+<table>
+<thead>
+<tr>
+<th>I/O 类型</th>
+<th>事件源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>应用程序和库函数 I/O</td>
+<td>uprobes</td>
+</tr>
+<tr>
+<td>系统调用 I/O</td>
+<td>系统调用跟踪点</td>
+</tr>
+<tr>
+<td>文件系统 I/O</td>
+<td>ext4 (…) 跟踪点、kprobes</td>
+</tr>
+<tr>
+<td>缓存命中（读）、写回（写）</td>
+<td>kprobes</td>
+</tr>
+<tr>
+<td>缓存命空（读）、写入（写）</td>
+<td>kprobes</td>
+</tr>
+<tr>
+<td>页缓存写回</td>
+<td>writeback 跟踪点</td>
+</tr>
+<tr>
+<td>物理磁盘 I/O</td>
+<td>block 跟踪点、kprobes</td>
+</tr>
+<tr>
+<td>裸 I/O</td>
+<td>kprobes</td>
+</tr>
+</tbody>
+</table>
+<p>从应用程序层一直到物理设备层都有观测点。文件系统 I/O 可以从文件系统跟踪点观测，按具体实现而定——例如 ext4 提供了超过一百个跟踪点。</p>
+<p><strong>额外开销要按事件频率判断。</strong> 逻辑 I/O（尤其是对文件系统缓存的读和写）可能极其频繁，每秒超过 10 万次；用这些跟踪点必须非常小心，该频率下性能损耗可能很可观。VFS 跟踪同样要小心：很多网络 I/O 的代码路径也要走 VFS，每个网络包都会产生性能影响，而包频率也可能很高。大多数服务器上物理磁盘 I/O 相对较低（小于 1000 IOPS），跟踪这些事件的开销几乎可以忽略；存储服务器和数据库服务器未必如此，可先用 <code>iostat(1)</code> 检查 I/O 频率再决定。</p>
+<h2 id="1-4-分析策略">1.4 分析策略</h2>
+<ol>
+<li>先识别系统中挂载的文件系统：用 <code>df(1)</code> 和 <code>mount(8)</code>。</li>
+<li>检查挂载的文件系统的容量：某些文件系统接近 100% 容量时会性能下降，因为它们采用寻找空余块的算法（例如 FFS、ZFS）。</li>
+<li>在用不熟悉的 BPF 工具分析不熟悉的生产负载之前，先用这些工具分析一个已知的负载。可以找一台空闲机器，产生固定负载来分析，比如用 <code>fio(1)</code>。</li>
+<li>用 <code>opensnoop(8)</code> 观察正在打开哪些文件。</li>
+<li>用 <code>filelife(8)</code> 检查是否存在短期文件的问题。</li>
+<li>查找非常慢的文件系统操作，按进程和文件名详细观察（<code>ext4slower(8)</code>、<code>btrfsslower(8)</code>、<code>zfsslower(8)</code> 等，或性能损耗偏高但通用的 <code>fileslower(8)</code>）。这能帮找到一个可消除的负载来源，或定量分析某个性能问题以便后续调优。</li>
+<li>检查文件系统的延迟分布（<code>ext4dist(8)</code>、<code>btrfsdist(8)</code>、<code>zfsdist(8)</code> 等）。延迟直方图里可能看到导致性能问题的双峰分布或离群情况，再用其他工具深入。</li>
+<li>检查一段时间内的页缓存命中率（例如 <code>cachestat(8)</code>）：是否有其他类型负载会改变命中率，或者有调优手段能改变这个值？</li>
+<li>用 <code>vfsstat(8)</code> 比较逻辑 I/O 和 <code>iostat</code> 提供的物理 I/O：理想情况下逻辑 I/O 数量应远大于物理 I/O，说明缓存正在发挥作用。</li>
+<li>检查并使用本章列出的各种 BPF 工具。</li>
+</ol>
+<h1>二、传统工具</h1>
+<p>传统性能分析一般只关注磁盘性能，因此几乎没有传统工具能观测文件系统。本节简述 <code>df</code>、<code>mount</code>、<code>strace</code>、<code>perf</code>、<code>fatrace</code> 如何用于文件系统分析。需要注意，通常情况下文件系统性能分析属于微基准工具的范畴，而不是性能观察工具；关注文件系统性能的微基准工具的例子是 <code>fio</code>。</p>
+<h2 id="2-1-df">2.1 df</h2>
+<h2 id="2-1-df-2">2.1 df</h2>
+<p><code>df</code> 显示文件系统的磁盘用量：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text">$ df -h<br>Filesystem      Size  Used Avail Use% Mounted on<br>udev            93G     0   93G   0% /dev<br>tmpfs           19G  4.0M   19G   1% /run<br>/dev/nvme0n1    9.7G  5.1G  4.6G  53% /<br>tmpfs           93G     0   93G   0% /dev/shm<br>tmpfs          5.0M     0  5.0M   0% /run/lock<br>tmpfs           93G     0   93G   0% /sys/fs/cgroup<br>/dev/nvme1n1    120G   18G  103G  15% /mnt<br>tmpfs           19G     0   19G   0% /run/user/60000<br></code></pre></td></tr></table></figure>
+<p>输出里包含若干 tmpfs 设备加载的虚拟文件系统，通常存放的是系统运行状态。重点看基于磁盘的文件系统的 <code>Use%</code> 列：上例中 <code>/</code> 和 <code>/mnt</code> 分别是 53% 和 15%。</p>
+<p>使用率超过 <strong>90%</strong> 后性能就可能下降——可用空间变少，空余块越来越少且越来越分散，顺序写负载会退化成随机写负载。这一点取决于文件系统内部实现，不一定绝对成立，但无论如何应先看这个指标。</p>
+<h2 id="2-2-mount">2.2 mount</h2>
+<p><code>mount</code> 挂载文件系统，也可以列出文件系统类型和挂载参数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text">$ mount<br>sysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)<br>proc on /proc type proc (rw,nosuid,nodev,noexec,relatime,gid=60243,hidepid=2)<br>udev on /dev type devtmpfs<br>(rw,nosuid,relatime,size=96902412k,nr_inodes=24225603,mode=755)<br>devpts on /dev/pts type devpts<br>(rw,nosuid,noexec,relatime,gid=5,mode=620,ptmxmode=000)<br>tmpfs on /run type tmpfs (rw,nosuid,nodev,noexec,relatime,size=19382532k,mode=755)<br>/dev/nvme0n1 on / type ext4 (rw,noatime,nobarrier,data=ordered)<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出显示根文件系统 <code>/</code> 类型为 <code>ext4</code>；挂载参数里有 <code>noatime</code>——一个性能优化参数，通过避免记录访问时间戳来提高性能。</p>
+<h2 id="2-3-strace">2.3 strace</h2>
+<p><code>strace</code> 跟踪系统调用，可以用来观察文件系统操作。下例用 <code>-ttt</code> 把系统时钟时间戳以微秒为单位放在第一列，用 <code>-T</code> 在最后一列记录系统调用耗时（秒）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text">$ strace cksum -tttT /usr/bin/cksum<br>[...]<br>1548892204.789115 openat(AT_FDCWD, &quot;/usr/bin/cksum&quot;, O_RDONLY) = 3 &lt;0.000030&gt;<br>1548892204.789202 fadvise64(3, 0, 0, POSIX_FADV_SEQUENTIAL) = 0 &lt;0.000049&gt;<br>1548892204.789308 fstat(3, &#123;st_mode=S_IFREG|0755, st_size=35000, ...&#125;) = 0 &lt;0.000025&gt;<br>1548892204.789397 read(3, &quot;\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0&gt;<br>\0\1\0\0\0\033\0\0\0\0\0\0\0&quot;..., 65536) = 35000 &lt;0.000072&gt;<br>1548892204.789526 read(3, &quot;&quot;, 28672) = 0 &lt;0.000024&gt;<br>1548892204.790011 lseek(3, 0, SEEK_CUR) = 35000 &lt;0.000024&gt;<br>1548892204.790087 close(3) = 0 &lt;0.000025&gt;<br>[...]<br></code></pre></td></tr></table></figure>
+<p><code>strace</code> 把系统调用参数以用户可读方式打印出来，对性能分析很有用，但有一个严重问题：它历史上用 <code>ptrace</code> 实现，<code>ptrace</code> 在系统调用开始和结束处加断点记录信息，会把目标进程的速度降到原来的 <strong>1%</strong> 甚至更低。在生产系统上使用 <code>strace(1)</code> 非常危险，它更像代码调试工具。有若干项目试图以缓存跟踪的方式实现 <code>strace(1)</code> 的替代品，其中一例就是 <code>perf(1)</code>。</p>
+<h2 id="2-4-perf">2.4 perf</h2>
+<p><code>perf</code> 可以直接跟踪文件系统跟踪点，用 kprobes 跟踪 VFS 与文件系统内部函数，还包含 <code>trace</code> 子命令——高效版本的 <code>strace</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text"># perf trace cksum /usr/bin/cksum<br>[...]<br> 0.683 ( 0.013 ms): cksum/20905 openat(dfd: CWD, filename: 0x4517a6cc)      = 3<br> 0.698 ( 0.002 ms): cksum/20905 fadvise64(fd: 3, advice: 2)      = 0<br> 0.702 ( 0.002 ms): cksum/20905 fstat(fd: 3, statbuf: 0x7fff45169610)      = 0<br> 0.713 ( 0.059 ms): cksum/20905 read(fd: 3, buf: 0x7fff45169790, count: 65536)   = 35000<br> 0.774 ( 0.002 ms): cksum/20905 read(fd: 3, buf: 0x7fff45172048, count: 28672)   = 0<br> 0.875 ( 0.002 ms): cksum/20905 lseek(fd: 3, whence: CUR)      = 35000<br> 0.879 ( 0.002 ms): cksum/20905 close(fd: 3)          = 0<br>[...]<br></code></pre></td></tr></table></figure>
+<p><code>perf trace</code> 的输出格式在每个 Linux 版本中都有改进（上例输出于 Linux 5.0）。Arnaldo Carvalho de Melo 一直在改进 <code>perf</code> 的输出格式，包括用内核头文件解析技术和 BPF 技术优化输出；未来版本应能显示 <code>openat()</code> 参数里的文件名，而不是单纯的字符串指针地址。</p>
+<p><code>perf</code> 常用的两个子命令是 <code>stat</code> 和 <code>record</code>，文件系统提供跟踪点时可以直接配合使用。例如用 ext4 跟踪点统计 ext4 调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs text"># perf stat -e &#x27;ext4:*&#x27; -a<br>^C<br> Performance counter stats for &#x27;system wide&#x27;:<br><br>                 0      ext4:ext4_other_inode_update_time<br>                 1      ext4:ext4_free_inode<br>                 1      ext4:ext4_request_inode<br>                 1      ext4:ext4_allocate_inode<br>                 1      ext4:ext4_evict_inode<br>                 1      ext4:ext4_drop_inode<br>               163      ext4:ext4_mark_inode_dirty<br>                 1      ext4:ext4_begin_ordered_truncate<br>                 0      ext4:ext4_write_begin<br>               260      ext4:ext4_da_write_begin<br>                 0      ext4:ext4_write_end<br>                 0      ext4:ext4_journalled_write_end<br>               260      ext4:ext4_da_write_end<br>                 0      ext4:ext4_writepages<br>                 0      ext4:ext4_da_write_pages<br>[...]<br></code></pre></td></tr></table></figure>
+<p>ext4 提供的 100 多个跟踪点，可以跟踪文件系统请求及其内部处理过程，每个跟踪点都带格式化字符串。书中提醒下面这个命令不要真的运行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text"># perf record -e ext4:ext4_da_write_begin -a<br>^C[ perf record: Woken up 1 times to write data ]<br>[ perf record: Captured and wrote 1376.293 MB perf.data (14394798 samples) ]<br></code></pre></td></tr></table></figure>
+<p>它恰好说明文件系统跟踪时特别需要注意的一点：<code>perf record</code> 会把自己采集到的事件写入文件系统，如果跟踪的正是文件系统（或磁盘系统）的写事件，就产生<strong>自反馈循环</strong>——这条命令产生了 1.3GB 的 perf.data，包含 1400 万个事件采样。</p>
+<p>对应的格式化字符串用 <code>perf script</code> 查看：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># perf script<br>[...]<br>   perf 26768 [005] 275068.339717: ext4:ext4_da_write_begin: dev 253,1 ino 1967479 pos 5260704 len 192 flags 0<br>   perf 26768 [005] 275068.339723: ext4:ext4_da_write_begin: dev 253,1 ino 1967479 pos 5260896 len 8 flags 0<br>   perf 26768 [005] 275068.339729: ext4:ext4_da_write_begin: dev 253,1 ino 1967479 pos 5260904 len 192 flags 0<br>   perf 26768 [005] 275068.339735: ext4:ext4_da_write_begin: dev 253,1 ino 1967479 pos 5261096 len 8 flags 0<br>[...]<br></code></pre></td></tr></table></figure>
+<p>格式化字符串包含写请求对应的设备（<code>dev</code>）、inode、位置（<code>pos</code>）、长度（<code>len</code>）和标志（<code>flags</code>）。</p>
+<p>不同文件系统提供的跟踪点不同，有的甚至没有任何跟踪点：<strong>XFS 提供大概 500 个跟踪点</strong>。如果文件系统没有跟踪点，可以尝试用 kprobes 跟踪内部函数。</p>
+<p>BPF 工具与 <code>perf record</code> 的差别在这里可以直接看出来。下例用 <code>bpftrace</code> 跟踪同一个跟踪点，把写尺寸以直方图输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;tracepoint:ext4:ext4_da_write_begin &#123; @ = hist(args-&gt;len); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br><br>@:<br>[16, 32)               26 |@@@@@@@@                                   |<br>[32, 64)                4 |@                                          |<br>[64, 128)              27 |@@@@@@@@@                                  |<br>[128, 256)             15 |@@@@@                                      |<br>[256, 512)             10 |@@@                                        |<br>[512, 1K)               0 |                                           |<br>[1K, 2K)                0 |                                           |<br>[2K, 4K)               20 |@@@@@@                                     |<br>[4K, 8K)              164 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br></code></pre></td></tr></table></figure>
+<p>大部分写尺寸在 <strong>4KB 到 8KB</strong> 之间。这个统计在内核态完成，不需要往文件系统写 perf.data，既没有写入的额外消耗，也避开了自反馈循环。</p>
+<h2 id="2-5-fatrace">2.5 fatrace</h2>
+<p><code>fatrace</code> 是利用 Linux fanotify API（文件访问通知 API）的专用跟踪器：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># fatrace<br>cron(4794): CW /tmp/#9346 (deleted)<br>cron(4794): RO /etc/login.defs<br>cron(4794): RC /etc/login.defs<br>rsyslogd(872): W /var/log/auth.log<br>sshd(7553): O /etc/motd<br>sshd(7553): R /etc/motd<br>sshd(7553): C /etc/motd<br>[...]<br></code></pre></td></tr></table></figure>
+<p>每行包括进程名、PID、事件类型、完整文件路径和一个状态信息。事件类型有：打开（O）、读取（R）、写入（W）、关闭（C）。<code>fatrace(1)</code> 可用于定性分析文件系统负载：知道系统访问了哪些文件，从而消除不必要的访问。</p>
+<p>对繁忙系统，<code>fatrace</code> 每秒可能产生几万条输出，消耗大量 CPU；可以通过过滤事件类型缓解，例如只输出打开事件：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text"># fatrace -f O<br>run(6383): O /bin/sleep<br>run(6383): RO /lib/x86_64-linux-gnu/ld-2.27.so<br>sleep(6383): O /etc/ld.so.cache<br>sleep(6383): RO /lib/x86_64-linux-gnu/libc-2.27.so<br>[...]<br></code></pre></td></tr></table></figure>
+<p>后续的 <code>opensnoop</code> 就是专门实现该功能的 BPF 工具，选项更多、效率更高。书中在繁忙系统上比较了两者的 CPU 开销：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs text"># pidstat 10<br>[...]<br>09:38:54 PM   UID       PID    %usr %system  %guest   %wait    %CPU   CPU  Command<br>[...]<br>09:39:04 PM     0      6075   11.19   56.44    0.00    0.20   67.63     1  fatrace<br>[...]<br>09:50:32 PM     0      7079    0.90    0.20    0.00    0.00    1.10     2  opensnoop<br>[...]<br></code></pre></td></tr></table></figure>
+<p><code>opensnoop</code> 只需要 <strong>1.1%</strong> 的 CPU，而 <code>fatrace</code> 需要 <strong>67%</strong>。</p>
+<h1>三、BPF 工具</h1>
+<p><img src="3.png" srcset="/img/loading.gif" lazyload alt="文件系统分析的BPF工具"></p>
+<h2 id="3-1-opensnoop">3.1 opensnoop</h2>
+<p><code>opensnoop</code> 跟踪文件打开事件，对发现系统使用的数据文件、日志文件和配置文件十分有用；也能揭示因快速打开大量文件导致的性能问题，或者帮助调试&quot;找不到文件&quot;的问题。</p>
+<p>以下输出来自一个生产系统，<code>-T</code> 输出时间戳：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># opensnoop -T<br>TIME(s)       PID    COMM       FD ERR PATH<br>0.000000000  3862   java      5248   0 /proc/loadavg<br>0.000036000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.cfs_quota_us<br>0.000051000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.cfs_period_us<br>0.000059000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.shares<br>0.012956000  3862   java      5248   0 /proc/loadavg<br>0.012995000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.cfs_quota_us<br>0.013012000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.cfs_period_us<br>0.013020000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.shares<br>0.021259000  3862   java      5248   0 /proc/loadavg<br>0.021301000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.cfs_quota_us<br>0.021317000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.cfs<br>0.021325000  3862   java      5248   0 /sys/fs/cgroup/cpu,cpuacct/.../cpu.shares<br>0.022079000  3862   java      5248   0 /proc/loadavg<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出速度很快，显示 java 进程每秒读取一组 4 个文件超过 <strong>100 次</strong>。这些文件都是基于内存的系统监控文件，读取很快，但每秒 100 次真的有必要吗？下一步是抓取读取这些文件的代码调用栈——该进程只读这 4 个文件，可直接针对 PID 记录打开跟踪点的调用栈：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">stackcount -p 3862 &#x27;t:syscalls:sys_enter_openat&#x27;<br></code></pre></td></tr></table></figure>
+<p>这条命令显示了完整调用栈，甚至包括 java 函数信息，最后定位到&quot;罪魁祸首&quot;是新引入的负载均衡软件。</p>
+<p><code>opensnoop(8)</code> 跟踪 <code>open(2)</code> 及其变体 <code>openat(2)</code>；因为 <code>open(2)</code> 事件频率较低，工具的额外消耗可以忽略。</p>
+<p><strong>BCC</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">opensnoop [options]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><code>-x</code>：只显示打开失败的操作。</li>
+<li><code>-p PID</code>：仅监控给定的进程。</li>
+<li><code>-n NAME</code>：仅显示进程名包含 NAME 的事件。</li>
+</ul>
+<p><strong>bpftrace</strong>（不支持命令行选项）</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing open syscalls... Hit Ctrl-C to end.\n&quot;);<br>	printf(&quot;%-6s %-16s %4s %3s %s\n&quot;, &quot;PID&quot;, &quot;COMM&quot;, &quot;FD&quot;, &quot;ERR&quot;, &quot;PATH&quot;);<br>&#125;<br><br>tracepoint:syscalls:sys_enter_open,<br>tracepoint:syscalls:sys_enter_openat<br>&#123;<br>	@filename[tid] = args-&gt;filename;<br>&#125;<br><br>tracepoint:syscalls:sys_exit_open,<br>tracepoint:syscalls:sys_exit_openat<br>/@filename[tid]/<br>&#123;<br>	$ret = args-&gt;ret;<br>	$fd = $ret &gt; 0 ? $ret : -1;<br>	$errno = $ret &gt; 0 ? 0 : - $ret;<br><br>	printf(&quot;%-6d %-16s %4d %3d %s\n&quot;, pid, comm, $fd, $errno,<br>	    str(@filename[tid]));<br>	delete(@filename[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@filename);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序跟踪 <code>open()</code> 和 <code>openat</code>，从返回值取得文件描述符或错误码；文件名在探针入口处缓存，这样系统调用退出时可以连同返回值一起打印。</p>
+<h2 id="3-2-statsnoop">3.2 statsnoop</h2>
+<p><code>statsnoop</code> 与 <code>opensnoop</code> 类似，只是针对 <code>stat</code> 类型的系统调用。<code>stat</code> 返回文件的信息，所以这个工具同样能帮助定位文件位置、找性能问题、调试文件不存在的问题。下面是用 <code>-t</code> 输出时间戳的生产系统示例：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text"># statsnoop -t<br>TIME(s)         PID    COMM            FD ERR PATH<br>0.000366347     9118   statsnoop       -1   2 /usr/lib/python2.7/encodings/ascii<br>0.238452415     744    systemd-resolve   0   0 /etc/resolv.conf<br>0.238462451     744    systemd-resolve   0   0 /run/systemd/resolve/resolv.conf<br>0.238470518     744    systemd-resolve   0   0 /run/systemd/resolve/stub-resolv.conf<br>0.238497017     744    systemd-resolve   0   0 /etc/resolv.conf<br>0.238506760     744    systemd-resolve   0   0 /run/systemd/resolve/resolv.conf<br>0.238514099     744    systemd-resolve   0   0 /run/systemd/resolve/stub-resolv.conf<br>0.238645046     744    systemd-resolve   0   0 /etc/resolv.conf<br>0.238659277     744    systemd-resolve   0   0 /run/systemd/resolve/resolv.conf<br>0.238667182     744    systemd-resolve   0   0 /run/systemd/resolve/stub-resolv.conf<br>[...]<br></code></pre></td></tr></table></figure>
+<p><code>systemd-resolve</code>（实际是 <code>systemd-resolved</code> 被截断）在三个文件上循环调用 <code>stat</code>。</p>
+<p>生产系统里某些文件每秒莫名其妙被 <code>stat</code> 几万次是常见现象；由于调用很快，通常不造成严重问题。但有一个例外：<strong>某个 Netflix 微服务占用了磁盘 100% 的 I/O</strong>，根因是某个磁盘监控程序不停地在一个大型文件系统上调用 <code>stat</code>，而这些元数据没有完全进入缓存，每个 <code>stat</code> 都变成一次磁盘 I/O。</p>
+<p>该工具跟踪 <code>stat</code> 的各种变体：<code>statfs</code>、<code>statx</code>、<code>newstat</code>、<code>newlstat</code>。除非 <code>stat</code> 频率极高，否则额外消耗可忽略。</p>
+<p><strong>BCC</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">statsnoop [options]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><code>-x</code>：仅显示失败的 stat 调用。</li>
+<li><code>-t</code>：增加一列时间戳（秒）。</li>
+<li><code>-p PID</code>：仅测量给定的 PID。</li>
+</ul>
+<p><strong>bpftrace</strong>（不支持命令行选项）</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing stat syscalls... Hit Ctrl-C to end.\n&quot;);<br>	printf(&quot;%-6s %-16s %3s %s\n&quot;, &quot;PID&quot;, &quot;COMM&quot;, &quot;ERR&quot;, &quot;PATH&quot;);<br>&#125;<br><br>tracepoint:syscalls:sys_enter_statfs<br>&#123;<br>	@filename[tid] = args-&gt;pathname;<br>&#125;<br><br>tracepoint:syscalls:sys_enter_statx,<br>tracepoint:syscalls:sys_enter_newstat,<br>tracepoint:syscalls:sys_enter_newlstat<br>&#123;<br>	@filename[tid] = args-&gt;filename;<br>&#125;<br><br>tracepoint:syscalls:sys_exit_statfs,<br>tracepoint:syscalls:sys_exit_statx,<br>tracepoint:syscalls:sys_exit_newstat,<br>tracepoint:syscalls:sys_exit_newlstat<br>/@filename[tid]/<br>&#123;<br>	$ret = args-&gt;ret;<br>	$errno = $ret &gt;= 0 ? 0 : - $ret;<br><br>	printf(&quot;%-6d %-16s %3d %s\n&quot;, pid, comm, $errno,<br>	    str(@filename[tid]));<br>	delete(@filename[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@filename);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序在系统调用入口保存文件名，在返回处读取并和返回值一起显示。注意 <code>statfs</code> 的参数字段叫 <code>pathname</code>，其余三个叫 <code>filename</code>。</p>
+<h2 id="3-3-syncsnoop">3.3 syncsnoop</h2>
+<p><code>syncsnoop</code> 是一个 BCC 和 bpftrace 工具，带时间戳展示 <code>sync</code> 调用。<code>sync</code> 的作用是把修改过的数据写回磁盘。bpftrace 版输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># syncsnoop.bt<br>Attaching 7 probes...<br>Tracing sync syscalls... Hit Ctrl-C to end.<br>TIME      PID    COMM                EVENT<br>08:48:31  14172  TaskSchedulerFo     tracepoint:syscalls:sys_enter_fdatasync<br>08:48:31  14172  TaskSchedulerFo     tracepoint:syscalls:sys_enter_fdatasync<br>08:48:31  14172  TaskSchedulerFo     tracepoint:syscalls:sys_enter_fdatasync<br>08:48:31  14172  TaskSchedulerFo     tracepoint:syscalls:sys_enter_fdatasync<br>08:48:31  14172  TaskSchedulerFo     tracepoint:syscalls:sys_enter_fdatasync<br>08:48:40  17822  sync                tracepoint:syscalls:sys_enter_sync<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出显示 “TaskSchedulerFo”（被截断的进程名）连续调用了 <strong>5 次</strong> <code>fdatasync</code>。<code>sync</code> 调用可能触发一系列磁盘 I/O，导致系统性能波动；这里打印秒级时间戳，便于与性能监控软件记录的问题时刻比对，确认是否由 sync 造成的磁盘 I/O 引发。</p>
+<p>该工具跟踪 <code>sync</code> 的各种变体：<code>sync</code>、<code>syncfs</code>、<code>fsync</code>、<code>fdatasync</code>、<code>sync_file_range</code>、<code>msync</code>。sync 调用频率极低，所以额外消耗可以忽略。</p>
+<p><strong>bpftrace</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing sync syscalls... Hit Ctrl-C to end.\n&quot;);<br>	printf(&quot;%-9s %-6s %-16s %s\n&quot;, &quot;TIME&quot;, &quot;PID&quot;, &quot;COMM&quot;, &quot;EVENT&quot;);<br>&#125;<br>tracepoint:syscalls:sys_enter_sync,<br>tracepoint:syscalls:sys_enter_syncfs,<br>tracepoint:syscalls:sys_enter_fsync,<br>tracepoint:syscalls:sys_enter_fdatasync,<br>tracepoint:syscalls:sys_enter_sync_file_range,<br>tracepoint:syscalls:sys_enter_msync<br>&#123;<br>	time(&quot;%H:%M:%S  &quot;);<br>	printf(&quot;%-6d %-16s %s\n&quot;, pid, comm, probe);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>若确认是 sync 系调用引发问题，可以自己写 bpftrace 程序逐调用深挖，打印参数和返回值，再对应到磁盘 I/O。</p>
+<h2 id="3-4-mmapfiles">3.4 mmapfiles</h2>
+<p><code>mmapfiles</code> 跟踪 <code>mmap</code> 调用，统计&quot;映射进内存地址范围的文件&quot;的出现频率：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs text"># mmapfiles.bt<br>Attaching 1 probe...<br>^C<br><br>@[usr, bin, x86_64-linux-gnu-ar]: 2<br>@[lib, x86_64-linux-gnu, libreadline.so.6.3]: 2<br>@[usr, bin, x86_64-linux-gnu-objcopy]: 2<br>[...]<br>@[usr, bin, make]: 226<br>@[lib, x86_64-linux-gnu, libz.so.1.2.8]: 296<br>@[x86_64-linux-gnu, gconv, gconv-modules.cache]: 365<br>@[/, bin, bash]: 670<br>@[lib, x86_64-linux-gnu, libtinfo.so.5.9]: 672<br>@[/, bin, cat]: 1152<br>@[lib, x86_64-linux-gnu, libdl-2.23.so]: 1240<br>@[lib, locale, locale-archive]: 1424<br>@[/, etc, ld.so.cache]: 1449<br>@[lib, x86_64-linux-gnu, ld-2.23.so]: 2879<br>@[lib, x86_64-linux-gnu, libc-2.23.so]: 2879<br>@[, , ]: 8384<br></code></pre></td></tr></table></figure>
+<p>上例跟踪的是软件编译过程。每个条目含文件名加两级父目录信息；最后一行 <code>@[, , ]: 8384</code> 没有任何名字，是程序私有数据的匿名映射（anonymous mapping）。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/mm.h&gt;<br><br>kprobe:do_mmap<br>&#123;<br>	$file = (struct file *)arg0;<br>	$name = $file-&gt;f_path.dentry;<br>	$dir1 = $name-&gt;d_parent;<br>	$dir2 = $dir1-&gt;d_parent;<br>	@[str($dir2-&gt;d_name.name), str($dir1-&gt;d_name.name),<br>	    str($name-&gt;d_name.name)] = count();<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序用 kprobes 挂 <code>do_mmap()</code>，从 <code>struct file *</code> 参数经 dentry 结构体读文件名。dentry 里只有路径中的文件名，所以再向上读 <code>d_parent</code> 两级，展示文件所在位置。mmap 调用不频繁，附加开销可忽略。</p>
+<p>汇总键可以很容易地加上进程名，看出哪个进程在做映射（<code>@[comm, ...]</code>），也可以加用户态调用栈（<code>@[comm, ustack, ...]</code>）。mmapsnoop 是针对单个 mmap 事件的工具，两者互补。</p>
+<h2 id="3-5-scread">3.5 scread</h2>
+<p><code>scread</code> 跟踪 <code>read</code> 系统调用，同时展示对应的文件名：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text"># scread.bt<br>Attaching 1 probe...<br>^C<br>@filename[org.chromium.BkPmzg]: 1<br>@filename[locale.alias]: 2<br>@filename[chrome_200_percent.pak]: 4<br>@filename[passwd]: 7<br>@filename[17]: 44<br>@filename[scriptCache-current.bin]: 48<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出表明 <code>scriptCache-current.bin</code> 在跟踪期间被 <code>read</code> 读了 48 次，提供的是&quot;系统调用视角&quot;的 I/O 观察；后面的 filetop 从 VFS 层给出另一个视角，两者对照可以定性分析文件使用模式，定位效率不高的地方。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/sched.h&gt;<br>#include &lt;linux/fs.h&gt;<br>#include &lt;linux/fdtable.h&gt;<br><br>tracepoint:syscalls:sys_enter_read<br>&#123;<br>	$task = (struct task_struct *)curtask;<br>	$file = (struct file *)*($task-&gt;files-&gt;fdt-&gt;fd + args-&gt;fd);<br>	@filename[str($file-&gt;f_path.dentry-&gt;d_name.name)] = count();<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>args-&gt;fd</code> 是文件描述符，程序从当前任务的 <code>task_struct</code> 出发，经 files/fdtable 找到对应的 <code>struct file</code>，再读文件名。这就是下面插叙的&quot;FD 到文件名&quot;问题。</p>
+<p><strong>文件描述符到文件名的转换</strong></p>
+<p>到目前为止至少有两种做法：</p>
+<ol>
+<li>通过 <code>task_struct</code> 找到文件描述符表，用 FD 作索引取对应的 <code>file</code> 结构体，再读文件名——scread 用的就是这个方法。但它<strong>不稳定</strong>：<code>task-&gt;files-&gt;fdt-&gt;fd</code> 依赖内核内部实现细节，各版本不一，脚本无法跨版本使用。</li>
+<li>跟踪 <code>open</code>，构造以 <strong>PID + FD</strong> 为键的哈希表，值为文件名/路径名；处理 <code>read</code> 及其他系统调用时查表。多一个探针（多一份开销），但稳定得多。</li>
+</ol>
+<p>很多工具（fmapfault、filelife、vfssize 等）都要输出文件名，而它们跟踪的是 VFS 层函数，可以直接拿到 <code>file</code> 结构体；该结构体同样是不稳定接口，但比&quot;从 FD 找回文件名字符串&quot;要容易。跟踪 VFS 层函数还有另一个优势：一个操作只有一个函数可挂，而系统调用有很多变体（<code>read</code>、<code>readv</code>、<code>pread</code>、<code>pread64()</code> 等），可能都得同时跟踪。</p>
+<h2 id="3-6-fmapfault">3.6 fmapfault</h2>
+<p><code>fmapfault()</code> 跟踪内存映射文件的缺页错误（page fault），按进程名 + 文件名统计：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text"># fmapfault.bt<br>Attaching 1 probe...<br>^C<br><br>@[dirname, libc-2.23.so]: 1<br>@[date, libc-2.23.so]: 1<br>[...]<br>@[cat, libc-2.23.so]: 901<br>@[sh, libtinfo.so.5.9]: 962<br>@[sed, ld-2.23.so]: 984<br>@[sh, libc-2.23.so]: 997<br>@[cat, ld-2.23.so]: 1252<br>@[sh, ld-2.23.so]: 1427<br>@[as, libbfd-2.26.1-system.so]: 3984<br>@[as, libopcodes-2.26.1-system.so]: 68455<br></code></pre></td></tr></table></figure>
+<p>该输出产生于软件编译过程，列出编译进程及其发生缺页错误的函数库。</p>
+<p>后面介绍的工具（filetop、fileslower、xfsslower、ext4dist 等）通过 <code>read</code>/<code>write</code> 及其变体展示文件 I/O，但系统调用并不是读写文件的唯一途径：<strong>文件映射</strong>绕过了这些系统调用。fmapfault 通过跟踪缺页错误和新页映射的创建来观测这类操作；注意文件的实际读写频率可能高于缺页错误的发生频率。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/mm.h&gt;<br><br>kprobe:filemap_fault<br>&#123;<br>	$vf = (struct vm_fault *)arg0;<br>	$file = $vf-&gt;vma-&gt;vm_file-&gt;f_path.dentry-&gt;d_name.name;<br>	@[comm, str($file)] = count();<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序用 kprobes 挂 <code>filemap_fault()</code>，经参数中的 <code>vm_fault</code> 结构体确定映射的文件名；这些细节随内核变化而需要调整。缺页错误频率高的系统上，该工具的额外开销可能较明显。</p>
+<h2 id="3-7-filelife">3.7 filelife</h2>
+<p><code>filelife</code> 是 BCC 和 bpftrace 工具，展示<strong>短期文件的生命周期</strong>：跟踪期间产生、随后即被删除的文件。下面输出来自 BCC 版，在软件编译过程中执行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># filelife<br>TIME     PID    COMM        AGE(s)  FILE<br>17:04:51 3576  gcc           0.02  cc9JENsb.s<br>17:04:51 3632  rm            0.00  kernel.release.tmp<br>17:04:51 3656  rm            0.00  version.h.tmp<br>17:04:51 3678  rm            0.00  utsrelease.h.tmp<br>17:04:51 3698  gcc           0.01  ccTtEADr.s<br>17:04:51 3701  rm            0.00  .3697.tmp<br>17:04:51 736   systemd-udevd 0.00  queue<br>17:04:51 3703  gcc           0.16  cc05cPSr.s<br>17:04:51 3708  rm            0.01  .purgatory.o.d<br>17:04:51 3711  gcc           0.01  ccgk4xfE.s<br>17:04:51 3715  rm            0.01  .stack.o.d<br>17:04:51 3718  gcc           0.01  ccPiKOgD.s<br>17:04:51 3722  rm            0.01  .setup-x86_64.o.d<br>[...]<br></code></pre></td></tr></table></figure>
+<p>编译过程产生大量短期文件，都在不到一秒内被删除（见 AGE(s) 列）。作者借这个工具发现过若干小性能优化点：应用程序在某些不必要的地方使用了临时文件。工具用 kprobes 跟踪 VFS 的 <code>vfs_create()</code> 与 <code>vfs_unlink()</code> 获取创建/删除信息，这些调用不频繁，开销可忽略。</p>
+<p><strong>BCC</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">filelife [options]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><code>-p PID</code>：仅测量给定的进程。</li>
+</ul>
+<p><strong>bpftrace</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br><br>BEGIN<br>&#123;<br>	printf(&quot;%-6s %-16s %8s %s\n&quot;, &quot;PID&quot;, &quot;COMM&quot;, &quot;AGE(ms)&quot;, &quot;FILE&quot;);<br>&#125;<br><br>kprobe:vfs_create,<br>kprobe:security_inode_create<br>&#123;<br>	@birth[arg1] = nsecs;<br>&#125;<br><br>kprobe:vfs_unlink<br>/@birth[arg1]/<br>&#123;<br>	$dur = nsecs - @birth[arg1];<br>	delete(@birth[arg1]);<br>	$dentry = (struct dentry *)arg1;<br>	printf(&quot;%-6d %-16s %8d %s\n&quot;, pid, comm, $dur / 1000000,<br>	    str($dentry-&gt;d_name.name));<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>新内核可能不再使用 <code>vfs_create()</code>，所以文件创建信息也可以从 <code>security_inode_create()</code>（inode 创建的访问控制钩子，LSM）获取；若同一个文件两个事件都触发，后发生的事件会覆盖先前的时间戳，但对生命周期计算影响不大。创建时间戳以这些函数的 <code>arg1</code> 为键保存——该参数是 dentry 结构体指针地址，在这里充当全局唯一 ID；文件名同样从 dentry 中取。</p>
+<h2 id="3-8-vfsstat">3.8 vfsstat</h2>
+<p><code>vfsstat</code> 是 BCC 和 bpftrace 工具，按秒统计常见 VFS 调用：读/写（I/O）、创建、打开、fsync，给出最高层级的虚拟文件系统负载。下面是在一台 <strong>36-CPU</strong> 的 Hadoop 生产服务器上运行 BCC 版的结果：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text"># vfsstat<br>TIME         READ/s  WRITE/s CREATE/s  OPEN/s FSYNC/s<br>02:41:23:   1715013   38717        0    5379       0<br>02:41:24:    947879   30903        0   10547       0<br>02:41:25:   1064800   34387        0   57883       0<br>02:41:26:   1150847   36104        0    5105       0<br>02:41:27:   1281686   33610        0    2703       0<br>02:41:28:   1075975   31496        0    6204       0<br>02:41:29:    868243   34139        0    5090       0<br>02:41:30:    889394   31388        0    2730       0<br>02:41:31:   1124013   35483        0    8121       0<br>17:21:47:     11443    7876        0     507       0<br>[...]<br></code></pre></td></tr></table></figure>
+<p>每秒读取超过 <strong>100 万次</strong>。另一个细节是<strong>打开</strong>操作每秒超过 <strong>5000 次</strong>——打开是较慢的操作，需要内核做路径查找、创建文件对象，无缓存时还要创建文件元信息结构体。可以用 opensnoop 进一步调查，以减少每秒打开次数。</p>
+<p>vfsstat 用 kprobes 跟踪 <code>vfs_read()</code>、<code>vfs_write()</code>、<code>vfs_fsync()</code>、<code>vfs_open()</code>、<code>vfs_create()</code>，按秒以表格打印。VFS 调用可能极频繁（如上例每秒超 100 万次），开销不可忽视，这个频率下约为 <strong>1%～3%</strong>；工具适合临时调查，不适合 24×7 监控——监控一般要求额外开销 <strong>&lt; 0.1%</strong>。</p>
+<p>该工具一般只在调查初期有用。VFS 操作同时包含文件系统与网络系统，需要用其他工具（如 vfssize）进一步拆分。</p>
+<p><strong>BCC</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">vfsstat [interval [count]]<br></code></pre></td></tr></table></figure>
+<p>命令行仿照 <code>vmstat(1)</code> 等传统工具设计。</p>
+<p><strong>bpftrace</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing key VFS calls... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:vfs_read*,<br>kprobe:vfs_write*,<br>kprobe:vfs_fsync,<br>kprobe:vfs_open,<br>kprobe:vfs_create<br>&#123;<br>	@[func] = count();<br>&#125;<br><br>interval:s:1<br>&#123;<br>	time();<br>	print(@);<br>	clear(@);<br>&#125;<br><br>END<br>&#123;<br>	clear(@);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>输出每秒产生一次，是一个计数列表。这里用通配符匹配 <code>vfs_read</code>/<code>vfs_write</code> 的变体（如 <code>vfs_readv()</code>）；如有需要，可以用定位参数设定自定义输出周期。</p>
+<h2 id="3-9-vfscount">3.9 vfscount</h2>
+<p>vfsstat 只统计 5 个 VFS 函数；<code>vfscount</code> 统计<strong>所有</strong> VFS 函数（共 <strong>50 多个</strong>）的调用频率。BCC 版输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs text"># vfscount<br>Tracing... Ctrl-C to end.<br>^C<br>ADDR             FUNC                          COUNT<br>ffffffffb8473d01 vfs_fallocate                     1<br>ffffffffb849d301 vfs_kern_mount                    1<br>ffffffffb84b0851 vfs_fsync_range                   2<br>ffffffffb8487271 vfs_mknod                         3<br>ffffffffb8487101 vfs_symlink                      68<br>ffffffffb8488231 vfs_unlink                      376<br>ffffffffb8478161 vfs_writev                      525<br>ffffffffb8486d51 vfs_rmdir                       638<br>ffffffffb8487971 vfs_rename                      762<br>ffffffffb84874c1 vfs_mkdir                       768<br>ffffffffb84a2d61 vfs_getxattr                    894<br>ffffffffb84da761 vfs_lock_file                  1601<br>ffffffffb848c861 vfs_readlink                   3309<br>ffffffffb84b2451 vfs_statfs                    18346<br>ffffffffb8475ea1 vfs_open                     108173<br>ffffffffb847dbf1 vfs_statx_fd                 193851<br>ffffffffb847dc71 vfs_statx                    274022<br>ffffffffb847dbb1 vfs_getattr                  330689<br>ffffffffb847db21 vfs_getattr_nosec            331766<br>ffffffffb84790a1 vfs_write                    355960<br>ffffffffb8478df1 vfs_read                     712610<br></code></pre></td></tr></table></figure>
+<p>跟踪期间 <code>vfs_read()</code> 调用最频繁，共 <strong>712 610</strong> 次；<code>vfs_fallocate()</code> 只有 1 次。该工具开销与 vfsstat 类似，VFS 调用频繁时不可忽视。</p>
+<p>这个工具也可以用 BCC 的 <code>funccount(8)</code> 或 bpftrace 直接实现：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount &#x27;vfs_*&#x27;<br># bpftrace -e &#x27;kprobe:vfs_* &#123; @[func] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>这样统计只给出简单的高层信息，具体分析仍需深入。这些调用可能来自任何使用 VFS 的子系统：sockets（网络）、/dev 文件、/proc 文件；fsrwstat 提供了一种按文件系统类型区分各子系统的方式。</p>
+<h2 id="3-10-vfssize">3.10 vfssize</h2>
+<p><code>vfssize</code> 是 bpftrace 工具，用直方图统计 VFS 读尺寸和写尺寸，按进程名、VFS 文件名、操作类型分类。下面是 <strong>48-CPU</strong> 的 API 生产服务器上的结果：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br></pre></td><td class="code"><pre><code class="hljs text"># vfssize<br>Attaching 5 probes...<br><br>@[tomcat-exec-393, tomcat_access.log]:<br>[8K, 16K)              31 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>[...]<br><br>@[kafka-producer-, TCP]:<br>[4, 8)              2061 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[8, 16)                0 |                                                       |<br>[16, 32)               0 |                                                       |<br>[32, 64)            2032 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ |<br><br>@[EVCACHE_..., FIFO]:<br>[1]                 6376 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>[...]<br><br>@[grpc-default-wo, TCP]:<br>[4, 8)               101 |                                                       |<br>[8, 16)            12062 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[16, 32)            8217 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@              |<br>[32, 64)            7459 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@               |<br>[64, 128)           5488 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                          |<br>[128, 256)          2567 |@@@@@@@@@@@@@@                                         |<br>[256, 512)         11030 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[512, 1K)           9022 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@         |<br>[1K, 2K)            6131 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                  |<br>[2K, 4K)            6276 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                    |<br>[4K, 8K)            2581 |@@@@@@@@@@@@@                                          |<br>[8K, 16K)            950 |@@@@@                                                  |<br><br>@[grpc-default-wo, FIFO]:<br>[1]               266897 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br></code></pre></td></tr></table></figure>
+<p>输出显示 VFS 中其实包含网络与 FIFO 操作。进程 <code>grpc-default-wo</code>（被截断的名字）做了 <strong>266 897 次 1 字节读</strong>，看起来是个性能优化点——可以提高 I/O 尺寸；该进程同时有大量 TCP 读写，尺寸呈<strong>双峰分布</strong>。输出中只有一个真正的文件系统文件 <code>tomcat_access.log</code>，由 <code>tomcat-exec-393</code> 做了 31 次读写。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br><br>kprobe:vfs_read,<br>kprobe:vfs_readv,<br>kprobe:vfs_write,<br>kprobe:vfs_writev<br>&#123;<br>	@file[tid] = arg0;<br>&#125;<br><br>kretprobe:vfs_read,<br>kretprobe:vfs_readv,<br>kretprobe:vfs_write,<br>kretprobe:vfs_writev<br>/@file[tid]/<br>&#123;<br>	if (retval &gt;= 0) &#123;<br>		$file = (struct file *)@file[tid];<br>		$name = $file-&gt;f_path.dentry-&gt;d_name.name;<br>		if ((($file-&gt;f_inode-&gt;i_mode &gt;&gt; 12) &amp; 15) == DT_FIFO) &#123;<br>			@[comm, &quot;FIFO&quot;] = hist(retval);<br>		&#125; else &#123;<br>			@[comm, str($name)] = hist(retval);<br>		&#125;<br>	&#125;<br>	delete(@file[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@file);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序从四个 VFS 函数的<strong>第一个参数</strong>取 <code>file</code> 结构体，在 kretprobe 中取尺寸（<code>retval</code>）。对网络协议而言，协议名恰好保存在&quot;文件名&quot;里；对 FIFO 管道，文件名串不包含任何有用信息，所以直接输出 <code>&quot;FIFO&quot;</code>。</p>
+<p>vfssize 可以进一步改进：以 <code>probe</code> 为键按类型区分结果，也可以加入 PID 之类的信息。</p>
+<h2 id="3-11-fsrwstat">3.11 fsrwstat</h2>
+<p><code>fsrwstat</code> 展示如何定制 vfsstat，在输出中增加<strong>文件系统类型</strong>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs text"># fsrwstat<br>Attaching 7 probes...<br>Tracing VFS reads and writes... Hit Ctrl-C to end.<br><br>18:29:27<br>@[sockfs, vfs_write]: 1<br>@[sysfs, vfs_read]: 4<br>@[sockfs, vfs_read]: 5<br>@[devtmpfs, vfs_read]: 57<br>@[pipefs, vfs_write]: 156<br>@[pipefs, vfs_read]: 160<br>@[anon_inodefs, vfs_read]: 164<br>@[sockfs, vfs_writev]: 223<br>@[anon_inodefs, vfs_write]: 292<br>@[devpts, vfs_write]: 2634<br>@[ext4, vfs_write]: 104268<br>@[ext4, vfs_read]: 10495<br><br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出第一列就是不同文件系统类型，从而把 socket I/O 与 ext4 I/O 区分开。该输出显示当前系统 ext4 读写负载很重（<strong>IOPS 超过 100 000</strong>）。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing VFS reads and writes... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:vfs_read,<br>kprobe:vfs_readv,<br>kprobe:vfs_write,<br>kprobe:vfs_writev<br>&#123;<br>	@[str(((struct file *)arg0)-&gt;f_inode-&gt;i_sb-&gt;s_type-&gt;name), func] =<br>	    count();<br>&#125;<br><br>interval:s:1<br>&#123;<br>	time(); print(@); clear(@);<br>&#125;<br><br>END<br>&#123;<br>	clear(@);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序跟踪四个 VFS 函数，按函数名 + 文件系统类型做频率统计。<code>struct file *</code> 是这四个函数的第一个参数，所以可以把 <code>arg0</code> 直接强制转换，读取路径 <code>file-&gt;inode-&gt;superblock-&gt;file_system_type-&gt;name</code>。由于走 kprobes，这条读取路径是不稳定接口，未来内核版本可能改动。</p>
+<p>fsrwstat 可以继续添加其他 VFS 调用信息，只要能从函数参数（arg0、arg1、arg2 均可）读到文件系统名。</p>
+<h2 id="3-12-fileslower">3.12 fileslower</h2>
+<p><code>fileslower</code> 是 BCC 和 bpftrace 工具，显示延迟超过某阈值的<strong>同步模式</strong>文件读写。下列输出来自 BCC 版，跟踪超过 <strong>10 毫秒</strong>（默认阈值）的读写，取自一台 <strong>36-CPU</strong> 的 Hadoop 生产服务器：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text"># fileslower<br>Tracing sync read/writes slower than 10 ms<br>TIME(s)  COMM           TID    D BYTES   LAT(ms) FILENAME<br>0.142    java        111264    R 4096     25.53 part-00762-37d00f8d...<br>0.417    java          7122    R 65536    22.80 file.out.index<br>1.809    java         70560    R 8192     21.71 temp_local_3c9f655b...<br>2.592    java         47861    W 64512    10.43 blk_2191482458<br>2.605    java         47785    W 64512    34.45 blk_2191481297<br>4.454    java         47799    W 64512    24.84 blk_2191482039<br>4.987    java        111264    R 4096     10.36 part-00762-37d00f8d...<br>5.091    java         47895    W 64512    15.72 blk_2191483348<br>5.130    java         47906    W 64512    10.34 blk_2191484018<br>5.134    java         47799    W 504      13.73 blk_2191482039_1117768266.meta<br>5.303    java         47984    R 30       12.50 spark-core_2.11-2.3.2...<br>5.383    java         47899    W 64512    11.27 blk_2191483378<br>5.773    java         47998    W 64512    10.83 blk_2191487052<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出显示某个 java 进程写入耗时高达 <strong>34 毫秒</strong>，并给出对应的文件名。<code>D</code> 列是 I/O 方向（R 读、W 写）；<code>TIME(s)</code> 列说明慢读写并不特别频繁——每秒只出现几次。</p>
+<p>同步读写对应用性能影响很大，因为进程会被完全阻塞。本章多次强调：针对文件系统的性能分析往往比单纯磁盘 I/O 分析更有帮助，这就是一例。分析磁盘 I/O 时很容易找到&quot;看起来延迟很高、实际不影响应用&quot;的情况；反过来，如果 fileslower 报出高延迟，应用很可能确实受影响。</p>
+<p>同步读写会阻塞整个进程，所以&quot;很可能——但不 100% 肯定&quot;导致应用层问题：应用可能用后台 I/O 线程写盘，或者提前预热缓存，这类应用虽然使用同步 I/O，却不影响响应请求。</p>
+<p>该工具曾被用来证明应用延迟来源于文件系统；反过来也能展示：应用出现延迟时，实际上并没有缓慢 I/O 发生。</p>
+<p>fileslower 的工作方式是跟踪同步读写的 VFS 代码路径；当前实现会跟踪<strong>所有</strong> VFS 读写操作，再在内部过滤，只保留同步 I/O，所以额外开销可能比预想的稍大。</p>
+<p><strong>BCC</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">fileslower [options] [min_ms]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><code>-p PID</code>：仅测量给定的进程。</li>
+</ul>
+<p><code>min_ms</code> 是最低阈值（毫秒）。取 <strong>0</strong> 会打印所有同步读写操作，按事件频率可能每秒几千条，除非确有需求一般不应使用；不提供该参数时默认 <strong>10 毫秒</strong>。</p>
+<p><strong>bpftrace</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br><br>BEGIN<br>&#123;<br>	printf(&quot;%-8s %-16s %-6s T %-7s %7s %s\n&quot;, &quot;TIMEns&quot;, &quot;COMM&quot;, &quot;PID&quot;,<br>	    &quot;BYTES&quot;, &quot;LATms&quot;, &quot;FILE&quot;);<br>&#125;<br><br>kprobe:new_sync_read,<br>kprobe:new_sync_write<br>&#123;<br>	$file = (struct file *)arg0;<br>	if ($file-&gt;f_path.dentry-&gt;d_name.len != 0) &#123;<br>		@name[tid] = $file-&gt;f_path.dentry-&gt;d_name.name;<br>		@size[tid] = arg2;<br>		@start[tid] = nsecs;<br>	&#125;<br>&#125;<br><br>kretprobe:new_sync_read<br>/@start[tid]/<br>&#123;<br>	$read_ms = (nsecs - @start[tid]) / 1000000;<br>	if ($read_ms &gt;= 1) &#123;<br>		printf(&quot;%-8d %-16s %-6d R %-7d %7d %s\n&quot;, nsecs / 1000000,<br>		    comm, pid, @size[tid], $read_ms, str(@name[tid]));<br>	&#125;<br>	delete(@start[tid]); delete(@size[tid]); delete(@name[tid]);<br>&#125;<br>kretprobe:new_sync_write<br>/@start[tid]/<br>&#123;<br>	$write_ms = (nsecs - @start[tid]) / 1000000;<br>	if ($write_ms &gt;= 1) &#123;<br>		printf(&quot;%-8d %-16s %-6d W %-7d %7d %s\n&quot;, nsecs / 1000000,<br>		    comm, pid, @size[tid], $write_ms, str(@name[tid]));<br>	&#125;<br>	delete(@start[tid]); delete(@size[tid]); delete(@name[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@start); clear(@size); clear(@name);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序用 kprobes 跟踪 <code>new_sync_read()</code> 和 <code>new_sync_write()</code>。kprobes 是不稳定接口，这段代码未必兼容不同内核版本。BCC 版采用不同方案：跟踪高层函数 <code>__vfs_read()</code> 与 <code>__vfs_write()</code>，在内部过滤出同步读写。</p>
+<h2 id="3-13-filetop：按-I-O-量排序的文件">3.13 filetop：按 I/O 量排序的文件</h2>
+<p><code>filetop</code> 是 BCC 工具，功能类似 <code>top(1)</code>，但关注<strong>文件</strong>——显示读写最频繁的文件的文件名。下面输出在 <strong>36-CPU</strong> 的 Hadoop 生产服务器上产生：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs text"># filetop<br>Tracing... Output every 1 secs. Hit Ctrl-C to end<br><br>02:31:38 loadavg: 39.53 36.71 32.66 26/3427 30188<br><br>TID    COMM            READS  WRITES R_Kb   W_Kb   T FILE<br>113962 java            15171       0  60684      0   R part-00903-37d00f8d-ecf9-4...<br>23110  java                7       0   7168      0   R temp_local_6ba99afa-351d-4...<br>25836  java               48       0   3072      0   R map_4141.out<br>26890  java               46       0   2944      0   R map_5827.out<br>26788  java               42       0   2688      0   R map_4363.out<br>26788  java               18       0   1152      0   R map_4756.out.merged<br>70560  java              130       0   1085      0   R temp_local_1bd4386b-b33c-4...<br>70560  java              130       0   1079      0   R temp_local_a3938a84-9f23-4...<br>70560  java              127       0   1053      0   R temp_local_3c9f655b-06e4-4...<br>26890  java               16       0   1024      0   R map_11374.out.merged<br>26890  java               15       0    960      0   R map_5262.out.merged<br>26788  java               15       0    960      0   R map_20423.out.merged<br>26788  java               14       0    896      0   R map_4371.out.merged<br>26890  java               14       0    896      0   R map_10138.out.merged<br>26890  java               13       0    832      0   R map_4991.out.merged<br>25836  java               13       0    832      0   R map_3994.out.merged<br>25836  java               13       0    832      0   R map_4651.out.merged<br>25836  java               13       0    832      0   R map_16267.out.merged<br>25836  java               13       0    832      0   R map_15255.out.merged<br>26788  java               12       0    768      0   R map_6917.out.merged<br>[...]<br></code></pre></td></tr></table></figure>
+<p>默认只显示前 20 个文件，按读取字节数排序，每秒刷新屏幕一次。上面输出中 “part-00903-37d00f8d”（文件名已截断）一秒内读取字节数最多，达 60MB、读取 15171 次；输出没有直接给平均读取尺寸，但可由这两个值算出约 4KB。</p>
+<p>用途是定性分析负载特征、观察文件操作，作用类似用 <code>top(1)</code> 找出意外大量消耗 CPU 的进程——这里找出大量消耗 I/O 的文件。默认只展示普通文件（内核代码里的 <code>DT_REG</code> 类型）；加 <code>-a</code> 可以输出所有文件（含 TCP socket）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># filetop -a<br>[...]<br>TID     COMM              READS  WRITES R_KB   W_KB   T FILE<br>32857   java              718    0      15756  0      S TCP<br>120597  java              12     0      12288  0      R temp_local_3807d4ca-b41e-3...<br>32770   java              502    0      10118  0      S TCP<br>32507   java              199    0      4212   0      S TCP<br>88371   java              186    0      1775   0      R temp_local_215ae692-35a4-2...<br>[...]<br></code></pre></td></tr></table></figure>
+<p>列的含义：</p>
+<ul>
+<li><strong>TID</strong>：线程 ID。</li>
+<li><strong>COMM</strong>：进程/线程名。</li>
+<li><strong>READS</strong>：周期内的读取次数。</li>
+<li><strong>WRITES</strong>：周期内的写入次数。</li>
+<li><strong>R_KB</strong>：周期内总读取字节数。</li>
+<li><strong>W_KB</strong>：周期内总写入字节数。</li>
+<li><strong>T</strong>：文件类型，R 普通文件、S 网络 socket、O 其他。</li>
+<li><strong>FILE</strong>：文件名。</li>
+</ul>
+<p>工具用 kprobes 跟踪 <code>vfs_read()</code> 和 <code>vfs_write()</code>；文件类型从 inode 类型读取，用 <code>S_ISREG()</code> 和 <code>S_ISSOCK()</code> 两个内核宏判断。VFS 读写非常频繁时额外消耗不可忽视：它既要统计各类信息，又要读文件名，开销比其他工具略高。</p>
+<p>命令行用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">filetop [options] [ interval [count] ]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><code>-C</code>：不要清空屏幕，继续滚动输出。</li>
+<li><code>-r ROWS</code>：打印给定的行数（默认 20）。</li>
+<li><code>-p PID</code>：仅测量给定的进程。</li>
+</ul>
+<p><code>-C</code> 可以保留终端的滚动缓冲区，从而记录一段时间的输出分析趋势</p>
+<h2 id="3-14-writesync：同步写标志">3.14 writesync：同步写标志</h2>
+<p><code>writesync</code> 是 bpftrace 工具，跟踪常规文件的 VFS 写入，展示哪些写入使用了同步写标志（<code>O_SYNC</code> 或 <code>O_DSYNC</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># writesync.bt<br>Attaching 2 probes...<br>Tracing VFS write sync flags... Hit Ctrl-C to end.<br>^C<br><br>@regular[cronolog, output_20190520_06.log]: 1<br>@regular[VM Thread, gc.log]: 2<br>@regular[cronolog, catalina_20190520_06.out]: 9<br>@regular[tomcat-exec-142, tomcat_access.log]: 15<br>[...]<br><br>@sync[dd, outfile]: 100<br></code></pre></td></tr></table></figure>
+<p>输出显示一系列普通文件写入，以及来自 <code>dd</code> 进程的 100 次写入、文件名为 <code>outfile</code>。下面用 <code>dd</code> 做了测试：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">dd if=/dev/zero of=outfile oflag=sync count=100<br></code></pre></td></tr></table></figure>
+<p>同步写必须等待存储 I/O 完全完成（写穿透 write-through 模式）；普通写入只需写进缓存就成功（写回 write-back 模式）。所以同步 I/O 很慢；如果不需要同步语义，去掉这个标志可以大幅提升性能。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br>#include &lt;asm-generic/fcntl.h&gt;<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing VFS write sync flags... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:vfs_write,<br>kprobe:vfs_writev<br>&#123;<br>	$file = (struct file *)arg0;<br>	$name = $file-&gt;f_path.dentry-&gt;d_name.name;<br>	if ((($file-&gt;f_inode-&gt;i_mode &gt;&gt; 12) &amp; 15) == DT_REG) &#123;<br>		if ($file-&gt;f_flags &amp; O_DSYNC) &#123;<br>			@sync[comm, str($name)] = count();<br>		&#125; else &#123;<br>			@regular[comm, str($name)] = count();<br>		&#125;<br>	&#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序检查文件是否为普通文件（<code>DT_REG</code>），同时检查是否存在 <code>O_DSYNC</code> 标志（<code>O_SYNC</code> 内部也会设置该标志）。</p>
+<h2 id="3-15-filetype：按文件类型看-VFS-读写">3.15 filetype：按文件类型看 VFS 读写</h2>
+<p><code>filetype</code> 是 bpftrace 工具，跟踪 VFS 读写，同时记录文件类型与进程名。在 36-CPU 生产系统上做软件编译时的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs text"># filetype.bt<br>Attaching 4 probes...<br>^C<br><br>@[regular, vfs_read, expr]: 1<br>@[character, vfs_read, bash]: 10<br>[...]<br>@[socket, vfs_write, sshd]: 435<br>@[fifo, vfs_write, cat]: 464<br>@[regular, vfs_write, sh]: 697<br>@[regular, vfs_write, as]: 785<br>@[regular, vfs_read, objtool]: 932<br>@[fifo, vfs_read, make]: 1033<br>@[regular, vfs_read, as]: 1437<br>@[regular, vfs_read, gcc]: 1563<br>@[regular, vfs_read, cat]: 2196<br>@[regular, vfs_read, sh]: 8391<br>@[regular, vfs_read, fixdep]: 11299<br>@[fifo, vfs_read, sh]: 15422<br>@[regular, vfs_read, cc1]: 16851<br>@[regular, vfs_read, make]: 39600<br></code></pre></td></tr></table></figure>
+<p>大部分文件类型是 “regular”（普通文件），由编译过程中的 <code>make</code>、<code>cc1</code>、<code>gcc</code> 等工具读写。输出中还有 sshd 的 socket 写入（SSH 服务器发送网络包），以及 bash 进程的字符模式读取（应是从 <code>/dev/pts/1</code> 字符设备读取用户输入）。</p>
+<p>输出也包含 FIFO 读写，下面的管道演示了它的角色：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">window1$ tar cf - dir1 | gzip &gt; dir1.tar.gz<br>window2# filetype.bt<br>Attaching 4 probes...<br>^C<br>[...]<br>@[regular, vfs_write, gzip]: 36<br>@[fifo, vfs_write, tar]: 191<br>@[fifo, vfs_read, gzip]: 191<br>@[regular, vfs_read, tar]: 425<br></code></pre></td></tr></table></figure>
+<p>FIFO 类型就是 shell 管道：<code>tar(1)</code> 读取普通文件并把内容写入 FIFO 管道，<code>gzip</code> 从 FIFO 读取并写入一个普通文件。</p>
+<p>源码第一版（按 inode 的 <code>st_mode</code> 高位查表）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br><br>BEGIN<br>&#123;<br>	// from uapi/linux/stat.h:<br>	@type[0xc000] = &quot;socket&quot;;<br>	@type[0xa000] = &quot;link&quot;;<br>	@type[0x8000] = &quot;regular&quot;;<br>	@type[0x6000] = &quot;block&quot;;<br>	@type[0x4000] = &quot;directory&quot;;<br>	@type[0x2000] = &quot;character&quot;;<br>	@type[0x1000] = &quot;fifo&quot;;<br>	@type[0] = &quot;other&quot;;<br>&#125;<br><br>kprobe:vfs_read,<br>kprobe:vfs_readv,<br>kprobe:vfs_write,<br>kprobe:vfs_writev<br>&#123;<br>	$file = (struct file *)arg0;<br>	$mode = $file-&gt;f_inode-&gt;i_mode;<br>	@[@type[$mode &amp; 0xf000], func, comm] = count();<br>&#125;<br><br>END<br>&#123;<br>	clear(@type);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>BEGIN 块建立哈希表 <code>@type</code>，把 inode 文件模式映射为字符串，供 kprobes 跟踪 VFS 函数时查找。</p>
+<p>两个月后作者写另一个 socket I/O 工具时，发现没有 VFS 工具按 <code>include/linux/fs.h</code> 列出文件类型（<code>DT_FIFO</code>、<code>DT_CHR</code> 等），于是写了第二版（不含 <code>DT_</code> 前缀）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing VFS reads and writes... Hit Ctrl-C to end.\n&quot;);<br>	// from include/linux/fs.h:<br>	@type2str[0] = &quot;UNKNOWN&quot;;<br>	@type2str[1] = &quot;FIFO&quot;;<br>	@type2str[2] = &quot;CHR&quot;;<br>	@type2str[4] = &quot;DIR&quot;;<br>	@type2str[6] = &quot;BLK&quot;;<br>	@type2str[8] = &quot;REG&quot;;<br>	@type2str[10] = &quot;LNK&quot;;<br>	@type2str[12] = &quot;SOCK&quot;;<br>	@type2str[14] = &quot;WHT&quot;;<br>&#125;<br><br>kprobe:vfs_read,<br>kprobe:vfs_readv,<br>kprobe:vfs_write,<br>kprobe:vfs_writev<br>&#123;<br>	$file = (struct file *)arg0;<br>	$type = ($file-&gt;f_inode-&gt;i_mode &gt;&gt; 12) &amp; 15;<br>	@[@type2str[$type], func, comm] = count();<br>&#125;<br><br>END<br>&#123;<br>	clear(@type2str);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>这实际成了 filetype(8) 的第二个版本，用不同的内核头文件做文件类型查找；书中同时收录两版，说明同一目标可以有多种实现方式。</p>
+<h2 id="3-16-cachestat：页缓存命中率">3.16 cachestat：页缓存命中率</h2>
+<p><code>cachestat</code> 是 BCC 工具，显示页缓存命中率统计，可检查页缓存的有效程度，在应用调优中展示缓存相关信息。36-CPU 的 Hadoop 生产服务器上的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># cachestat<br>    HITS   MISSES  DIRTIES HITRATIO   BUFFERS_MB  CACHED_MB<br>   53401     2755    20953    95.09%           14      90223<br>   49599     4098    21460    92.37%           14      90230<br>   16601     2689    61329    86.06%           14      90381<br>   15197     2477    58028    85.99%           14      90522<br>   18169     4402    51421    80.50%           14      90656<br>   57604     3064    22117    94.95%           14      90693<br>   76559     3777     3128    95.30%           14      90692<br>   49044     3621    26570    93.12%           14      90743<br>[...]<br></code></pre></td></tr></table></figure>
+<p>命中率常在 90% 以上，但把系统和应用从 90% 优化到接近 100% 带来的性能提升，远大于这 10% 的差别——此时应用可以完全在内存中运行，不必等待磁盘 I/O。</p>
+<p>Cassandra、Elasticsearch、PostgreSQL 等大型云数据库大量使用页缓存，让常访问的数据常驻内存；规划这类存储时最关键的问题是&quot;最活跃的数据集能否完全装入预期内存容量&quot;。Netflix 团队用 cachestat 管理有状态服务，也用它选择数据压缩算法、判断增加内存能否提升应用性能。</p>
+<p>在闲置系统上创建 1GB 文件的示例，<code>-T</code> 增加时间戳列：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># cachestat -T<br>TIME         HITS   MISSES  DIRTIES HITRATIO   BUFFERS_MB  CACHED_MB<br>21:06:47        0        0        0    0.00%            9         191<br>21:06:48        0        0   120889    0.00%            9         663<br>21:06:49        0        0   141167    0.00%            9        1215<br>21:06:50      795        0        1  100.00%            9        1215<br>21:06:51        0        0        0    0.00%            9        1215<br></code></pre></td></tr></table></figure>
+<p>DIRTIES 列显示写入页缓存的脏页数量；同时 CACHED_MB 增加 1024MB，正好等于新建文件的大小。接下来把文件写入磁盘并从页缓存中移除（该操作会删除所有页缓存内存页）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text"># sync<br># echo 3 &gt; /proc/sys/vm/drop_caches<br></code></pre></td></tr></table></figure>
+<p>随后读取该文件两次，同时用 cachestat 每 10 秒记录一次：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># cachestat -T 10<br>TIME         HITS   MISSES  DIRTIES HITRATIO   BUFFERS_MB  CACHED_MB<br>21:08:58      771        0        1  100.00%            8         190<br>21:09:08    33036    53975       16   37.97%            9         400<br>21:09:18       15    68544        2    0.02%            9         668<br>21:09:28      798    65632        1    1.20%            9         924<br>21:09:38        5    67424        0    0.01%            9        1187<br>21:09:48     3757    11329        0   24.90%            9        1232<br>21:09:58     2082        0        1  100.00%            9        1232<br>21:10:08   268421       11       12  100.00%            9        1232<br>21:10:18        6        0        0  100.00%            9        1232<br>21:10:19      784        0        1  100.00%            9        1232<br></code></pre></td></tr></table></figure>
+<p>该文件在 21:09:08 和 21:09:48 之间被读取一次：MISSES 频率升高、HITRATIO 下降，同时 CACHED_MB 增长 1024MB。21:10:08 第二次读取时完全从页缓存命中（100%）。</p>
+<p>cachestat 内部用 kprobes 跟踪以下内核函数：</p>
+<ul>
+<li><code>mark_page_accessed()</code>：测量缓存访问。</li>
+<li><code>mark_buffer_dirty()</code>：测量缓存写入。</li>
+<li><code>add_to_page_cache_lru()</code>：测量页添加操作。</li>
+<li><code>account_page_dirtied()</code>：测量脏页数量。</li>
+</ul>
+<p>因为使用 kprobes、与内核实现细节绑定，不同内核版本上需要做一定修改；目前这个工具的最大作用是证明这类工具可以被写出来。</p>
+<p>这些页缓存函数调用极频繁：每秒可能被调用几百万次。极端情况下额外消耗可能超过 <strong>30%</strong>，一般情况没有这么高；生产系统使用前应先在测试环境测试。</p>
+<p>命令行用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">cachestat [options] [interval [count]]<br></code></pre></td></tr></table></figure>
+<p><code>-T</code> 在输出中增加一列时间戳。另有 <code>cachetop</code> BCC 工具，使用 curses 库、按进程统计 cachestat，以类似 <code>top(1)</code> 的方式显示。</p>
+<h2 id="3-17-writeback：写回事件与耗时">3.17 writeback：写回事件与耗时</h2>
+<p><code>writeback</code> 是 bpftrace 工具，展示页缓存写回操作：页扫描时间、脏页写入磁盘时间、写回事件类型及持续时间。36-CPU 系统上的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs text"># writeback.bt<br>Attaching 4 probes...<br>Tracing writeback... Hit Ctrl-C to end.<br>TIME      DEVICE   PAGES    REASON           ms<br>03:42:50  253:1    0        periodic         0.013<br>03:42:55  253:1    40       periodic         0.167<br>03:43:00  253:1    0        periodic         0.005<br>03:43:01  253:1    11268    background       6.112<br>03:43:01  253:1    11266    background       7.977<br>03:43:01  253:1    11314    background       22.209<br>03:43:02  253:1    11266    background       20.698<br>03:43:02  253:1    11266    background       7.421<br>03:43:02  253:1    11266    background       11.382<br>03:43:02  253:1    11266    background       6.954<br>03:43:02  253:1    11266    background       8.749<br>03:43:02  253:1    11266    background       14.518<br>03:43:04  253:1    38836    sync             64.655<br>03:43:04  253:1    0        sync             0.004<br>03:43:04  253:1    0        sync             0.002<br>03:43:09  253:1    0        periodic         0.012<br>03:43:14  253:1    0        periodic         0.016<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出先由每 5 秒一次的周期性（periodic）写回开始，涉及页数不多（0、40、0）。接着是一系列后台（background）写回，每次写入一万多个页，每次耗时 6～22 毫秒，这是系统空闲内存低时的异步页写回。若该时间与其他监控工具发现的应用性能问题时间吻合，就可能说明应用受文件系统写回影响。写回行为可调（例如通过 sysctl 的 <code>vm.dirty_writeback_centisecs</code>）。3:43:04 发生一次同步写回，64 毫秒写入 38836 个页。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing writeback... Hit Ctrl-C to end.\n&quot;);<br>	printf(&quot;%-9s %-8s %-8s %-16s %s\n&quot;, &quot;TIME&quot;, &quot;DEVICE&quot;, &quot;PAGES&quot;,<br>	    &quot;REASON&quot;, &quot;ms&quot;);<br><br>	// see /sys/kernel/debug/tracing/events/writeback/writeback_start/format<br>	@reason[0] = &quot;background&quot;;<br>	@reason[1] = &quot;vmscan&quot;;<br>	@reason[2] = &quot;sync&quot;;<br>	@reason[3] = &quot;periodic&quot;;<br>	@reason[4] = &quot;laptop_timer&quot;;<br>	@reason[5] = &quot;free_more_memory&quot;;<br>	@reason[6] = &quot;fs_free_space&quot;;<br>	@reason[7] = &quot;forker_thread&quot;;<br>&#125;<br><br>tracepoint:writeback:writeback_start<br>&#123;<br>	@start[args-&gt;sb_dev] = nsecs;<br>	@pages[args-&gt;sb_dev] = args-&gt;nr_pages;<br>&#125;<br><br>tracepoint:writeback:writeback_written<br>/@start[args-&gt;sb_dev]/<br>&#123;<br>	$sb_dev = args-&gt;sb_dev;<br>	$s = @start[$sb_dev];<br>	$lat = $s ? (nsecs - $s) / 1000 : 0;<br>	$pages = @pages[$sb_dev] - args-&gt;nr_pages;<br><br>	time(&quot;%H:%M:%S  &quot;);<br>	printf(&quot;%-8s %-8d %-16s %d.%03d\n&quot;, args-&gt;name, $pages,<br>	    @reason[args-&gt;reason], $lat / 1000, $lat % 1000);<br><br>	delete(@start[$sb_dev]);<br>	delete(@pages[$sb_dev]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@reason);<br>	clear(@start);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序建立 <code>@reason</code> 映射表，把原因标识符映射为可读字符串；按设备分类测量写回时间，在 <code>writeback_written</code> 跟踪点上输出其他信息。页数量通过检查 <code>args-&gt;nr_pages</code> 的下降计算，与内核统计方式一致（见 <code>fs/fs-writeback.c</code> 中 <code>wb_writeback()</code> 源码）。</p>
+<h2 id="3-18-dcstat：目录缓存命中率">3.18 dcstat：目录缓存命中率</h2>
+<p><code>dcstat</code> 是 BCC 和 bpftrace 工具，展示目录缓存（dcache）统计。下面是 36-CPU Hadoop 服务器上 BCC 版的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># dcstat<br>TIME        REFS/s   SLOW/s   MISS/s   HIT%<br>22:48:20:   661815   27942    20814    96.86<br>22:48:21:   540677   87375    80708    85.07<br>22:48:22:   271719   4042     914      99.66<br>22:48:23:   434353   4765     37       99.99<br>22:48:24:   766316   5860     607      99.92<br>22:48:25:   567078   7866     2279     99.60<br>22:48:26:   556771   26845    20431    96.33<br>22:48:27:   558992   4095     747      99.87<br>22:48:28:   299356   3785     105      99.96<br>[...]<br></code></pre></td></tr></table></figure>
+<p>命中率超过 99%，每秒超过 500000 次查找。列说明：</p>
+<ul>
+<li><strong>REF/s</strong>：dcache 每秒的查找次数。</li>
+<li><strong>SLOW/s</strong>：Linux 2.5.11 之后，dcache 对常用记录（“/”“/user”）的查找做了优化以利用 CPU 缓存；此列显示未使用该优化的查找（慢速查找）次数。</li>
+<li><strong>MISS/s</strong>：dcache 查找失败次数。目录记录可能仍在内存中，但 dcache 没有返回。</li>
+<li><strong>HIT%</strong>：命中次数与总查找次数的比率。</li>
+</ul>
+<p>程序用 kprobes 跟踪 <code>lookup_fast()</code>，用 kretprobes 跟踪 <code>d_lookup()</code>。这些函数依系统负载可能调用很频繁，工具额外消耗不可忽视，使用前应先在测试环境测试。</p>
+<p><strong>BCC</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">dcstat [interval [count]]<br></code></pre></td></tr></table></figure>
+<p>命令行基于传统工具（如 <code>vmstat(1)</code>）设计。</p>
+<p><strong>bpftrace</strong> 输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># dcstat.bt<br>Attaching 4 probes...<br>Tracing dcache lookups... Hit Ctrl-C to end.<br>    REFS    MISSES  HIT%<br>  234096     16111   93%<br>  495104     36714   92%<br>  461846     36543   92%<br>  460245     36154   92%<br>[...]<br></code></pre></td></tr></table></figure>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing dcache lookups... Hit Ctrl-C to end.\n&quot;);<br>	printf(&quot;%10s %10s %5s\n&quot;, &quot;REFS&quot;, &quot;MISSES&quot;, &quot;HIT%&quot;);<br>&#125;<br><br>kprobe:lookup_fast &#123; @hits++; &#125;<br><br>kretprobe:d_lookup /retval == 0/ &#123; @misses++; &#125;<br><br>interval:s:1<br>&#123;<br>	$refs = @hits + @misses;<br>	$percent = $refs &gt; 0 ? 100 * @hits / $refs : 0;<br>	printf(&quot;%10d %10d %4d%%\n&quot;, $refs, @misses, $percent);<br>	clear(@hits);<br>	clear(@misses);<br>&#125;<br><br>END<br>&#123;<br>	clear(@hits);<br>	clear(@misses);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>使用三元操作符避免除 0 错误；极端情况下可能测得 0 命中和 0 命空。</p>
+<h2 id="3-19-dcsnoop：逐次查看-dcache-查找">3.19 dcsnoop：逐次查看 dcache 查找</h2>
+<p><code>dcsnoop</code> 是 BCC 和 bpftrace 工具，跟踪目录缓存查找，展示每次查找的详细信息。依查找频率不同，输出可能很多，每秒可达几千行。下面是 BCC 版用 <code>-a</code> 显示所有查找的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text"># dcsnoop -a<br>TIME(s)     PID    COMM              T FILE<br>0.005463    2663   snmpd             R proc/sys/net/ipv6/conf/eth0/forwarding<br>0.005471    2663   snmpd             R sys/net/ipv6/conf/eth0/forwarding<br>0.005479    2663   snmpd             R net/ipv6/conf/eth0/forwarding<br>0.005487    2663   snmpd             R ipv6/conf/eth0/forwarding<br>0.005495    2663   snmpd             R conf/eth0/forwarding<br>0.005503    2663   snmpd             R eth0/forwarding<br>0.005511    2663   snmpd             R forwarding<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出显示路径 <code>/proc/sys/net/ipv6/conf/eth0/forwarding</code> 被 snmpd 查找，并展示路径如何被逐级查找。“T” 列是类型：R 表示查找、M 表示命空。</p>
+<p>工具与 dcstat(8) 工作方式类似，都用 kprobes。中等负载下额外消耗预计很高（每个事件都打印一行输出）；目标用法是短期使用，调查 dcstat 展示的命空问题。</p>
+<p><strong>BCC</strong> 版只支持一个选项 <code>-a</code>，同时展示查找与命空操作；默认只显示命空操作。</p>
+<p><strong>bpftrace</strong> 源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br>#include &lt;linux/sched.h&gt;<br><br>// from fs/namei.c:<br>struct nameidata &#123;<br>	struct path	path;<br>	struct qstr	last;<br>	// [...]<br>&#125;;<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing dcache lookups... Hit Ctrl-C to end.\n&quot;);<br>	printf(&quot;%-8s %-6s %-16s %1s %s\n&quot;, &quot;TIME&quot;, &quot;PID&quot;, &quot;COMM&quot;, &quot;T&quot;, &quot;FILE&quot;);<br>&#125;<br><br>// comment out this block to avoid showing hits:<br>kprobe:lookup_fast<br>&#123;<br>	$nd = (struct nameidata *)arg0;<br>	printf(&quot;%-8d %-6d %-16s R %s\n&quot;, elapsed / 1000000, pid, comm,<br>	    str($nd-&gt;last.name));<br>&#125;<br><br>kprobe:d_lookup<br>&#123;<br>	$name = (struct qstr *)arg1;<br>	@fname[tid] = $name-&gt;name;<br>&#125;<br><br>kretprobe:d_lookup<br>/@fname[tid]/<br>&#123;<br>	if (retval == 0) &#123;<br>		printf(&quot;%-8d %-6d %-16s M %s\n&quot;, elapsed / 1000000, pid, comm,<br>		    str(@fname[tid]));<br>	&#125;<br>	delete(@fname[tid]);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序需要使用 <code>nameidata</code> 结构体中的 <code>last</code> 成员，该字段不在内核头文件里，所以要在程序中自行声明。</p>
+<h2 id="3-20-mountsnoop：挂载与卸载">3.20 mountsnoop：挂载与卸载</h2>
+<p><code>mountsnoop</code> 是 BCC 工具，输出挂载的文件系统；可用于调试问题，尤其适合在容器环境中查看容器启动时加载的文件系统。输出示例：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text"># mountsnoop<br>COMM              PID      TID      MNT_NS       CALL<br>systemd-logind    1392     1392     4026531840   mount(&quot;tmpfs&quot;, &quot;/run/user/116&quot;, &quot;tmpfs&quot;,<br>MS_NOSUID|MS_NODEV, &quot;mode=0700,uid=116,gid=65534,size=25778348032&quot;) = 0<br>systemd-logind    1392     1392     4026531840   umount(&quot;/run/user/116&quot;, MNT_DETACH) = 0<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出展示 systemd-logind 针对 <code>/run/user/116</code> 的 tmpfs 执行 <code>mount</code> 和 <code>umount</code>。工具通过跟踪 <code>mount</code>/<code>umount</code> 系统调用（用 kprobes 跟踪其内核函数）实现；挂载操作不频繁，额外消耗可忽略。</p>
+<h2 id="3-21-xfsslower：慢的-XFS-操作">3.21 xfsslower：慢的 XFS 操作</h2>
+<p><code>xfsslower</code> 是 BCC 工具，跟踪常见 XFS 操作（read、write、open、fsync），对超过阈值的慢操作打印每个事件的详情。下面是在 36-CPU 生产系统上跟踪耗时超过 10 毫秒（默认值）的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text"># xfsslower<br>Tracing XFS operations slower than 10 ms<br>TIME     COMM       PID    T BYTES   OFF_KB   LAT(ms) FILENAME<br>02:04:07 java       5565   R 63559   360237     17.16 shuffle_2_63762_0.data<br>02:04:07 java       5565   R 44203   151427     12.59 shuffle_0_12138_0.data<br>02:04:07 java       5565   R 39911   106647     34.96 shuffle_0_12138_0.data<br>02:04:07 java       5565   R 65536   340788     14.80 shuffle_2_101288_0.data<br>02:04:07 java       5565   R 65536   340744     14.73 shuffle_2_103383_0.data<br>02:04:07 java       5565   R 64182   361925     59.44 shuffle_2_64928_0.data<br>02:04:07 java       5565   R 44215   108517     12.14 shuffle_0_12138_0.data<br>02:04:07 java       5565   R 63370   338650     23.23 shuffle_2_104532_0.data<br>02:04:07 java       5565   R 63708   360777     22.61 shuffle_2_65806_0.data<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出显示 java 进程的频繁读取超过 10 毫秒。与 fileslower 类似，跟踪点离应用非常近，测得的延迟很可能直接影响应用。</p>
+<p>工具用 kprobes 跟踪 <code>file_operations</code> 结构体里的内核函数（见 Linux 的 <code>fs/xfs/xfs_file.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file_operations</span> <span class="hljs-title">xfs_file_operations</span> =</span> &#123;<br>	.llseek		= xfs_file_llseek,<br>	.read_iter	= xfs_file_read_iter,<br>	.write_iter	= xfs_file_write_iter,<br>	.splice_read	= generic_file_splice_read,<br>	.splice_write	= iter_file_splice_write,<br>	.unlocked_ioctl	= xfs_file_ioctl,<br><span class="hljs-meta">#<span class="hljs-keyword">ifdef</span> CONFIG_COMPAT</span><br>	.compat_ioctl	= xfs_file_compat_ioctl,<br><span class="hljs-meta">#<span class="hljs-keyword">endif</span></span><br>	.mmap		= xfs_file_mmap,<br>	.mmap_supported_flags = MAP_SYNC,<br>	.open		= xfs_file_open,<br>	.release	= xfs_file_release,<br>	.fsync		= xfs_file_fsync,<br>	.get_unmapped_area = thp_get_unmapped_area,<br>	.fallocate	= xfs_file_fallocate,<br>	.remap_file_range = xfs_file_remap_range,<br>&#125;;<br></code></pre></td></tr></table></figure>
+<p>程序通过跟踪 <code>xfs_file_read_iter()</code> 识别读、<code>xfs_file_write_iter()</code> 识别写，其余类推；这些函数随内核版本可能变化，使用时可能需要修改。额外消耗与操作频率及超阈值事件的发生频率有关；对大量读写的负载，即使没有事件超过阈值，额外消耗也不可忽视。</p>
+<p>命令行用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">xfsslower [options] [min_ms]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><code>-p PID</code>：仅测量给定的进程。</li>
+</ul>
+<p><code>min_ms</code> 是最低阈值（毫秒）。指定 0 会打印所有事件，按事件频率每秒可能有几千条，除特殊情况外不建议；无参数时使用默认 10 毫秒。</p>
+<p>下一个工具用 bpftrace 把相同函数以延迟直方图形式统计，而不输出每个事件。</p>
+<h2 id="3-22-xfsdist：XFS-操作延迟直方图">3.22 xfsdist：XFS 操作延迟直方图</h2>
+<p><code>xfsdist</code> 是 BCC 和 bpftrace 工具，观测 XFS，用直方图统计常见操作的延迟：read、write、open、fsync。下面是 BCC 版在 36-CPU Hadoop 生产服务器上运行 10 秒（<code>xfsdist 10 1</code>）的结果：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs text"># xfsdist 10 1<br>Tracing XFS operation latency... Hit Ctrl-C to end.<br>23:55:23:<br><br>operation = &#x27;read&#x27;<br>     usecs               : count     distribution<br>         0 -&gt; 1          : 5492     |*********************************|<br>         2 -&gt; 3          : 4384     |***************************      |<br>         4 -&gt; 7          : 3387     |**********************           |<br>         8 -&gt; 15         : 1675     |**********                       |<br>        16 -&gt; 31         : 7429     |*********************************|<br>        32 -&gt; 63         : 574      |***                              |<br>        64 -&gt; 127        : 407      |**                               |<br>       128 -&gt; 255        : 163      |                                 |<br>       256 -&gt; 511        : 253      |*                                |<br>       512 -&gt; 1023       : 98       |                                 |<br>      1024 -&gt; 2047       : 89       |                                 |<br>      2048 -&gt; 4095       : 39       |                                 |<br>      4096 -&gt; 8191       : 37       |                                 |<br>      8192 -&gt; 16383      : 27       |                                 |<br>     16384 -&gt; 32767      : 11       |                                 |<br>     32768 -&gt; 65535      : 21       |                                 |<br>     65536 -&gt; 131071     : 10       |                                 |<br><br>operation = &#x27;write&#x27;<br>     usecs               : count     distribution<br>         0 -&gt; 1          : 414      |                                 |<br>         2 -&gt; 3          : 1327     |                                 |<br>         4 -&gt; 7          : 3367     |**                               |<br>         8 -&gt; 15         : 22415    |***************                  |<br>        16 -&gt; 31         : 65348    |*********************************|<br>        32 -&gt; 63         : 5955     |***                              |<br>        64 -&gt; 127        : 1409     |                                 |<br>       128 -&gt; 255        : 28       |                                 |<br><br>operation = &#x27;open&#x27;<br>     usecs               : count     distribution<br>         0 -&gt; 1          : 7557     |*********************************|<br>         2 -&gt; 3          : 263      |*                                |<br>         4 -&gt; 7          : 4        |                                 |<br>         8 -&gt; 15         : 6        |                                 |<br>        16 -&gt; 31         : 2        |                                 |<br></code></pre></td></tr></table></figure>
+<p>负载主要由写入构成（write 峰值 65348 次）。读取呈<strong>双峰分布</strong>：多数操作在 0～7 微秒，另一簇集中在 16～31 微秒，两者都说明命中了页缓存。双峰的差异可能来自读请求尺寸不同，或走的是不同内核代码路径；较慢的读取延伸到 65～131 微秒区间，可能涉及存储设备并包含队列等待时间。写入大部分集中在 16～31 微秒，很快，很可能使用了写回缓存。</p>
+<p><strong>BCC</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">xfsdist [options] [interval [count]]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><code>-m</code>：以毫秒为单位打印结果（默认微秒）。</li>
+<li><code>-p PID</code>：仅测量给定的进程。</li>
+</ul>
+<p>周期和次数参数可以连续观测一段时间，展示变化趋势。</p>
+<p><strong>bpftrace</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing XFS operation latency... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:xfs_file_read_iter,<br>kprobe:xfs_file_write_iter,<br>kprobe:xfs_file_open,<br>kprobe:xfs_file_fsync<br>&#123;<br>	@start[tid] = nsecs;<br>	@name[tid] = func;<br>&#125;<br><br>kretprobe:xfs_file_read_iter,<br>kretprobe:xfs_file_write_iter,<br>kretprobe:xfs_file_open,<br>kretprobe:xfs_file_fsync<br>/@start[tid]/<br>&#123;<br>	@us[@name[tid]] = hist((nsecs - @start[tid]) / 1000);<br>	delete(@start[tid]);<br>	delete(@name[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@start);<br>	clear(@name);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序利用了 XFS 的 <code>file_operations</code> 结构体。接下来的 ext4 小节会看到，并非所有文件系统实现都有这样简单的映射关系。</p>
+<h2 id="3-23-ext4dist：ext4-延迟直方图与内核版本之痛">3.23 ext4dist：ext4 延迟直方图与内核版本之痛</h2>
+<p>BCC 里的 <code>ext4dist</code> 与 <code>xfsdist</code> 功能类似，但作用于 ext4，输出与用法参见 xfsdist 一节。两者的区别正好说明使用 kprobes 的难度。下面是 Linux 4.8 中的 <code>ext4_file_operations</code> 结构体：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file_operations</span> <span class="hljs-title">ext4_file_operations</span> =</span> &#123;<br>	.llseek		= ext4_llseek,<br>	.read_iter	= generic_file_read_iter,    <br>	.write_iter	= ext4_file_write_iter,<br>	.unlocked_ioctl	= ext4_ioctl,<br>[...]<br></code></pre></td></tr></table></figure>
+<p>加粗的 <code>generic_file_read_iter()</code> 并非 ext4 专用函数。如果直接跟踪它，会把其他文件系统的操作一并采集进来，污染输出数据。当时的解决办法是仍然跟踪 <code>generic_file_read_iter()</code>，但检查参数判断是否属于 ext4 操作——BPF 代码检查 <code>kiocb *iocb</code> 结构体参数（<code>iocb-&gt;ki_filp-&gt;f_op</code>），跳过非 ext4 的操作：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// ext4 filter on file-&gt;f_op == ext4_file_operations</span><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file</span> *<span class="hljs-title">fp</span> =</span> iocb-&gt;ki_filp;<br><span class="hljs-keyword">if</span> ((u64)fp-&gt;f_op != EXT4_FILE_OPERATIONS)<br>	<span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br></code></pre></td></tr></table></figure>
+<p><code>EXT4_FILE_OPERATIONS</code> 在程序启动时通过读取 <code>/proc/kallsyms</code> 替换为 <code>ext4_file_operations</code> 结构体的实际地址，是个&quot;小窍门&quot;，但确实能解决问题。代价是工具必须跟踪所有 <code>generic_file_read_iter()</code> 调用，可能影响其他使用该函数的文件系统，也可能影响 BPF 程序中的其他测试部分。</p>
+<p>Linux 4.10 发布时修改了该函数，这成了一个真实的内核修改导致 kprobes 失效（变动）的案例。<code>file_operations</code> 结构体变成：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file_operations</span> <span class="hljs-title">ext4_file_operations</span> =</span> &#123;<br>	.llseek		= ext4_llseek,<br>	.read_iter	= ext4_file_read_iter,          <span class="hljs-comment">/* 书上此函数名加粗 */</span><br>	.write_iter	= ext4_file_write_iter,<br>	.unlocked_ioctl	= ext4_ioctl,<br>[...]<br></code></pre></td></tr></table></figure>
+<p>相比旧版多了一个 <code>ext4_file_read_iter()</code> 函数，可以直接跟踪它，不再需要从通用函数里筛出 ext4 部分。</p>
+<p>为配合这个变更，作者为 Linux 4.10 及后续版本写了 bpftrace 版 <code>ext4dist</code>。输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br></pre></td><td class="code"><pre><code class="hljs text"># ext4dist.bt<br>Attaching 9 probes...<br>Tracing ext4 operation latency... Hit Ctrl-C to end.<br>^C<br><br>@us[ext4_sync_file]:<br>[1K, 2K)               2 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[2K, 4K)               1 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                         |<br>[4K, 8K)               0 |                                                        |<br>[8K, 16K)              1 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@<br><br>@us[ext4_file_write_iter]:<br>[1]                   14 |@@@@@@                                           |<br>[2, 4)                28 |@@@@@@@@@@@@                                     |<br>[4, 8)                72 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                   |<br>[8, 16)              114 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[16, 32)              26 |@@@@@@@@@@@                                      |<br>[32, 64)              61 |@@@@@@@@@@@@@@@@@@@@@@@@@@                       |<br>[64, 128)              5 |@@                                               |<br>[128, 256)             0 |                                                 |<br>[256, 512)             0 |                                                 |<br>[512, 1K)              1 |                                                 |<br><br>@us[ext4_file_read_iter]:<br>[0]                    1 |                                                 |<br>[1]                    1 |                                                 |<br>[2, 4)               768 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[4, 8)               385 |@@@@@@@@@@@@@@@@@@@@@@@@@                        |<br>[8, 16)              112 |@@@@@@@                                          |<br>[16, 32)              18 |@                                                |<br>[32, 64)               5 |                                                 |<br>[64, 128)              0 |                                                 |<br>[128, 256)           124 |@@@@@@@@                                         |<br>[256, 512)            70 |@@@@                                             |<br>[512, 1K)              3 |                                                 |<br><br>@us[ext4_file_open]:<br>[0]                 1105 |@@@@@@@@@@@                                      |<br>[1]                  221 |@@                                               |<br>[2, 4)              5377 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[4, 8)               359 |@@@                                              |<br>[8, 16)               42 |                                                 |<br>[16, 32)               5 |                                                 |<br>[32, 64)               1 |                                                 |<br></code></pre></td></tr></table></figure>
+<p>直方图单位是微秒，所有操作延迟都在 1 毫秒之内。源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing ext4 operation latency... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:ext4_file_read_iter,<br>kprobe:ext4_file_write_iter,<br>kprobe:ext4_file_open,<br>kprobe:ext4_sync_file<br>&#123;<br>	@start[tid] = nsecs;<br>	@name[tid] = func;<br>&#125;<br><br>kretprobe:ext4_file_read_iter,<br>kretprobe:ext4_file_write_iter,<br>kretprobe:ext4_file_open,<br>kretprobe:ext4_sync_file<br>/@start[tid]/<br>&#123;<br>	@us[@name[tid]] = hist((nsecs - @start[tid]) / 1000);<br>	delete(@start[tid]);<br>	delete(@name[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@start);<br>	clear(@name);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>用 <code>@us</code> 映射来标明输出单位是微秒。</p>
+<h2 id="3-24-icstat：inode-缓存命中率">3.24 icstat：inode 缓存命中率</h2>
+<p><code>icstat</code> 跟踪 inode 缓存的查找操作，每秒打印统计结果：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># icstat.bt<br>Attaching 3 probes...<br>Tracing icache lookups... Hit Ctrl-C to end.<br>     REFS    MISSES    HIT%<br>        0         0      0%<br>    21647         0  100%<br>    38925     35250    8%<br>    33781     33780    0%<br>      815       806    1%<br>        0         0    0%<br>        0         0    0%<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出显示第一秒查找全部命中，随后几秒大部分命空。作者运行的命令是 <code>find /var -ls</code>，该命令遍历 inode 并打印 inode 信息。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing icache lookups... Hit Ctrl-C to end.\n&quot;);<br>	printf(&quot;%10s %10s %5s\n&quot;, &quot;REFS&quot;, &quot;MISSES&quot;, &quot;HIT%&quot;);<br>&#125;<br><br>kretprobe:find_inode_fast<br>&#123;<br>	@refs++;<br>	if (retval == 0) &#123;<br>		@misses++;<br>	&#125;<br>&#125;<br><br>interval:s:1<br>&#123;<br>	$hits = @refs - @misses;<br>	$percent = @refs &gt; 0 ? 100 * $hits / @refs : 0;<br>	printf(&quot;%10d %10d %4d%%\n&quot;, @refs, @misses, $percent);<br>	clear(@refs);<br>	clear(@misses);<br>&#125;<br><br>END<br>&#123;<br>	clear(@refs);<br>	clear(@misses);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>和 dcstat(8) 一样，计算百分比前先检查 <code>@refs</code> 是否为 0，避免除 0 错误。</p>
+<h2 id="3-25-bufgrow：缓冲缓存的增长">3.25 bufgrow：缓冲缓存的增长</h2>
+<p><code>bufgrow</code> 是 bpftrace 工具，用来查看缓冲缓存的内部情况：展示页缓存中块页的增长（也就是缓冲缓存，用于缓冲块 I/O 操作），以 KB 为单位显示哪个进程导致了缓冲区增长：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text"># bufgrow.bt<br>Attaching 1 probe...<br>^C<br><br>@kb[dd]: 101856<br></code></pre></td></tr></table></figure>
+<p>跟踪期间 dd 进程导致缓冲缓存增长约 100MB。作者当时正用 <code>dd</code> 向块设备写入做测试，用 <code>free -wm</code> 前后对比确认：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># free -wm<br>              total        used        free      shared     buffers       cache   available<br>Mem:          70336         471       69328          26           2         534       68928<br>Swap:             0           0           0<br>[...]<br># free -wm<br>              total        used        free      shared     buffers       cache   available<br>Mem:          70336         473       69153          26         102         607       68839<br>Swap:             0           0           0<br></code></pre></td></tr></table></figure>
+<p>buffers 列由 2MB 增至 102MB，与 bufgrow 的结果对应。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/fs.h&gt;<br><br>kprobe:add_to_page_cache_lru<br>&#123;<br>	$as = (struct address_space *)arg1;<br>	$mode = $as-&gt;host-&gt;i_mode;<br>	// match block mode, uapi/linux/stat.h:<br>	if ($mode &amp; 0x6000) &#123;<br>		@kb[comm] = sum(4);	// page size<br>	&#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>工具用 kprobes 跟踪 <code>add_to_page_cache_lru()</code>，按块类型过滤。块类型需要一次结构体类型转换和指针解引用，所以改用 <code>if</code> 语句判断，而不是直接在探针上过滤。该函数调用相对频繁，在繁忙系统中运行本工具有一定性能损耗。</p>
+<h2 id="3-26-readahead：预读取的效率">3.26 readahead：预读取的效率</h2>
+<p><code>readahead</code> 跟踪文件系统的自动预读取（不是 <code>readahead</code> 系统调用），同时显示预读的页在跟踪期间是否被使用，以及读页与用页之间的时间间隔：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text"># readahead.bt<br>Attaching 5 probes...<br>^C<br>Readahead unused pages: 128<br><br>Readahead used page age (ms):<br>@age_ms:<br>[1]                    2455 |@@@@@@@@@@@@@@@                                  |<br>[2, 4)                 8424 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[4, 8)                 4417 |@@@@@@@@@@@@@@@@@@@@@@@@@@                       |<br>[8, 16)                7680 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@            |<br>[16, 32)               4352 |@@@@@@@@@@@@@@@@@@@@@@                           |<br>[32, 64)                  0 |                                                 |<br>[64, 128)                 0 |                                                 |<br>[128, 256)              384 |@@                                               |<br></code></pre></td></tr></table></figure>
+<p>跟踪期间预读了 128 个页但最终未被使用（数量不大）。直方图显示几千个页被预读且最终被使用，大部分延迟在 32 毫秒之内。如果这个时间是几秒，说明预读过于积极、应当调优。</p>
+<p>该工具是为分析 Netflix 生产环境里 SSD 上的预读行为而写的——在 SSD 上，预读的作用不如磁盘设备大，甚至可能对性能有负面影响。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>kprobe:__do_page_cache_readahead   &#123; @in_readahead[tid] = 1; &#125;<br>kretprobe:__do_page_cache_readahead &#123; @in_readahead[tid] = 0; &#125;<br><br>kretprobe:__page_cache_alloc<br>/@in_readahead[tid]/<br>&#123;<br>	@birth[retval] = nsecs;<br>	@rapages++;<br>&#125;<br><br>kprobe:mark_page_accessed<br>/@birth[arg0]/<br>&#123;<br>	@age_ms = hist((nsecs - @birth[arg0]) / 1000000);<br>	delete(@birth[arg0]);<br>	@rapages--;<br>&#125;<br><br>END<br>&#123;<br>	printf(&quot;\nReadahead unused pages: %d\n&quot;, @rapages);<br>	printf(&quot;\nReadahead used page age (ms):\n&quot;);<br>	print(@age_ms); clear(@age_ms);<br>	clear(@birth); clear(@in_readahead); clear(@rapages);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序在 <code>__do_page_cache_readahead()</code> 中设置线程本地标志，页分配时检查该标志判断是不是预读结果；若与预读相关，则保存时间戳并以页结构体地址为键存入映射。之后访问该页时，计算延迟存入直方图。未使用页数 = 预读相关页分配总数 − 已被使用的页数。</p>
+<p>内核代码修改后该工具也需跟着修改。页缓存操作非常频繁，跟踪相关函数并为每页存储额外元数据会带来可观开销：在相对繁忙的系统中，额外消耗可能高达 <strong>30%</strong>，所以只适用于短期分析。第 9 章结尾会展示一个 bpftrace 单行程序，统计读操作与预读块 I/O 的比例。</p>
+<h1>四、BPF 单行程序</h1>
+<h2 id="4-1-BCC">4.1 BCC</h2>
+<p>按进程名跟踪通过 <code>open</code> 打开的文件：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">opensnoop<br></code></pre></td></tr></table></figure>
+<p>按进程名跟踪通过 <code>creat</code> 创建的文件：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">trace &#x27;t:syscalls:sys_enter_creat &quot;%s&quot;, args-&gt;pathname&#x27;<br></code></pre></td></tr></table></figure>
+<p>按文件名统计 <code>newstat</code> 调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">argdist -C &#x27;t:syscalls:sys_enter_newstat():char*:args-&gt;filename&#x27;<br></code></pre></td></tr></table></figure>
+<p>按系统调用方式统计 read 系统调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;t:syscalls:sys_enter_*read*&#x27;<br></code></pre></td></tr></table></figure>
+<p>按系统调用方式统计 write 系统调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;t:syscalls:sys_enter_*write*&#x27;<br></code></pre></td></tr></table></figure>
+<p>展示 <code>read()</code> 系统调用的请求大小分布：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">argdist -H &#x27;t:syscalls:sys_enter_read():int:args-&gt;count&#x27;<br></code></pre></td></tr></table></figure>
+<p>展示 <code>read()</code> 系统调用的实际读取字节数（以及错误）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">argdist -H &#x27;t:syscalls:sys_exit_read():int:args-&gt;ret&#x27;<br></code></pre></td></tr></table></figure>
+<p>按错误代码统计 <code>read()</code> 系统调用的错误：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">argdist -C &#x27;t:syscalls:sys_exit_read():int:args-&gt;ret:args-&gt;ret&lt;0&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 VFS 调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;vfs_*&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 ext4 跟踪点：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;t:ext4:*&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 XFS 跟踪点：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;t:xfs:*&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程名和调用栈信息统计 ext4 文件读取操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">stackcount ext4_file_read_iter<br></code></pre></td></tr></table></figure>
+<p>按进程名和用户态调用栈信息统计 ext4 文件读取操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">stackcount -U ext4_file_read_iter<br></code></pre></td></tr></table></figure>
+<p>跟踪 ZFS <code>spa_sync()</code> 时间：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">trace -T &#x27;spa_sync &quot;ZFS spa_sync()&quot;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程名和调用栈信息统计使用 <code>read_pages</code> 向存储设备进行的文件系统读取操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">stackcount -P read_pages<br></code></pre></td></tr></table></figure>
+<p>按调用栈和进程名统计所有通过 ext4 向存储设备进行的读取操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">stackcount -P ext4_readpages<br></code></pre></td></tr></table></figure>
+<h2 id="4-2-bpftrace">4.2 bpftrace</h2>
+<p>按进程名统计通过 <code>open</code> 打开的文件：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;t:syscalls:sys_enter_open &#123; printf(&quot;%s %s\n&quot;, comm,<br>    str(args-&gt;filename)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程名统计通过 <code>creat</code> 创建的文件：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;t:syscalls:sys_enter_creat &#123; printf(&quot;%s %s\n&quot;, comm,<br>    str(args-&gt;pathname)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按文件名统计 <code>newstat</code> 调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;t:syscalls:sys_enter_newstat &#123; @[str(args-&gt;filename)] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按系统调用方式统计 read 系统调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:syscalls:sys_enter_*read* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按系统调用方式统计 write 系统调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:syscalls:sys_enter_*write* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>展示 <code>read()</code> 系统调用的请求大小分布：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:syscalls:sys_enter_read &#123; @ = hist(args-&gt;count); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>展示 <code>read()</code> 系统调用的实际读取字节数（以及错误）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:syscalls:sys_exit_read &#123; @ = hist(args-&gt;ret); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 VFS 调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:vfs_* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 ext4 跟踪点：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:ext4:* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 XFS 跟踪点：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:xfs:* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程名和调用栈信息统计 ext4 文件读取操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:ext4_file_read_iter &#123; @[comm] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程名和用户态调用栈信息统计 ext4 文件读取操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:ext4_file_read_iter &#123; @[ustack, comm] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪 ZFS <code>spa_sync()</code> 时间：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:spa_sync &#123; time(&quot;%H:%M:%S ZFS spa_sinc()\n&quot;); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程名和 PID 统计 dcache 查找操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:lookup_fast &#123; @[comm, pid] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程名和调用栈信息统计使用 <code>read_pages</code> 向存储设备进行的文件系统读取操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:read_pages &#123; @[kstack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按调用栈和进程名统计所有通过 ext4 向存储设备进行的读取操作：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:ext4_readpages &#123; @[kstack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<h2 id="4-3-单行程序示例">4.3 单行程序示例</h2>
+<h3 id="按系统调用方式统计-read-系统调用">按系统调用方式统计 read 系统调用</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount -d 10 &#x27;t:syscalls:sys_enter_*read*&#x27;<br>Tracing 9 functions for &quot;t:syscalls:sys_enter_*read*&quot;... Hit Ctrl-C to end.<br><br>FUNC                                    COUNT<br>syscalls:sys_enter_pread64                  3<br>syscalls:sys_enter_readlinkat              34<br>syscalls:sys_enter_readlink               294<br>syscalls:sys_enter_read               9863782<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p><code>-d 10</code> 表示运行 10 秒。这类单行程序（以及 <code>*write</code>、<code>*open</code> 的类似程序）能识别正在使用的是哪个系统调用变体，便于进一步细查。输出来自一台 36-CPU 生产服务器，主要使用 <code>read(2)</code>，10 秒内约被调用 <strong>1000 万次</strong>。</p>
+<h3 id="read-返回值分布与-1-字节读">read 返回值分布与 1 字节读</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;tracepoint:syscalls:sys_exit_read &#123; @ = hist(args-&gt;ret); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br><br>@:<br>(..., 0)                279 |<br>[0]                    2899 |@@@@@@<br>[1]                   15609 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@<br>[2, 4)                   73 |<br>[4, 8)                  179 |<br>[8, 16)                 374 |<br>[16, 32)               2184 |@@@@<br>[32, 64)               1421 |@@@<br>[64, 128)              2758 |@@@@@<br>[128, 256)             3899 |@@@@@@@<br>[256, 512)             8913 |@@@@@@@@@@@@@@@@@<br>[512, 1K)             16498 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@<br>[1K, 2K)              16170 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@<br>[2K, 4K)              19885 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@<br>[4K, 8K)              23926 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[8K, 16K)              9974 |@@@@@@@@@@@@@@@@@@@@@<br>[16K, 32K)             7569 |@@@@@@@@@@@@@@@<br>[32K, 64K)             1909 |@@@@<br>[64K, 128K)             551 |@<br>[128K, 256K)            149 |<br>[256K, 512K)              1 |<br></code></pre></td></tr></table></figure>
+<p>大部分 read 请求的字节数在 512B 到 8KB 之间。输出同时显示有 <strong>15609 个读取只返回 1 字节</strong>，这是性能优化的目标，可用下面这个程序抓取 1 字节读对应的堆栈：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:syscalls:sys_exit_read /args-&gt;ret == 1/ &#123; @[ustack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>还有 <strong>2899 个读取返回 0 字节</strong>，视读取对象不同可能属正常（确实没有更多字节可读）。另有 <strong>279 个读取返回负值</strong>，这些是错误，可单独分析。</p>
+<h3 id="统计-XFS-跟踪点">统计 XFS 跟踪点</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount -d 10 &#x27;t:xfs:*&#x27;<br>Tracing 496 functions for &quot;t:xfs:*&quot;... Hit Ctrl-C to end.<br>FUNC                                    COUNT<br>xfs:xfs_buf_delwri_queued                   1<br>xfs:xfs_irele                               1<br>xfs:xfs_inactive_symlink                    2<br>xfs:xfs_dir2_block_addname                  4<br>xfs:xfs_buf_trylock_fail                    5<br>[...]<br>xfs:xfs_trans_read_buf                   9548<br>xfs:xfs_trans_log_buf                   11800<br>xfs:xfs_buf_read                        13320<br>xfs:xfs_buf_find                        13322<br>xfs:xfs_buf_get                         13322<br>xfs:xfs_buf_trylock                     15740<br>xfs:xfs_buf_unlock                      15836<br>xfs:xfs_buf_rele                        20959<br>xfs:xfs_perag_get                       21048<br>xfs:xfs_perag_put                       26230<br>xfs:xfs_file_buffered_read              43283<br>xfs:xfs_getattr                         80541<br>xfs:xfs_write_extent                   121930<br>xfs:xfs_update_time                     137315<br>xfs:xfs_log_reserve                     140053<br>xfs:xfs_log_reserve_exit                140066<br>xfs:xfs_log_ungrant_sub                 140094<br>xfs:xfs_log_ungrant_exit                140107<br>xfs:xfs_log_ungrant_enter               140195<br>xfs:xfs_log_done_nonperm                140264<br>xfs:xfs_iomap_found                     188507<br>xfs:xfs_file_buffered_write             188759<br>xfs:xfs_writepage                       476196<br>xfs:xfs_releasepage                     479235<br>xfs:xfs_ilock                           581785<br>xfs:xfs_iunlock                         589775<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>XFS 跟踪点太多，输出被截断。这些输出有助于追踪 XFS 内部实现，调查问题原因。</p>
+<h3 id="ext4-读取的调用栈">ext4 读取的调用栈</h3>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs text"># stackcount -P ext4_readpages<br>Tracing 1 functions for &quot;ext4_readpages&quot;... Hit Ctrl-C to end.<br>^C<br>  ext4_readpages<br>  read_pages<br>  __do_page_cache_readahead<br>  filemap_fault<br>  ext4_filemap_fault<br>  __do_fault<br>  __handle_mm_fault<br>  handle_mm_fault<br>  __do_page_fault<br>  async_page_fault<br>  __clear_user<br>  load_elf_binary<br>  search_binary_handler<br>  __do_execve_file.isra.36<br>  __x64_sys_execve<br>  do_syscall_64<br>  entry_SYSCALL_64_after_hwframe<br>  [unknown]<br>    head [28475]<br>    1<br><br>  ext4_readpages<br>  read_pages<br>  __do_page_cache_readahead<br>  ondemand_readahead<br>  generic_file_read_iter<br>  __vfs_read<br>  vfs_read<br>  kernel_read<br>  prepare_binprm<br>  __do_execve_file.isra.36<br>  __x64_sys_execve<br>  do_syscall_64<br>  entry_SYSCALL_64_after_hwframe<br>  [unknown]<br>    bash [28475]<br>    1<br><br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>输出只有两个事件，但正是作者想举的例子：第一个是缺页故障，最终调用 <code>ext4_readpages()</code> 从磁盘读取（实际来源是 <code>execve(2)</code> 正在读取的可执行文件）；第二个是常规 <code>read</code> 触发预读，最后也调用 <code>ext4_readpages()</code>。既有针对地址空间（缺页）的读取，也有文件操作（readahead）的读取。内核堆栈有助于理解事件来龙去脉；这些堆栈来自 Linux 4.18，不同内核版本会有不同。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+        <a href="/tags/%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/" class="print-no-link">#文件系统</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>利用BPF分析文件系统</div>
+      <div>http://example.com/2026/09/18/利用BPF分析文件系统/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月18日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%86%85%E5%AD%98/" title="利用BPF分析内存">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">利用BPF分析内存</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/" title="利用BPF分析CPU">
+                        <span class="hidden-mobile">利用BPF分析CPU</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
