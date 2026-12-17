@@ -1,0 +1,1114 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、背景知识 1.1 块 I&#x2F;O 软件栈 Linux 块 I&#x2F;O 软件栈的主要组件如图所示：  这些设备以块为单位访问，一般以 512 字节的扇区为单位，所以这一层叫&quot;块 I&#x2F;O&quot;。块设备接口是来自 UNIX 的概念；Linux 为了提高 I&#x2F;O 性能，给块 I&#x2F;O 层加了调度器，又加了卷管理器（把多个设备分组管理，例如软 RAID、LVM）和设备映射器（创建虚拟设备，例如 d">
+<meta property="og:type" content="article">
+<meta property="og:title" content="利用BPF分析磁盘I&#x2F;O">
+<meta property="og:url" content="http://example.com/2026/09/22/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E7%A3%81%E7%9B%98I-O/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、背景知识 1.1 块 I&#x2F;O 软件栈 Linux 块 I&#x2F;O 软件栈的主要组件如图所示：  这些设备以块为单位访问，一般以 512 字节的扇区为单位，所以这一层叫&quot;块 I&#x2F;O&quot;。块设备接口是来自 UNIX 的概念；Linux 为了提高 I&#x2F;O 性能，给块 I&#x2F;O 层加了调度器，又加了卷管理器（把多个设备分组管理，例如软 RAID、LVM）和设备映射器（创建虚拟设备，例如 d">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/09/22/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E7%A3%81%E7%9B%98I-O/1.png">
+<meta property="og:image" content="http://example.com/2026/09/22/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E7%A3%81%E7%9B%98I-O/2.png">
+<meta property="og:image" content="http://example.com/2026/09/22/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E7%A3%81%E7%9B%98I-O/3.png">
+<meta property="article:published_time" content="2026-09-22T01:35:16.000Z">
+<meta property="article:modified_time" content="2026-12-04T11:18:15.094Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta property="article:tag" content="文件系统">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/09/22/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E7%A3%81%E7%9B%98I-O/1.png">
+  
+  
+  
+  <title>利用BPF分析磁盘I/O - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="利用BPF分析磁盘I/O"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-22 09:35" pubdate>
+          星期二, 九月 22日 2026, 9:35 上午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          10k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          84 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">利用BPF分析磁盘I/O</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、背景知识</h1>
+<h2 id="1-1-块-I-O-软件栈">1.1 块 I/O 软件栈</h2>
+<p>Linux 块 I/O 软件栈的主要组件如图所示：</p>
+<p><img src="1.png" srcset="/img/loading.gif" lazyload alt></p>
+<p>这些设备以块为单位访问，一般以 512 字节的扇区为单位，所以这一层叫&quot;块 I/O&quot;。块设备接口是来自 UNIX 的概念；Linux 为了提高 I/O 性能，给块 I/O 层加了调度器，又加了卷管理器（把多个设备分组管理，例如软 RAID、LVM）和设备映射器（创建虚拟设备，例如 device mapper、dm-crypt）。</p>
+<p>堆栈中两层结构体是 BPF 工具的直接操作对象：</p>
+<ul>
+<li>层与层之间用 <code>request</code> 结构体传递 I/O，定义在 <code>include/linux/blkdev.h</code>。</li>
+<li>系统底层以 <code>bio</code> 结构体传递，定义在 <code>include/linux/blk_types.h</code>。</li>
+</ul>
+<h2 id="1-2-rwbs">1.2 rwbs</h2>
+<p>内核用一串字符描述每个 I/O 的类型，称为 <strong>rwbs</strong>，在 <code>blk_fill_rwbs()</code> 函数中填充。各字符的含义：</p>
+<table>
+<thead>
+<tr>
+<th>字符</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R</td>
+<td>读取</td>
+</tr>
+<tr>
+<td>W</td>
+<td>写入</td>
+</tr>
+<tr>
+<td>M</td>
+<td>元数据</td>
+</tr>
+<tr>
+<td>S</td>
+<td>同步</td>
+</tr>
+<tr>
+<td>A</td>
+<td>预读取</td>
+</tr>
+<tr>
+<td>F</td>
+<td>强制清空缓冲区，或强制从设备直接读取</td>
+</tr>
+<tr>
+<td>D</td>
+<td>丢弃（discard/trim）</td>
+</tr>
+<tr>
+<td>E</td>
+<td>擦除</td>
+</tr>
+<tr>
+<td>N</td>
+<td>无</td>
+</tr>
+</tbody>
+</table>
+<p>字符可以组合，例如 <code>WM</code> 表示写元数据，<code>RA</code> 表示预读，<code>WS</code> 表示同步写。后面所有工具里出现的 <code>args-&gt;rwbs</code> 就是这串字符。</p>
+<h2 id="1-3-I-O-调度器">1.3 I/O 调度器</h2>
+<p>I/O 在块 I/O 层进入队列，由调度器决定下一个发给设备的是谁。传统调度器（Linux 5.0 及更老版本）有三个：</p>
+<ul>
+<li><strong>Noop</strong>：无调度，直接下发。</li>
+<li><strong>Deadline</strong>：以截止时间为主要目标，对实时系统有用。</li>
+<li><strong>CFQ</strong>：完全公平队列，像 CPU 调度器那样把 I/O 时间片分给进程。</li>
+</ul>
+<p>传统调度器的问题是全局只有一个共享请求队列、由一把锁保护，高 I/O 负载下这把锁成为瓶颈。多队列块层（blk-mq，Linux 3.13 引入）为每个 CPU 建立各自的请求提交队列，设备侧再维护多个分发队列，请求可以在产生 I/O 的 CPU 上就地处理，延迟和扩展性都好得多——对闪存这类百万级 IOPS 的设备是必需品。</p>
+<p>现有多队列调度器：</p>
+<ul>
+<li><strong>None</strong>：无队列（直接下发，NVMe 常用）。</li>
+<li><strong>BFQ</strong>：基于预算的公平队列，在 I/O 时间之外还考虑带宽。</li>
+<li><strong>mq-deadline</strong>：Deadline 的多队列版。</li>
+<li><strong>Kyber</strong>：按设备性能自动调节读写队列长度，以保障目标读写延迟。</li>
+</ul>
+<p>Linux 5.0 删除了整套传统 I/O 栈代码，现在所有调度器都默认走多队列。这个变化直接影响了本章一半以上的工具——它们挂在 <code>blk_start_request()</code> 上，而该函数在 5.0 之后从内核里消失了。</p>
+<h2 id="1-4-磁盘-I-O-性能">1.4 磁盘 I/O 性能</h2>
+<p><img src="2.png" srcset="/img/loading.gif" lazyload alt="磁盘I/O"></p>
+<ul>
+<li><strong>等待时长</strong>：请求在操作系统调度器队列和设备分发队列中等待的时间，从入队到发布请求。</li>
+<li><strong>服务时长</strong>：从向设备发布请求到请求完成的时间，可能包含在设备自带队列中等待的时间。</li>
+<li><strong>请求时长</strong>：从 I/O 进入操作系统队列到完成的总时长，等于等待时长加服务时长。这是最重要的指标——对同步 I/O 来说，它就是应用必须等待的时间。</li>
+</ul>
+<p>除上图之外还有一个常见指标：<strong>磁盘使用率</strong>。它看似适合做容量规划，接近 100% 基本可以断定有性能问题，但操作系统对它的计算只基于服务时长，没有考虑多设备虚拟磁盘和设备自带队列，所以有时会误导——使用率 90% 的设备可能还有很大余量。利用率是&quot;繁忙度&quot;，饱和度的更好指标是等待时长。</p>
+<h2 id="1-5-BPF-的分析能力">1.5 BPF 的分析能力</h2>
+<p>传统工具能给出的信息是 IOPS、平均延迟、平均队列长度、按进程统计的 I/O 数量（iostat 等）。BPF 跟踪工具能回答的是另一类问题：</p>
+<ul>
+<li>具体有哪些磁盘 I/O 请求？类型、数量、请求尺寸各是多少？</li>
+<li>请求时长是多少？排队等待时长是多少？</li>
+<li>是否存在延迟超标的情况？延迟分布是否呈多峰分布？</li>
+<li>是否有任何磁盘错误？</li>
+<li>具体发布了哪些 SCSI 命令？是否有超时？</li>
+</ul>
+<p>办法就是跟踪 I/O 在块 I/O 软件栈各层之间的传递过程。表 9-1 列出了可用的事件源。</p>
+<p><strong>可用于测量磁盘 I/O 的事件源</strong></p>
+<table>
+<thead>
+<tr>
+<th>事件类型</th>
+<th>事件源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>块接口层和块 I/O 层</td>
+<td>block 跟踪点、kprobes</td>
+</tr>
+<tr>
+<td>I/O 调度器事件</td>
+<td>kprobes</td>
+</tr>
+<tr>
+<td>SCSI I/O</td>
+<td>scsi 跟踪点、kprobes</td>
+</tr>
+<tr>
+<td>设备驱动程序 I/O</td>
+<td>kprobes</td>
+</tr>
+</tbody>
+</table>
+<p>以 <code>block:block_rq_issue</code> 为例（请求发向设备时触发），它的参数可以用 <code>bpftrace -lv</code> 查看：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -lv tracepoint:block:block_rq_issue<br>tracepoint:block:block_rq_issue<br>    dev_t dev;<br>    sector_t sector;<br>    unsigned int nr_sector;<br>    unsigned int bytes;<br>    char rwbs[8];<br>    char comm[16];<br>    __data_loc char[] cmd;<br></code></pre></td></tr></table></figure>
+<p>回答&quot;I/O 请求的尺寸是多少&quot;用一条单行程序就够：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:block:block_rq_issue &#123; @bytes = hist(args-&gt;bytes); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>同时挂几个不同层的跟踪点（insert、issue、complete），就能测出请求在每一层停留了多久——这是后面 biolatency 等工具的原始数据来源。</p>
+<h2 id="1-6-分析策略">1.6 分析策略</h2>
+<ol>
+<li>对应用程序的性能问题，先从文件系统层分析入手。</li>
+<li>检查基本磁盘性能指标：请求时长、IOPS、使用率（例如 iostat）。注意高使用率（仅供参考），以及高于常值的请求时长和 IOPS。如果不知道系统的正常水平，用 fio 之类的微基准工具在空闲系统上产生已知负载，再用 iostat 测出基线。</li>
+<li>跟踪块 I/O 延迟分布，检查是否有多峰分布及延迟超标（biolatency）。</li>
+<li>单独跟踪具体块 I/O，寻找行为模式，例如大量写请求导致读队列增长（biosnoop）。</li>
+<li>再用本章其余工具和单行程序按需深入。</li>
+</ol>
+<p>第 1 步的详细解释值得记下来：直接从磁盘 I/O 分析开始，可能很快发现高延迟，但接下来的问题是——高延迟真的是应用性能问题的根源吗？应用很可能用的是异步磁盘 I/O，根本不受磁盘延迟影响。即使如此，高延迟仍值得分析，但目的变了：要判断当前负载是否与其他同步 I/O 争抢资源，以及做磁盘容量规划。这个&quot;先问是不是根因&quot;的顺序，和第 7 章先看文件系统再看内存是同一个方法论。</p>
+<h1>二、传统工具</h1>
+<h2 id="2-1-iostat">2.1 iostat</h2>
+<p>iostat 按磁盘分别输出 IOPS、吞吐量、请求时长、使用率。任何用户都能执行，统计在内核里默认开启、额外开销可忽略，通常是磁盘分析的第一个命令。</p>
+<p>常用组合是 <code>-dxz 1</code>：<code>-d</code> 只显示磁盘设备，<code>-x</code> 输出更多列，<code>-z</code> 忽略指标全为 0 的设备，<code>1</code> 每秒刷新。输出很宽，书里拆成左右两半展示。下面是一次生产问题调查中的输出（Linux 4.4.0-1072-aws，16 CPU）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># iostat -dxz 1<br>Linux 4.4.0-1072-aws (...)     12/18/2018     _x86_64_      (16 CPU)<br><br>Device:   rrqm/s  wrqm/s   r/s    w/s    rKB/s    wKB/s<br>xvda        0.00    0.29  0.21   0.17     6.29     3.09<br>xvdb        0.00    0.08 44.39   9.98  5507.39  1110.55<br><br>Device:   rrqm/s  wrqm/s   r/s    w/s    rKB/s    wKB/s<br>xvdb        0.00    0.00 745.00  0.00 91656.00    0.00<br><br>Device:   rrqm/s  wrqm/s   r/s    w/s    rKB/s    wKB/s<br>xvdb        0.00    0.00 739.00  0.00 92152.00    0.00<br></code></pre></td></tr></table></figure>
+<p>左半部分各列：</p>
+<ul>
+<li><strong>rrqm/s</strong>：每秒进入队列并被合并的读请求数。</li>
+<li><strong>wrqm/s</strong>：每秒进入队列并被合并的写请求数。合并是把与队列中已有 I/O 位置相邻的新请求并进去，提高性能。</li>
+<li><strong>r/s、w/s</strong>：每秒完成的读、写请求数（合并之后）。</li>
+<li><strong>rKB/s、wKB/s</strong>：每秒读、写的千字节数。</li>
+</ul>
+<p>解读：第一组是自启动以来的汇总（xvdb 正常读吞吐约 5507KB/s），后面两组是每秒刷新，rKB/s 跳到 91656，说明当前读负载远高于正常水平。用 rKB/s 除以 r/s 得到平均读请求尺寸约 124KB；新版 iostat 直接提供 rareq-sz 和 wareq-sz 两列。</p>
+<p>右半部分：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">Device:  avgrq-sz avgqu-sz  await r_await w_await svctm %util<br>xvda        49.32    0.00   12.74   6.96   19.87  3.96  0.15<br>xvdb       243.43    2.28   41.96  41.75   42.88  1.52  8.25<br><br>Device:  avgrq-sz avgqu-sz  await r_await w_await svctm %util<br>xvdb       246.06   25.32   33.84  33.84    0.00  1.35 100.40<br><br>Device:  avgrq-sz avgqu-sz  await r_await w_await svctm %util<br>xvdb       249.40   24.75   33.49  33.49    0.00  1.35 100.00<br></code></pre></td></tr></table></figure>
+<ul>
+<li><strong>avgrq-sz</strong>：平均请求尺寸，单位扇区（512 字节）。</li>
+<li><strong>avgqu-sz</strong>：平均等待队列长度，含驱动队列和设备内部队列中的请求。</li>
+<li><strong>await</strong>：平均 I/O 请求时长（毫秒），含驱动队列等待时间和设备响应时间。</li>
+<li><strong>r_await、w_await</strong>：只算读、只算写的 await。</li>
+<li><strong>svctm</strong>：平均（推测的）设备响应时间，毫秒。</li>
+<li><strong>%util</strong>：设备忙于处理 I/O 的时间百分比。</li>
+</ul>
+<p>%util 冲到 100%、await 33 毫秒，但对该负载和设备来说这是预期内的——真正的问题是读取的文件尺寸太大、无法全部装进页缓存，只能从磁盘读。也就是说 <code>%util</code> 高不等于有故障，要结合工作负载判断。如果应用/文件系统用了写缓存，w_await 可能不重要，重点看 r_await。</p>
+<h2 id="2-2-perf">2.2 perf</h2>
+<p>perf 的跟踪能力也能用于块层，尤其是 block 跟踪点。下面同时跟踪请求入队、发往设备、完成三个事件：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># perf record -e block:block_rq_insert,block:block_rq_issue,block:block_rq_complete -a<br>^C[ perf record: Woken up 7 times to write data ]<br>[ perf record: Captured and wrote 6.415 MB perf.data (20434 samples) ]<br># perf script<br>    kworker/u16:3 25003 [004] 543348.164811:  block:block_rq_insert: 259,0 RM 4096 () 2564656 + 8 [kworker/u16:3]<br>    kworker/4:1H   533 [004] 543348.164815:  block:block_rq_issue:  259,0 RM 4096 () 2564656 + 8 [kworker/4:1H]<br>         swapper     0 [004] 543348.164887:  block:block_rq_complete: 259,0 RM () 2564656 + 8 [0]<br>    kworker/u17:0 23867 [005] 543348.164960:  block:block_rq_complete: 259,0 R () 3190760 + 256 [0]<br>              dd 25337 [001] 543348.165046:  block:block_rq_insert: 259,0 R 131072 () 3191272 + 256 [dd]<br>              dd 25337 [001] 543348.165050:  block:block_rq_issue:  259,0 R 131072 () 3191272 + 256 [dd]<br>              dd 25337 [001] 543348.165111:  block:block_rq_complete: 259,0 R () 3191272 + 256 [0]<br>[...]<br></code></pre></td></tr></table></figure>
+<p>每列依次是：事件发生时正在 CPU 上执行的进程（不一定是产生 I/O 的进程）、PID、CPU、时间戳、事件名、主/副设备号、rwbs、字节数、扇区偏移 + 长度、进程名。</p>
+<p>perf 的问题是每个事件都要写到用户态的 perf.data 再后期处理，繁忙系统上开销可观。作者过去写过工具对这批事件算延迟直方图（perf-tools 里的 iolatency，用 Ftrace 直接从跟踪缓冲区读，避免写 perf.data），但 BPF 能把聚合直接做在内核态，只把统计结果送回用户态——这就是 biosnoop 的做法。</p>
+<h2 id="2-3-blktrace">2.3 blktrace</h2>
+<p>blktrace 是块 I/O 事件的专用跟踪工具，btrace 是它的前台程序：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># btrace /dev/nvme2n1<br>259,0  2   1  0.000000000  430  Q  WS 2163864 + 8  [jbd2/nvme2n1-8]<br>259,0  2   2  0.000009556  430  G  WS 2163864 + 8  [jbd2/nvme2n1-8]<br>259,0  2   3  0.000011109  430  P   N [jbd2/nvme2n1-8]<br>259,0  2   4  0.000013256  430  Q  WS 2163872 + 8  [jbd2/nvme2n1-8]<br>259,0  2   5  0.000015740  430  M  WS 2163872 + 8  [jbd2/nvme2n1-8]<br>[...]<br>259,0  2  15  0.000026963  430  I  WS 2163864 + 48 [jbd2/nvme2n1-8]<br>259,0  2  16  0.000046155  430  D  WS 2163864 + 48 [jbd2/nvme2n1-8]<br>259,0  2  17  0.000699822  430  Q  WS 2163912 + 8  [jbd2/nvme2n1-8]<br>259,0  2  18  0.000701539  430  G  WS 2163912 + 8  [jbd2/nvme2n1-8]<br>259,0  2  19  0.000702820  430  I  WS 2163912 + 8  [jbd2/nvme2n1-8]<br>259,0  2  20  0.000704649  430  D  WS 2163912 + 8  [jbd2/nvme2n1-8]<br>259,0 11   1  0.000664811    0  C  WS 2163864 + 48 [0]<br>259,0 11   2  0.001098435    0  C  WS 2163912 + 8  [0]<br>[...]<br></code></pre></td></tr></table></figure>
+<p>一个 I/O 会产生多行事件。列依次是：设备主/副序号、CPU ID、序列号、操作时长（秒）、PID、动作字母、rwbs、地址 + 尺寸。动作字母（见 blkparse）：</p>
+<ul>
+<li><strong>Q</strong>：Queued，进入队列</li>
+<li><strong>G</strong>：Get Request，分配 request 结构体</li>
+<li><strong>P</strong>：Plug，插入 plug 列表</li>
+<li><strong>M</strong>：Merge，合并</li>
+<li><strong>I</strong>：Insert，插入调度器队列</li>
+<li><strong>D</strong>：Issued，发往设备</li>
+<li><strong>C</strong>：Complete，完成</li>
+</ul>
+<p>这个输出可以用 Chris Mason 的 seekwatcher 做后期处理和可视化。和 perf 一样，繁忙磁盘上 blktrace 的开销可观，BPF 版工具能大幅降低。</p>
+<h2 id="2-4-SCSI-日志">2.4 SCSI 日志</h2>
+<p>Linux 内置 SCSI 事件日志，通过 sysctl 或 /proc 开启。下面两条命令把日志级别设到最高（根据磁盘负载，可能刷出大量日志）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text"># sysctl -w dev.scsi.logging_level=0x1b6db6db<br># echo 0x1b6db6db &gt; /proc/sys/dev/scsi/logging_level<br></code></pre></td></tr></table></figure>
+<p>这个数值是位域，把 10 类不同事件的日志级别定义在 1～7 之间，定义在 <code>drivers/scsi/scsi_logging.h</code>。sg3-utils 包里有 scsi_logging_level 可以直接设置：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">scsi_logging_level -s --all 3<br></code></pre></td></tr></table></figure>
+<p>记录下来的事件长这样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># dmesg<br>[...]<br>[542136.259412] sd 0:0:0:0: tag#0 Send: scmd 0x00000000001fb89dc<br>[542136.259422] sd 0:0:0:0: tag#0 CDB: Test Unit Ready 00 00 00 00 00 00<br>[542136.261103] sd 0:0:0:0: tag#0 Done: SUCCESS Result: hostbyte=DID_OK<br>driverbyte=DRIVER_OK<br>[542136.261110] sd 0:0:0:0: tag#0 CDB: Test Unit Ready 00 00 00 00 00 00<br>[542136.261115] sd 0:0:0:0: tag#0 Sense Key : Not Ready [current]<br>[542136.261121] sd 0:0:0:0: tag#0 Add. Sense: Medium not present<br>[542136.261127] sd 0:0:0:0: tag#0 0 sectors total, 0 bytes done.<br>[...]<br></code></pre></td></tr></table></figure>
+<p>对调试错误和超时有用。虽然有 timestamps，但缺乏统一的标识符把 Send 和 Done 配成对，所以直接用它算 I/O 时长很困难。BPF 能自定义 SCSI 级别和其余层的记录，在内核态补上这些标识细节——后面会讲到的 scsilatency 就是干这个的。</p>
+<h1>三、BPF 工具</h1>
+<p><img src="3.png" srcset="/img/loading.gif" lazyload alt="磁盘分析相关的BPF工具"></p>
+<h2 id="3-1-biolatency">3.1 biolatency</h2>
+<p>biolatency 是 BCC 和 bpftrace 双版本工具，用直方图统计块 I/O 设备延迟。这里的&quot;设备延迟&quot;指从向设备发出请求到请求完成的全部时间——注意这个定义其实是<strong>请求时长</strong>，包含操作系统内部排队的时间，而不是严格的设备服务时间。</p>
+<p>下面是 BCC 版本在 Hadoop 生产实例上跟踪 10 秒的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs text"># biolatency 10 1<br>Tracing block device I/O... Hit Ctrl-C to end.<br><br>     usecs               : count     distribution<br>         0 -&gt; 1          : 0        |                                        |<br>         2 -&gt; 3          : 0        |                                        |<br>         4 -&gt; 7          : 0        |                                        |<br>         8 -&gt; 15         : 0        |                                        |<br>        16 -&gt; 31         : 0        |                                        |<br>        32 -&gt; 63         : 0        |                                        |<br>        64 -&gt; 127        : 15       |                                        |<br>       128 -&gt; 255        : 4475     |****************************************|<br>       256 -&gt; 511        : 14222    |****************************************|<br>       512 -&gt; 1023       : 12303    |**********************************      |<br>      1024 -&gt; 2047       : 5649     |****************                        |<br>      2048 -&gt; 4095       : 995      |**                                      |<br>      4096 -&gt; 8191       : 1980     |*****                                   |<br>      8192 -&gt; 16383      : 3681     |**********                              |<br>     16384 -&gt; 32767      : 1895     |*****                                   |<br>     32768 -&gt; 65535      : 721      |**                                      |<br>     65536 -&gt; 131071     : 394      |*                                       |<br>    131072 -&gt; 262143     : 65       |                                        |<br>    262144 -&gt; 524287     : 17       |                                        |<br></code></pre></td></tr></table></figure>
+<p>延迟呈双峰分布：一峰在 128～2047 微秒，另一峰在 4～32 毫秒。最慢的 I/O 达到 262～524 毫秒。双峰分布是磁盘分析里最有价值的信号——它说明系统里同时存在两种性质的 I/O（例如缓存命中的快 I/O 和设备读的慢 I/O，或者随机小 I/O 和顺序大 I/O），用其他工具（bitesize、seeksize、biopattern）把两种 I/O 区分开，就能对慢的那一半做针对性调优。</p>
+<p>biolatency 和 biosnoop 解决过大量生产问题，对云环境的多租户磁盘特别有用——性能信号复杂、经常低于 SLO。Netflix 的云数据库团队用这两个工具识别出延迟呈不可接受的双峰分布的主机，把主机从分布式缓存和数据库层剔除；后来干脆改变部署策略，选更大但数量更少的实例，确保有专用存储设备。没增加基础设施成本，消除了延迟问题。</p>
+<p>biolatency 用 kprobes 跟踪块 I/O 内核函数（工具写成时 BCC 还不支持跟踪点），IOPS 低于 1000 的系统上开销可忽略。</p>
+<p>排队等待时间（-Q）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs text"># biolatency -Q 10 1<br>Tracing block device I/O... Hit Ctrl-C to end.<br><br>     usecs               : count     distribution<br>         0 -&gt; 1          : 0        |                                        |<br>         2 -&gt; 3          : 0        |                                        |<br>         4 -&gt; 7          : 0        |                                        |<br>         8 -&gt; 15         : 0        |                                        |<br>        16 -&gt; 31         : 0        |                                        |<br>        32 -&gt; 63         : 0        |                                        |<br>        64 -&gt; 127        : 1        |                                        |<br>       128 -&gt; 255        : 2780     |********                                |<br>       256 -&gt; 511        : 10386    |****************************************|<br>       512 -&gt; 1023       : 8399     |********************************        |<br>      1024 -&gt; 2047       : 4154     |****************                        |<br>      2048 -&gt; 4095       : 1074     |****                                    |<br>      4096 -&gt; 8191       : 2078     |********                                |<br>      8192 -&gt; 16383      : 7688     |*****************************           |<br>     16384 -&gt; 32767      : 4111     |****************                        |<br>     32768 -&gt; 65535      : 818      |***                                     |<br>     65536 -&gt; 131071     : 220      |                                        |<br>    131072 -&gt; 262143     : 103      |                                        |<br>    262144 -&gt; 524287     : 48       |                                        |<br>    524288 -&gt; 1048575    : 6        |                                        |<br></code></pre></td></tr></table></figure>
+<p>加上排队时间后整体分布与之前差别不大，只是更多 I/O 落入慢速区间；iostat 也确认队列长度相对较小（avgqu-sz &lt; 1）。也就是说这个系统里的慢 I/O 不是排队排出来的。</p>
+<p>按磁盘（-D）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text"># biolatency -D<br>Tracing block device I/O... Hit Ctrl-C to end.<br>^C<br>[...]<br>disk = &#x27;sdb&#x27;<br>     usecs               : count     distribution<br>       128 -&gt; 255        : 1        |                                        |<br>       256 -&gt; 511        : 25       |**                                      |<br>       512 -&gt; 1023       : 43       |****                                    |<br>      1024 -&gt; 2047       : 206      |********************                    |<br>      2048 -&gt; 4095       : 8        |                                        |<br>      4096 -&gt; 8191       : 8        |                                        |<br>      8192 -&gt; 16383      : 392      |****************************************|<br><br>disk = &#x27;nvme0n1&#x27;<br>     usecs               : count     distribution<br>         8 -&gt; 15         : 12       |                                        |<br>        16 -&gt; 31         : 72       |                                        |<br>        32 -&gt; 63         : 5980     |****************************************|<br>        64 -&gt; 127        : 1240     |********                                |<br>       128 -&gt; 255        : 74       |                                        |<br>       256 -&gt; 511        : 13       |                                        |<br>       512 -&gt; 1023       : 4        |                                        |<br>      1024 -&gt; 2047       : 23       |                                        |<br>      2048 -&gt; 4095       : 10       |                                        |<br>      4096 -&gt; 8191       : 63       |                                        |<br></code></pre></td></tr></table></figure>
+<p>两个设备的行为完全不同：nvme0n1（闪存）延迟集中在 32～127 微秒；sdb（外接 USB 存储）是毫秒级的双峰分布。同一台机器上不同设备不能用一个直方图混着看。</p>
+<p>按 I/O 标识（-F）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs text"># biolatency -Fm<br>Tracing block device I/O... Hit Ctrl-C to end.<br>^C<br>[...]<br><br>flags = Read<br>     msecs               : count     distribution<br>         0 -&gt; 1          : 180      |**************                          |<br>         2 -&gt; 3          : 519      |****************************************|<br>         4 -&gt; 7          : 60       |****                                    |<br>         8 -&gt; 15         : 123      |*********                               |<br>        16 -&gt; 31         : 68       |*****                                   |<br>        32 -&gt; 63         : 0        |                                        |<br>        64 -&gt; 127        : 2        |                                        |<br>       128 -&gt; 255        : 12       |                                        |<br>       256 -&gt; 511        : 0        |                                        |<br>       512 -&gt; 1023       : 1        |                                        |<br><br>flags = Sync-Write<br>     msecs               : count     distribution<br>         0 -&gt; 1          : 8        |***                                     |<br>         2 -&gt; 3          : 26       |***********                             |<br>         4 -&gt; 7          : 37       |***************                         |<br>         8 -&gt; 15         : 65       |***************************             |<br>        16 -&gt; 31         : 93       |****************************************|<br>        32 -&gt; 63         : 20       |********                                |<br>        64 -&gt; 127        : 6        |**                                      |<br>       128 -&gt; 255        : 0        |                                        |<br>       256 -&gt; 511        : 4        |*                                       |<br>       512 -&gt; 1023       : 17       |*******                                 |<br><br>flags = Flush<br>     msecs               : count     distribution<br>         0 -&gt; 1          : 2        |****************************************|<br><br>flags = Metadata-Read<br>     msecs               : count     distribution<br>         0 -&gt; 1          : 3        |****************************************|<br>         2 -&gt; 3          : 2        |****************************            |<br>         4 -&gt; 7          : 0        |                                        |<br>         8 -&gt; 15         : 1        |*************                           |<br>        16 -&gt; 31         : 1        |*************                           |<br></code></pre></td></tr></table></figure>
+<p>不同设备处理不同标识的 I/O 行为可能完全不同，分开输出才能看见。上面同步写请求的延迟呈双峰，慢峰在 512～1023 毫秒。标识符就是前面 rwbs 字符串里的 R/W/S/M 等字符。</p>
+<p>BCC 命令行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">biolatency [options] [interval [count]]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><strong>-m</strong>：毫秒单位（默认微秒）</li>
+<li><strong>-Q</strong>：包含操作系统排队时间</li>
+<li><strong>-D</strong>：按磁盘分别输出</li>
+<li><strong>-F</strong>：按 I/O 标识分组</li>
+<li><strong>-T</strong>：输出带时间戳</li>
+</ul>
+<p>interval 设为 1 时每秒输出一张直方图，把每张图当一列、延迟区间当行、I/O 数量当颜色深度，就是延迟热力图。</p>
+<p>bpftrace 版源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing block device I/O... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:blk_account_io_start<br>&#123;<br>	@start[arg0] = nsecs;<br>&#125;<br><br>kprobe:blk_account_io_done<br>/@start[arg0]/<br>&#123;<br>	@usecs = hist((nsecs - @start[arg0]) / 1000);<br>	delete(@start[arg0]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@start);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>这段代码里有一个关键设计值得单独记：记录延迟需要每个 I/O 一个起始时间戳。通常的办法是以线程 ID 为键存哈希表，但对磁盘 I/O 不行——I/O 可能从一个线程开始、在另一个线程（或中断）里完成，tid 会变。这里用被跟踪函数的第一个参数 <code>arg0</code>，也就是该 I/O 的 <code>request</code> 结构体内存地址，作为哈希表的键。只要内核在请求从开始到完成的期间不改这个地址（它不会），这个地址就是一个全局唯一标识符。</p>
+<p>跟踪点版：</p>
+<p>BCC 和 bpftrace 的 biolatency 都应该尽量改用 block 跟踪点，但有个难处：跟踪点参数里没有 request 结构体指针，得另找一个全局标识符。可用的办法是用设备 ID 加扇区号（<a target="_blank" rel="noopener" href="http://biolatency-tp.bt">biolatency-tp.bt</a>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text">[...]<br>tracepoint:block:block_rq_issue<br>&#123;<br>	@start[args-&gt;dev, args-&gt;sector] = nsecs;<br>&#125;<br><br>tracepoint:block:block_rq_complete<br>/@start[args-&gt;dev, args-&gt;sector]/<br>&#123;<br>	@usecs = hist((nsecs - @start[args-&gt;dev, args-&gt;sector]) / 1000);<br>	delete(@start[args-&gt;dev, args-&gt;sector]);<br>&#125;<br>[...]<br></code></pre></td></tr></table></figure>
+<p>这假设同一个设备和同一个扇区上没有并行 I/O——大多数情况成立，但不保证。另一个代价是：这样统计的只是从 issue 到 complete 的时间，<strong>不含操作系统排队时间</strong>，只测到设备时间。</p>
+<h2 id="3-2-biosnoop">3.2 biosnoop</h2>
+<p>biosnoop 是 BCC 和 bpftrace 双版本工具，为每个磁盘 I/O 打印一行。下面是 BCC 版在 Hadoop 生产实例上的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs text"># biosnoop<br>TIME(s)    COMM           PID    DISK    T SECTOR     BYTES    LAT(ms)<br>0.000000   java           5136   xvdq    R 980043184  45056      0.35<br>0.000060   java           5136   xvdq    R 980043272  45056      0.40<br>0.000083   java           5136   xvdq    R 980043360  4096       0.42<br>[...]<br>0.143724   java           5136   xvdy    R 5153784    45056      1.08<br>0.143755   java           5136   xvdy    R 5153872    40960      1.10<br>0.185374   java           5136   xvdm    R 2007186664 45056      0.34<br>0.189267   java           5136   xvdy    R 979232832  45056      14.00<br>0.190330   java           5136   xvdy    R 979232920  45056      15.05<br>0.190376   java           5136   xvdy    R 979233008  45056      15.09<br>0.190403   java           5136   xvdy    R 979233096  45056      15.12<br>0.190409   java           5136   xvdy    R 979233184  45056      15.12<br>0.190441   java           5136   xvdy    R 979233272  36864      15.15<br>0.190176   java           5136   xvdm    R 2007186752 45056      5.13<br>0.190231   java           5136   xvdm    R 2007186840 45056      5.18<br>[...]<br></code></pre></td></tr></table></figure>
+<p>这段输出的读法：PID 5136 的 java 进程在读好几个不同的盘。有 6 个请求延迟在 15 毫秒左右，看 TIME(s) 列它们都在 1 毫秒内完成、都发往 xvdy，且延迟一起升到 14～15 毫秒——这是典型的&quot;同时排队&quot;信号：请求同时进了队列，一起等到了同一时刻才被服务。扇区号也是连续的（45056 字节 = 88 × 512，正好是 88 个扇区）。</p>
+<p>Netflix 有一个用 biosnoop 的经典案例：有状态服务团队跟踪预读导致的重度 I/O 进程。Linux 会自动把数据预读进页缓存，但默认设置在直接用快速固态盘的数据库系统上可能反而造成性能问题。确认预读过于积极是根因之后，团队按每个线程的 I/O 请求尺寸和延迟做了优化——用合适的 madvise 选项和 Direct I/O，或者把默认预读值减小到 16KB。</p>
+<p>输出各列：</p>
+<ul>
+<li><strong>TIME(s)</strong>：I/O 完成时间，秒。</li>
+<li><strong>COMM / PID</strong>：进程名和 PID（如果缓存里有）。</li>
+<li><strong>DISK</strong>：存储设备名。</li>
+<li><strong>T</strong>：R 读，W 写。</li>
+<li><strong>SECTOR</strong>：磁盘地址，单位 512 字节扇区。</li>
+<li><strong>BYTES</strong>：I/O 尺寸。</li>
+<li><strong>LAT(ms)</strong>：从向设备发送 I/O 到完成的时间。</li>
+</ul>
+<p>这个工具和 biolatency 用同一批块 I/O 函数，未来的版本应该改用 block 跟踪点。它的额外开销比 biolatency 高，因为每个事件都要打印一行。</p>
+<p>操作系统排队时间（-Q）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs text"># biosnoop -Q<br>TIME(s)       COMM          PID    DISK    T SECTOR      BYTES   QUE(ms) LAT(ms)<br>19.925329     cksum         20405  sdb     R 249631      16384   17.17   1.63<br>19.933890     cksum         20405  sdb     R 249663      122880  17.81   8.51<br>19.942442     cksum         20405  sdb     R 249903      122880  26.35   8.51<br>19.944161     cksum         20405  sdb     R 250143      16384   34.91   1.66<br>19.952853     cksum         20405  sdb     R 250175      122880  15.53   8.59<br>[...]<br></code></pre></td></tr></table></figure>
+<p>QUE(ms) 是从 I/O 创建到发往设备的时间，基本就是操作系统队列的排队时间（也可能含内存分配和锁获取）。这是采用 CFQ 调度器的 USB 闪存盘，读排队已经到了 15～35 毫秒。写排得更严重：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># biosnoop -Q<br>TIME(s)       COMM            PID     DISK      T SECTOR        BYTES   QUE(ms) LAT(ms)<br>[...]<br>2.338149      ?               0                 W 0             8192    0.00    2.72<br>2.354710      ?               0                 W 0             122880  0.00    16.17<br>2.371236      kworker/u16:1   18754   sdb       W 486703        122880  2070.06 16.51<br>2.387687      cp              20631   nvme0n1   R 73365192      262144  0.01    3.23<br>2.389213      kworker/u16:1   18754   sdb       W 486943        122880  2086.60 17.92<br>2.404042      kworker/u16:1   18754   sdb       W 487183        122880  2104.53 14.81<br>2.421539      kworker/u16:1   18754   sdb       W 487423        122880  2119.40 17.43<br>[...]<br></code></pre></td></tr></table></figure>
+<p>写排队超过 2 秒。前几行缺少详细信息，因为这些 I/O 在跟踪开始之前就已经入队了，biosnoop 没有缓存它们的起始信息，只能显示设备延迟。</p>
+<p>bpftrace 版源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;%-12s %-16s %-6s %7s\n&quot;, &quot;TIME(ms)&quot;, &quot;COMM&quot;, &quot;PID&quot;, &quot;LAT(ms)&quot;);<br>&#125;<br><br>kprobe:blk_account_io_start<br>&#123;<br>	@start[arg0] = nsecs;<br>	@iopid[arg0] = pid;<br>	@iocomm[arg0] = comm;<br>&#125;<br><br>kprobe:blk_account_io_done<br>/@start[arg0] != 0 &amp;&amp; @iopid[arg0] != 0 &amp;&amp; @iocomm[arg0] != &quot;&quot;/<br>&#123;<br>	$now = nsecs;<br>	printf(&quot;%-12u %-16s %-6d %7d\n&quot;,<br>	    elapsed / 1000000, @iocomm[arg0], @iopid[arg0],<br>	    ($now - @start[arg0]) / 1000000);<br><br>	delete(@start[arg0]);<br>	delete(@iopid[arg0]);<br>	delete(@iocomm[arg0]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@start);<br>	clear(@iopid);<br>	clear(@iocomm);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>代码的设计要点：<code>blk_account_io_start()</code> 在 I/O 入队时触发，此时还有进程上下文（pid、comm 有效）；后面发往设备和完成的事件是异步的（可能由中断触发），不一定在发起进程的上下文里，不能依赖 pid/comm 内建变量。所以要在 start 时把 pid、comm 存进以 request 指针为键的 map，完成时再取出来。</p>
+<h2 id="3-3-biotop">3.3 biotop</h2>
+<p>biotop 是 BCC 工具，top 的磁盘版。下面是 Hadoop 生产实例上的输出（-C 不刷新屏幕）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># biotop -C<br>Tracing... Output every 1 secs. Hit Ctrl-C to end<br>06:09:47 loadavg: 28.40 29.00 28.96 44/3812 124008<br><br>PID     COMM               D MAJ MIN DISK       I/O  Kbytes  AVGms<br>123693  kworker/u258:0     W 202 4096 xvdq      1979   86148   0.93<br>55024   kworker/u257:8     W 202 4608 xvds      1480   64068   0.73<br>123693  kworker/u258:0     W 202 5376 xvdv       143    5700   0.52<br>5381    java               R 202 176  xvdl        81    3456   3.01<br>43297   kworker/u257:0     W 202 80   xvdf        48    1996   0.56<br>5383    java               R 202 112  xvdh        27    1152  16.05<br>5383    java               R 202 5632 xvdw        27    1152   3.45<br>5383    java               R 202 224  xvdo        27    1152   6.79<br>5383    java               R 202 96   xvdg        24    1024   0.52<br>5383    java               R 202 192  xvdm        24    1024  39.45<br>[...]<br></code></pre></td></tr></table></figure>
+<p>一个 java 进程在从很多不同的盘上读；列表最上面是 kworker 线程在发写请求——那是后台线程在做缓存清空，真正产生脏页的进程在这一层已经看不到了（要用之前讲的文件系统工具往上追）。这个工具和 biolatency 用同样的事件，开销类似。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">biotop [options] [interval [count]]<br></code></pre></td></tr></table></figure>
+<ul>
+<li><strong>-C</strong>：不刷新屏幕</li>
+<li><strong>-r ROWS</strong>：每次打印的行数（默认 20 行）</li>
+</ul>
+<h2 id="3-4-bitesize">3.4 bitesize</h2>
+<p>bitesize 是 BCC 和 bpftrace 双版本工具，展示磁盘 I/O 的尺寸分布。BCC 版在 Hadoop 生产实例上的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs text"># bitesize<br>Tracing... Hit Ctrl-C to end.<br>^C<br>[...]<br><br>Process Name = kworker/u257:10<br>    Kbytes              : count     distribution<br>        0 -&gt; 1          : 0        |                                        |<br>        2 -&gt; 3          : 0        |                                        |<br>        4 -&gt; 7          : 17       |                                        |<br>        8 -&gt; 15         : 12       |                                        |<br>       16 -&gt; 31         : 79       |*                                       |<br>       32 -&gt; 63         : 3140     |****************************************|<br><br>Process Name = java<br>    Kbytes              : count     distribution<br>        0 -&gt; 1          : 0        |                                        |<br>        2 -&gt; 3          : 3        |                                        |<br>        4 -&gt; 7          : 60       |                                        |<br>        8 -&gt; 15         : 68       |                                        |<br>       16 -&gt; 31         : 220      |**                                      |<br>       32 -&gt; 63         : 3996     |****************************************|<br></code></pre></td></tr></table></figure>
+<p>kworker 和 java 的 I/O 尺寸都集中在 32～63KB。检查尺寸能支撑两类优化：</p>
+<ul>
+<li>顺序型负载应尽量用最大的 I/O 尺寸。但加大尺寸有时也有轻微代价，根据内存分配策略和设备内部逻辑，可能存在最佳尺寸（例如 128KB）。</li>
+<li>随机访问的负载应让 I/O 请求尺寸贴近应用的记录尺寸。过大读到不需要的数据、污染页缓存；过小则请求数太多、额外开销大。</li>
+</ul>
+<p>bpftrace 版源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing block device I/O... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>tracepoint:block:block_rq_issue<br>&#123;<br>	@[args-&gt;comm] = hist(args-&gt;bytes);<br>&#125;<br><br>END<br>&#123;<br>	printf(&quot;\nI/O size (bytes) histograms by process name:&quot;);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>用 <code>block_rq_issue</code> 是因为这个跟踪点提供进程名（<code>args-&gt;comm</code>）和尺寸（<code>args-&gt;bytes</code>）。后续跟踪点（completion）不提供 <code>args-&gt;comm</code>，内建 comm 也不可用——completion 是与发起进程异步触发的（由设备完成中断触发），这时 CPU 上跑的进程跟 I/O 发起者没关系。</p>
+<h2 id="3-5-seeksize">3.5 seeksize</h2>
+<p>seeksize 是本书的 bpftrace 工具，显示进程请求的磁盘寻址距离（多少个扇区）。这个问题只对旋转磁盘有意义——磁头要从一个扇区物理移动到另一个扇区，移动需要时间。输出示例：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br></pre></td><td class="code"><pre><code class="hljs text"># seeksize.bt<br>Attaching 3 probes...<br>Tracing block I/O requested seeks... Hit Ctrl-C to end.<br>^C<br>[...]<br><br>@sectors[tar]:<br>[0]                 8220 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[1]                    0 |                                        |<br>[2, 4)                 0 |                                        |<br>[4, 8)                 0 |                                        |<br>[8, 16)              882 |@@@@@@                                  |<br>[16, 32)            1897 |@@@@@@@@@@@@@@                          |<br>[32, 64)            1588 |@@@@@@@@@@@@                            |<br>[64, 128)           1502 |@@@@@@@@@@@                             |<br>[128, 256)          1105 |@@@@@@@@                                |<br>[256, 512)           734 |@@@@@                                   |<br>[512, 1K)            501 |@@@                                     |<br>[1K, 2K)             302 |@@                                      |<br>[2K, 4K)             194 |@                                       |<br>[4K, 8K)              82 |                                        |<br>[8K, 16K)              0 |                                        |<br>[16K, 32K)             0 |                                        |<br>[32K, 64K)             6 |                                        |<br>[64K, 128K)          191 |@                                       |<br>[128K, 256K)           0 |                                        |<br>[256K, 512K)           0 |                                        |<br>[512K, 1M)             0 |                                        |<br>[1M, 2M)               1 |                                        |<br>[2M, 4M)             840 |@@@@@                                   |<br>[4M, 8M)             887 |@@@@@                                   |<br>[8M, 16M)            441 |@@                                      |<br>[16M, 32M)           124 |                                        |<br>[32M, 64M)           220 |@                                       |<br>[64M, 128M)          207 |@                                       |<br>[128M, 256M)         205 |@                                       |<br>[256M, 512M)           3 |                                        |<br>[512M, 1G)           286 |@                                       |<br><br>@sectors[dd]:<br>[0]                29908 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[1]                    0 |                                        |<br>[...]<br>[32M, 64M)             0 |                                        |<br>[64M, 128M)            1 |                                        |<br></code></pre></td></tr></table></figure>
+<p>dd 进程 29908 次请求的寻址距离全是 0——符合预期，这是顺序负载。同时跑的 tar 文件系统备份进程是混合负载，既有顺序也有随机。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing block I/O requested seeks... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>tracepoint:block:block_rq_issue<br>&#123;<br>	if (@last[args-&gt;dev]) &#123;<br>		// calculate requested seek distance<br>		$last = @last[args-&gt;dev];<br>		$dist = (args-&gt;sector - $last) &gt; 0 ?<br>		    args-&gt;sector - $last : $last - args-&gt;sector;<br><br>		// store details<br>		@sectors[args-&gt;comm] = hist($dist);<br>	&#125;<br>	// save last requested position of disk head<br>	@last[args-&gt;dev] = args-&gt;sector + args-&gt;nr_sector;<br>&#125;<br><br>END<br>&#123;<br>	clear(@last);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>每个设备记录上一个请求的结束位置（<code>sector + nr_sector</code>），新请求来时算与它的距离。注意用的是 <code>block_rq_issue</code>，回答的是&quot;<strong>应用请求的</strong>随机程度&quot;；I/O 调度器和设备调度器还会重排，实际落到盘上的寻址距离可能不同。要测实际寻址，应改用 <code>block_rq_complete</code>（练习 8）。作者写这个工具的初衷是证明某个应用是随机负载的来源，所以选的是请求侧。</p>
+<h2 id="3-6-biopattern">3.6 biopattern</h2>
+<p>biopattern 是一个 bpftrace 工具，识别 I/O 模式是随机型还是顺序型：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text"># biopattern.bt<br>Attaching 4 probes...<br>TIME      %RND  %SEQ    COUNT     KBYTES<br>00:05:54    83     16     2960      13312<br>00:05:55    82     17     3881      15524<br>00:05:56    78     21     3059      12232<br>00:05:57    73     26     2770      14204<br>00:05:58     0    100        1          0<br>00:05:59     0      0        0          0<br>00:06:00     0     99     1536     196360<br>00:06:01     0    100    13444    1720704<br>00:06:02     0     99    13864    1771876<br>00:06:03     0    100    13129    1680640<br>00:06:04     0     99     13532    1731484<br>[...]<br></code></pre></td></tr></table></figure>
+<p>从文件系统备份负载开始，大部分是随机 I/O；06:00 切换成顺序读负载，99%～100% 顺序，吞吐量（KBYTES 列）也随之冲高。在跟踪技术出现之前，作者一般用 iostat 的输出来猜：服务时长高且 I/O 尺寸小 → 随机型；服务时长低且尺寸大 → 顺序型。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;%-8s %5s %5s %8s %10s\n&quot;, &quot;TIME&quot;, &quot;%RND&quot;, &quot;%SEQ&quot;, &quot;COUNT&quot;,<br>	    &quot;KBYTES&quot;);<br>&#125;<br><br>tracepoint:block:block_rq_complete<br>&#123;<br>	if (@lastsector[args-&gt;dev] == args-&gt;sector) &#123;<br>		@sequential++;<br>	&#125; else &#123;<br>		@random++;<br>	&#125;<br>	@bytes = @bytes + args-&gt;nr_sector * 512;<br>	@lastsector[args-&gt;dev] = args-&gt;sector + args-&gt;nr_sector;<br>&#125;<br><br>interval:s:1<br>&#123;<br>	$count = @random + @sequential;<br>	$div = $count;<br>	if ($div == 0) &#123;<br>		$div = 1;<br>	&#125;<br>	time(&quot;%H:%M:%S &quot;);<br>	printf(&quot;%5d %5d %8d %10d\n&quot;, @random * 100 / $div,<br>	    @sequential * 100 / $div, $count, @bytes / 1024);<br>	clear(@random); clear(@sequential); clear(@bytes);<br>&#125;<br><br>END<br>&#123;<br>	clear(@lastsector);<br>	clear(@random); clear(@sequential); clear(@bytes);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>用 completion 跟踪点，为每个设备记录最后完成的扇区号，新的 I/O 如果正好接在上一个的末尾就计为顺序，否则计为随机。改成 <code>block_rq_insert</code> 跟踪点就能看请求侧的随机度（和 seeksize 一个思路）。</p>
+<h2 id="3-7-biostacks">3.7 biostacks</h2>
+<p>biostacks 是 bpftrace 工具，跟踪完整 I/O 延迟（从进入操作系统队列到设备完成），同时显示<strong>是谁发起了这个 I/O</strong> 的内核调用栈：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs text"># biostacks.bt<br>Attaching 5 probes...<br>Tracing block I/O with init stacks. Hit Ctrl-C to end.<br>^C<br>[...]<br><br>@usecs[<br>    blk_account_io_start+1<br>    blk_mq_make_request+1069<br>    generic_make_request+292<br>    submit_bio+115<br>    swap_readpage+310<br>    read_swap_cache_async+64<br>    swapin_readahead+614<br>    do_swap_page+1086<br>    handle_pte_fault+725<br>    __handle_mm_fault+1144<br>    handle_mm_fault+177<br>    __do_page_fault+592<br>    do_page_fault+46<br>    page_fault+69<br>]:<br>[16K, 32K)             1 |                                        |<br>[32K, 64K)            32 |                                        |<br>[64K, 128K)         3362 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[128K, 256K)          38 |                                        |<br>[256K, 512K)           0 |                                        |<br>[512K, 1M)             0 |                                        |<br></code></pre></td></tr></table></figure>
+<p>这个栈是缺页错误触发的页换入（swap in）：page_fault → handle_mm_fault → do_swap_page → swapin_readahead → swap_readpage → submit_bio → 最终到块层。整个换入链路都出现在栈里，延迟直方图说明这类 I/O 集中在 64～128 毫秒。</p>
+<p>磁盘 I/O 很高，但 biosnoop 里找不到任何对应的高 I/O 应用进程——原因是文件系统后台进程在偷偷干活（书的案例里是 ZFS 的后台文件校验进程，周期性校验所有文件）。biostack 能定位，是因为它展示的是内核调用栈，从块层一路回到发起者。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing block I/O with init stacks. Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:blk_account_io_start<br>&#123;<br>	@reqstack[arg0] = kstack;<br>	@reqs[arg0] = nsecs;<br>&#125;<br><br>kprobe:blk_start_request,<br>kprobe:blk_mq_start_request<br>/@reqs[arg0]/<br>&#123;<br>	@usecs[@reqstack[arg0]] = hist(nsecs - @reqs[arg0]);<br>	delete(@reqstack[arg0]);<br>	delete(@reqs[arg0]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@reqstack); clear(@reqs);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>I/O 初始化时保存内核调用栈和时间戳，完成时读取并计算延迟，都以 request 指针 <code>arg0</code> 为键。<code>kstack</code> 可以换成 <code>ustack</code> 记录用户态栈，也可以两个都记。</p>
+<p>Linux 5.0 起内核只支持多队列模式，<code>blk_start_request()</code> 已从内核移除。之后的内核上工具会打印：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">Warning: could not attach probe kprobe:blk_start_request, skipping.<br></code></pre></td></tr></table></figure>
+<p>可以忽略警告、把对应的 kprobe 从工具里删掉，或者用跟踪点重写（参考 3.1 节的跟踪点小节）。</p>
+<h2 id="3-8-bioerr">3.8 bioerr</h2>
+<p>bioerr 是 bpftrace 工具，跟踪块 I/O 错误并打印细节：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># bioerr.bt<br>Attaching 2 probes...<br>00:31:52 device: 0,0, sector: -1, bytes: 0, flags: N, error: -5<br>00:31:54 device: 0,0, sector: -1, bytes: 0, flags: N, error: -5<br>00:31:56 device: 0,0, sector: -1, bytes: 0, flags: N, error: -5<br>00:31:58 device: 0,0, sector: -1, bytes: 0, flags: N, error: -5<br>00:32:00 device: 0,0, sector: -1, bytes: 0, flags: N, error: -5<br></code></pre></td></tr></table></figure>
+<p>每 2 秒有一个尺寸为 0、发往设备 0,0 的请求，返回 -5（EIO）。设备 0,0 是什么？不需要看延迟，只需要看这个设备的 I/O 是谁发的。书里的做法是在 <code>block:block_rq_issue</code> 上按 <code>args-&gt;dev == 0</code> 过滤并统计内核栈（也可以修改 biostacks），得到：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text">@[<br>    blk_peek_request+590<br>    scsi_request_fn+51<br>    __blk_run_queue+67<br>    blk_execute_rq_nowait+168<br>    blk_execute_rq+80<br>    scsi_execute+227<br>    scsi_test_unit_ready+96<br>    sd_check_events+248<br>    disk_check_events+101<br>    disk_events_workfn+22<br>    process_one_work+478<br>    worker_thread+50<br>    kthread+289<br>    ret_from_fork+53<br>]: 3<br></code></pre></td></tr></table></figure>
+<p>结论：设备 0 的 I/O 来自 <code>scsi_test_unit_ready()</code>，目的是检查 USB 可移除设备。作者做实验，在跟踪该函数时插入 U 盘，返回的错误值发生变化——笔记本正在检测 USB 驱动器。错误不是故障，是硬件探测的正常现象。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing block I/O errors. Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>tracepoint:block:block_rq_complete<br>/args-&gt;error != 0/<br>&#123;<br>	time(&quot;%H:%M:%S &quot;);<br>	printf(&quot;device: %d,%d, sector: %d, bytes: %d, flags: %s, error: %d\n&quot;,<br>	    args-&gt;dev &gt;&gt; 20, args-&gt;dev &amp; ((1 &lt;&lt; 20) - 1), args-&gt;sector,<br>	    args-&gt;nr_sector * 512, args-&gt;rwbs, args-&gt;error);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>设备号拆分的依据来自跟踪点的格式文件：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># cat /sys/kernel/debug/tracing/events/block/block_rq_complete/format<br>name: block_rq_complete<br>[...]<br><br>print fmt: &quot;%d,%d %s (%s) %llu + %u [%d]&quot;, ((unsigned int) ((REC-&gt;dev) &gt;&gt; 20)), ((unsigned<br>int) ((REC-&gt;dev) &amp; ((1U &lt;&lt; 20) - 1))), REC-&gt;rwbs, __get_str(cmd), (unsigned long long)<br>REC-&gt;sector, REC-&gt;nr_sector, REC-&gt;error<br></code></pre></td></tr></table></figure>
+<p>主设备号是 <code>dev &gt;&gt; 20</code>，副设备号是低 20 位。<code>args-&gt;nr_sector * 512</code> 把扇区数换算成字节数。</p>
+<p>即使有 bioerr，也可以用 perf 过滤错误：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text"># perf record -e block:block_rq_complete --filter &#x27;error != 0&#x27;<br># perf script<br> [...]<br>ksoftirqd/2 22 [002] 2289450.691041: block:block_rq_complete: 0,0 N () 18446744073709551615 + 0 [-5]<br></code></pre></td></tr></table></figure>
+<p>输出里 sector 是极大值（无符号 -1），说明是无效的零长度请求。</p>
+<p>定制工具还能拿到比 perf 标准输出更多的信息。<code>-5</code>（EIO）是从块错误码映射来的，原始块状态码可以从 <code>blk_status_to_errno</code> 取：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;kprobe:blk_status_to_errno /arg0/ &#123; @[arg0]++ &#125;&#x27;<br>@[10]: 2<br></code></pre></td></tr></table></figure>
+<p>10 在 <code>linux/blk_types.h</code> 中定义为 <code>BLK_STS_IOERR</code>。完整的块状态码：</p>
+<table>
+<thead>
+<tr>
+<th>值</th>
+<th>名字</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>BLK_STS_OK</td>
+</tr>
+<tr>
+<td>1</td>
+<td>BLK_STS_NOTSUPP</td>
+</tr>
+<tr>
+<td>2</td>
+<td>BLK_STS_TIMEOUT</td>
+</tr>
+<tr>
+<td>3</td>
+<td>BLK_STS_NOSPC</td>
+</tr>
+<tr>
+<td>4</td>
+<td>BLK_STS_TRANSPORT</td>
+</tr>
+<tr>
+<td>5</td>
+<td>BLK_STS_TARGET</td>
+</tr>
+<tr>
+<td>6</td>
+<td>BLK_STS_NEXUS</td>
+</tr>
+<tr>
+<td>7</td>
+<td>BLK_STS_MEDIUM</td>
+</tr>
+<tr>
+<td>8</td>
+<td>BLK_STS_PROTECTION</td>
+</tr>
+<tr>
+<td>9</td>
+<td>BLK_STS_RESOURCE</td>
+</tr>
+<tr>
+<td>10</td>
+<td>BLK_STS_IOERR</td>
+</tr>
+</tbody>
+</table>
+<p>这些码由 SCSI 结果代码映射而来，要追更上游得跟踪 SCSI 事件（3.11、3.12 节）。</p>
+<h2 id="3-9-mdflush">3.9 mdflush</h2>
+<p>mdflush 是 BCC 和 bpftrace 双版本工具，跟踪来自 md 的缓冲清空（flush）请求。md 是多设备驱动程序，用来实现软 RAID。生产服务器上 BCC 版的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># mdflush<br>Tracing md flush requests... Hit Ctrl-C to end.<br>TIME     PID    COMM              DEVICE<br>23:43:37 333    kworker/0:1H      md0<br>23:43:37 4038   xfsaild/md0       md0<br>23:43:38 8751   filebeat          md0<br>23:43:43 5575   filebeat          md0<br>23:43:48 5824   filebeat          md0<br>23:43:53 5575   filebeat          md0<br>23:43:58 5824   filebeat          md0<br>[...]<br></code></pre></td></tr></table></figure>
+<p>md 的 flush 请求一般不频繁，但可能造成一阵磁盘写入高峰，影响系统性能。知道这些请求发生在何时，就能和仪表盘上的其他指标对照，看是否与延迟问题同时发生。这个输出显示 filebeat 每 5 秒做一次 md 清空（作者也是刚发现）——filebeat 是把日志发给 Logstash 和 Elasticsearch 的服务。工具用 kprobes 跟踪 <code>md_flush_request()</code>，事件频率低，开销可忽略。</p>
+<p>BCC 版目前不支持命令行选项。</p>
+<p>bpftrace 版源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/genhd.h&gt;<br>#include &lt;linux/bio.h&gt;<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing md flush events... Hit Ctrl-C to end.\n&quot;);<br>	printf(&quot;%-8s %-6s %-16s %s&quot;, &quot;TIME&quot;, &quot;PID&quot;, &quot;COMM&quot;, &quot;DEVICE&quot;);<br>&#125;<br><br>kprobe:md_flush_request<br>&#123;<br>	time(&quot;%H:%M:%S &quot;);<br>	printf(&quot;%-6d %-16s %s\n&quot;, pid, comm,<br>	    ((struct bio *)arg1)-&gt;bi_disk-&gt;disk_name);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>md_flush_request(struct mddev *mddev, struct bio *bio)</code> 的第二个参数是 bio，<code>bi_disk-&gt;disk_name</code> 就是 md 设备名（md0）。</p>
+<h2 id="3-10-iosched">3.10 iosched</h2>
+<p>iosched 是 bpftrace 工具，跟踪 I/O 请求在 I/O 调度器中排队的时间，按调度器名称分组。输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs text"># iosched.bt<br>Attaching 5 probes...<br>Tracing block I/O schedulers. Hit Ctrl-C to end.<br>@usecs[cfq]:<br>[2, 4)                 1 |                                        |<br>[4, 8)                 3 |                                        |<br>[8, 16)               18 |@@@@@@@                                 |<br>[16, 32)               6 |@@                                      |<br>[32, 64)               0 |                                        |<br>[64, 128)              0 |                                        |<br>[128, 256)             0 |                                        |<br>[256, 512)             0 |                                        |<br>[512, 1K)              6 |@@                                      |<br>[1K, 2K)               8 |@@@                                     |<br>[2K, 4K)               0 |                                        |<br>[4K, 8K)               0 |                                        |<br>[8K, 16K)             28 |@@@@@@@@@@@                             |<br>[16K, 32K)           131 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[32K, 64K)            68 |@@@@@@@@@@@@@@@@@@@@@@@@@@              |<br></code></pre></td></tr></table></figure>
+<p>系统在用 CFQ 调度器，排队时间一般落在 8～64 毫秒（直方图单位微秒，32K 桶即 32 毫秒）。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/blkdev.h&gt;<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing block I/O schedulers. Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:__elv_add_request<br>&#123;<br>	@start[arg1] = nsecs;<br>&#125;<br><br>kprobe:blk_start_request,<br>kprobe:blk_mq_start_request<br>/@start[arg0]/<br>&#123;<br>	$r = (struct request *)arg0;<br>	@usecs[$r-&gt;q-&gt;elevator-&gt;type-&gt;elevator_name] =<br>	    hist((nsecs - @start[arg0]) / 1000);<br>	delete(@start[arg0]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@start);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>请求通过 <code>__elv_add_request()</code> 加入调度器时记时间戳（注意这个函数的 request 是第二个参数 <code>arg1</code>），请求发往设备时（<code>blk_start_request</code>/<code>blk_mq_start_request</code>，request 是第一个参数 <code>arg0</code>）读时间戳、算排队时间。调度器名字从 <code>request-&gt;q-&gt;elevator-&gt;type-&gt;elevator_name</code> 取。所以这只统计经过某个 I/O 调度器的请求，且只看排队时间。</p>
+<p>同样，Linux 5.0 之后 <code>blk_start_request()</code> 已被移除，工具会打印跳过它的警告，可以忽略或从代码中删掉。</p>
+<h2 id="3-11-scsilatency">3.11 scsilatency</h2>
+<p>scsilatency 是 bpftrace 工具，按 SCSI 命令统计延迟分布（灵感来自 2011 年 DTrace 书里的同类工具）。输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs text"># scsilatency.bt<br>Attaching 4 probes...<br>Tracing scsi latency. Hit Ctrl-C to end.<br><br>@usecs[0, TEST_UNIT_READY]:<br>[128K, 256K)           2 |@@@@@@@@@@@@@@@@@@                      |<br>[256K, 512K)           2 |@@@@@@@@@@@@@@@@@@                      |<br>[512K, 1M)             0 |                                        |<br>[1M, 2M)               1 |@@@@@@@@@                               |<br>[2M, 4M)               2 |@@@@@@@@@@@@@@@@@@                      |<br>[4M, 8M)               3 |@@@@@@@@@@@@@@@@@@@@@@@@@@@             |<br>[8M, 16M)              1 |@@@@@@@@@                               |<br><br>@usecs[42, WRITE_10]:<br>[2K, 4K)               2 |@                                       |<br>[4K, 8K)               0 |                                        |<br>[8K, 16K)              2 |@                                       |<br>[16K, 32K)            50 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[32K, 64K)            57 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@usecs[40, READ_10]:<br>[4K, 8K)              15 |                                        |<br>[8K, 16K)            676 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[16K, 32K)           447 |@@@@@@@@@@@@@@@@@@@@@@@@@@              |<br>[32K, 64K)             2 |                                        |<br></code></pre></td></tr></table></figure>
+<p>每个 SCSI 命令（opcode 加命令名）一张直方图。单位微秒：TEST_UNIT_READY 在几十到几百毫秒量级（USB 探测，慢是正常的）；WRITE_10 在 16～64 毫秒；READ_10 集中在 8～32 毫秒且量最大。按命令分开看，才能发现&quot;哪类命令慢&quot;。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing scsi latency. Hit Ctrl-C to end.\n&quot;);<br>	// SCSI opcodes from scsi/scsi_proto.h; add more mappings if desired:<br>	@opcode[0x00] = &quot;TEST_UNIT_READY&quot;;<br>	@opcode[0x03] = &quot;REQUEST_SENSE&quot;;<br>	@opcode[0x08] = &quot;READ_6&quot;;<br>	@opcode[0x0a] = &quot;WRITE_6&quot;;<br>	@opcode[0x0b] = &quot;SEEK_6&quot;;<br>	@opcode[0x12] = &quot;INQUIRY&quot;;<br>	@opcode[0x18] = &quot;ERASE&quot;;<br>	@opcode[0x28] = &quot;READ_10&quot;;<br>	@opcode[0x2a] = &quot;WRITE_10&quot;;<br>	@opcode[0x2b] = &quot;SEEK_10&quot;;<br>	@opcode[0x35] = &quot;SYNCHRONIZE_CACHE&quot;;<br>&#125;<br><br>kprobe:scsi_init_io<br>&#123;<br>	@start[arg0] = nsecs;<br>&#125;<br><br>kprobe:scsi_done,<br>kprobe:scsi_mq_done<br>/@start[arg0]/<br>&#123;<br>	$cmnd = (struct scsi_cmnd *)arg0;<br>	$opcode = *$cmnd-&gt;req.cmd &amp; 0xff;<br>	@usecs[$opcode, @opcode[$opcode]] = hist((nsecs - @start[arg0]) / 1000);<br>&#125;<br><br>END<br>&#123;<br>	clear(@start); clear(@opcode);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>SCSI 命令码很多，工具只把一部分 opcode 转成了名字；opcode 数值和名字一起输出，没映射上的可以查 <code>scsi/scsi_proto.h</code> 自行补。内核确实有 scsi 跟踪点，本工具也用了其中一个，但这些跟踪点缺少全局唯一标识符，而 BPF 映射做时间戳的键必须有标识符——所以延迟计算还是得走 <code>scsi_init_io</code>/<code>scsi_mq_done</code> 这对 kprobe。Linux 5.0 之后 <code>scsi_done()</code> 已被移除（只剩 <code>scsi_mq_done</code>），工具会打印跳过警告，可忽略。</p>
+<h2 id="3-12-scsiresult">3.12 scsiresult</h2>
+<p>scsiresult 统计 SCSI 命令的结果，维度是主机代码（host byte）和状态代码（status byte）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs text"># scsiresult.bt<br>Attaching 3 probes...<br>Tracing scsi command results. Hit Ctrl-C to end.<br>^C<br><br>@[DID_BAD_TARGET, SAM_STAT_GOOD]: 1<br>@[DID_OK, SAM_STAT_CHECK_CONDITION]: 10<br>@[DID_OK, SAM_STAT_GOOD]: 2202<br></code></pre></td></tr></table></figure>
+<p>2202 条正常完成，10 条检查条件（CHECK_CONDITION，需要读 sense data），1 条目标设备异常。这些代码定义在内核源码 <code>include/scsi/scsi.h</code>，书中摘录了开头几行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text">#define DID_OK          0x00    /* NO error */<br>#define DID_NO_CONNECT  0x01    /* Couldn&#x27;t connect before timeout period */<br>#define DID_BUS_BUSY    0x02    /* BUS stayed busy through time out period */<br>#define DID_TIME_OUT    0x03    /* TIMED OUT for other reason */<br>#define DID_BAD_TARGET  0x04    /* BAD target. */<br>[...]<br></code></pre></td></tr></table></figure>
+<h3 id="源码结构">源码结构</h3>
+<p>BEGIN 块打印提示后建立两张映射表：</p>
+<ul>
+<li><code>@host[]</code>（来自 include/scsi/scsi.h）：0x00 DID_OK、0x01 DID_NO_CONNECT、0x02 DID_BUS_BUSY、0x03 DID_TIME_OUT、0x04 DID_BAD_TARGET、0x05 DID_ABORT、0x06 DID_PARITY、0x07 DID_ERROR、0x08 DID_RESET、0x09 DID_BAD_INTR、0x0a DID_PASSTHROUGH、0x0b DID_SOFT_ERROR、0x0c DID_IMM_RETRY、0x0d DID_REQUEUE、0x0e DID_TRANSPORT_DISRUPTED、0x0f DID_TRANSPORT_FAILFAST、0x10 DID_TARGET_FAILURE、0x11 DID_NEXUS_FAILURE、0x12 DID_ALLOC_FAILURE、0x13 DID_MEDIUM_ERROR。</li>
+<li><code>@status[]</code>（来自 include/scsi/scsi_proto.h）：0x00 SAM_STAT_GOOD、0x02 SAM_STAT_CHECK_CONDITION、0x04 SAM_STAT_CONDITION_MET、0x08 SAM_STAT_BUSY、0x10 SAM_STAT_INTERMEDIATE、0x14 SAM_STAT_INTERMEDIATE_CONDITION_MET、0x18 SAM_STAT_RESERVATION_CONFLICT、0x22 SAM_STAT_COMMAND_TERMINATED、0x28 SAM_STAT_TASK_SET_FULL、0x30 SAM_STAT_ACA_ACTIVE、0x40 SAM_STAT_TASK_ABORTED。</li>
+</ul>
+<p>主体挂在跟踪点 <code>scsi:scsi_dispatch_cmd_done</code> 上，从 <code>args-&gt;result</code> 拆出两个字节：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">$host = (args-&gt;result &gt;&gt; 16) &amp; 0xff;<br>$status = args-&gt;result &amp; 0xff;<br>@[@host[$host], @status[$status]] = count();<br></code></pre></td></tr></table></figure>
+<p>结果字段的完整字节布局是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">driver_byte &lt;&lt; 24 | host_byte &lt;&lt; 16 | msg_byte &lt;&lt; 8 | status_byte<br></code></pre></td></tr></table></figure>
+<p>驱动结果字节和消息字节工具没有输出，但同样可以作为额外的映射键。跟踪点的其他字段用 <code>bpftrace -lv t:scsi:scsi_dispatch_cmd_done</code> 查看：<code>host_no</code>、<code>channel</code>、<code>id</code>、<code>lun</code>、<code>result</code>、<code>opcode</code>、<code>cmd_len</code>、<code>data_sglen</code>、<code>prot_sglen</code>、<code>prot_op</code>、<code>cmd</code>（<code>__data_loc unsigned char[]</code>）。内核的 <code>include/trace/events/scsi.h</code> 里有跟踪点的格式化字符串查找表。要更多信息可以用 kprobes 跟踪 scsi 函数，但这些不是稳定接口。</p>
+<h2 id="3-13-nvmelatency">3.13 nvmelatency</h2>
+<p>nvmelatency 跟踪 nvme 存储驱动，按磁盘和 nvme 命令代码展示命令延迟，用于细化在更高块 I/O 层发现的延迟问题。输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br></pre></td><td class="code"><pre><code class="hljs text"># nvmelatency.bt<br>Attaching 4 probes...<br>Tracing nvme command latency. Hit Ctrl-C to end.<br>^C<br><br>@usecs[nvme0n1, nvme_cmd_flush]:<br>[8, 16)                2 |@@@@@@@@@@                              |<br>[16, 32)               7 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@      |<br>[32, 64)               6 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@           |<br>[64, 128)             11 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[128, 256)             0 |                                        |<br>[256, 512)             0 |                                        |<br>[512, 1K)              3 |@@@@@@@@@@@@@@                          |<br>[1K, 2K)               8 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@  |<br>[2K, 4K)               1 |@@@@                                    |<br>[4K, 8K)               4 |@@@@@@@@@@@@@@@@@@@                     |<br><br>@usecs[nvme0n1, nvme_cmd_write]:<br>[8, 16)                3 |@@@                                     |<br>[16, 32)              37 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[32, 64)              20 |@@@@@@@@@@@@@@@@@@@@@@                  |<br>[64, 128)              6 |@@@@@@                                  |<br>[128, 256)             0 |                                        |<br>[...]<br>[4K, 8K)               7 |@@@@@@@                                 |<br><br>@usecs[nvme0n1, nvme_cmd_read]:<br>[32, 64)            7653 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[64, 128)            568 |@@@                                     |<br>[128, 256)            45 |                                        |<br>[256, 512)             4 |                                        |<br>[512, 1K)              0 |                                        |<br>[...]<br>[4K, 8K)               1 |                                        |<br></code></pre></td></tr></table></figure>
+<p>当前只有一块盘 nvme0n1，三类命令分开统计：读集中在 32～64 微秒，写 16～128 微秒，flush 在 64～128 微秒有峰值、偶发 1～2 毫秒。</p>
+<p>开发过程值得记：nvme 跟踪点是较新内核才有的，而工具是在没有跟踪点的系统上完成的。作者先统计各 nvme 函数在不同负载下的调用次数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;kprobe:nvme* &#123; @[func] = count(); &#125;&#x27;<br>Attaching 184 probes...<br>^C<br><br>@[nvme_pci_complete_rq]: 5998<br>@[nvme_free_iod]: 6047<br>@[nvme_setup_cmd]: 6048<br>@[nvme_queue_rq]: 6071<br>@[nvme_complete_rq]: 6171<br>@[nvme_irq]: 6304<br>@[nvme_process_cq]: 12327<br></code></pre></td></tr></table></figure>
+<p>对照源码，延迟就是 <code>nvme_setup_cmd()</code> 到 <code>nvme_complete_rq()</code> 之间的时间。即使目标系统没有跟踪点，也可以参考新版内核里 nvme 跟踪点的实现（它展示了如何正确读取 nvme opcode），加快工具开发。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/blkdev.h&gt;<br>#include &lt;linux/nvme.h&gt;<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing nvme command latency. Hit Ctrl-C to end.\n&quot;);<br>	// from linux/nvme.h:<br>	@ioopcode[0x00] = &quot;nvme_cmd_flush&quot;;<br>	@ioopcode[0x01] = &quot;nvme_cmd_write&quot;;<br>	@ioopcode[0x02] = &quot;nvme_cmd_read&quot;;<br>	@ioopcode[0x04] = &quot;nvme_cmd_write_uncor&quot;;<br>	@ioopcode[0x05] = &quot;nvme_cmd_compare&quot;;<br>	@ioopcode[0x08] = &quot;nvme_cmd_write_zeroes&quot;;<br>	@ioopcode[0x09] = &quot;nvme_cmd_dsm&quot;;<br>	@ioopcode[0x0d] = &quot;nvme_cmd_resv_register&quot;;<br>	@ioopcode[0x0e] = &quot;nvme_cmd_resv_report&quot;;<br>	@ioopcode[0x11] = &quot;nvme_cmd_resv_acquire&quot;;<br>	@ioopcode[0x15] = &quot;nvme_cmd_resv_release&quot;;<br>&#125;<br><br>kprobe:nvme_setup_cmd<br>&#123;<br>	$req = (struct request *)arg1;<br>	if ($req-&gt;rq_disk) &#123;<br>		@start[arg1] = nsecs;<br>		@cmd[arg1] = arg2;<br>	&#125; else &#123;<br>		@admin_commands = count();<br>	&#125;<br>&#125;<br><br>kprobe:nvme_complete_rq<br>/@start[arg0]/<br>&#123;<br>	$req = (struct request *)arg0;<br>	$cmd = (struct nvme_command *)@cmd[arg0];<br>	$disk = $req-&gt;rq_disk;<br>	$opcode = $cmd-&gt;common.opcode &amp; 0xff;<br>	@usecs[$disk-&gt;disk_name, @ioopcode[$opcode]] =<br>	    hist((nsecs - @start[arg0]) / 1000);<br>	delete(@start[tid]); delete(@cmd[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@ioopcode); clear(@start); clear(@cmd);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>nvme_complete_rq</code> 的 cleanup 写的是 <code>delete(@start[tid]); delete(@cmd[tid]);</code>，但这两张 map 的键是 request 指针（arg1/arg0），按 tid 删不掉——照这份源码跑，条目会一直累积。实际使用时应改为 <code>delete(@start[arg0]); delete(@cmd[arg0]);</code>。</p>
+<p>另一个细节：<code>nvme_setup_cmd</code> 的请求若没有对应磁盘（<code>rq_disk</code> 为空），说明是管理命令，工具只对它计数、不测延迟。要解码管理命令的时间可以参看 <code>include/linux/nvme.h</code> 中的 <code>nvme_admin_opcode</code>，这里为保持代码简短没有展开。</p>
+<h1>四、BPF 单行程序</h1>
+<h2 id="4-1-BCC">4.1 BCC</h2>
+<p>统计块 I/O 跟踪点调用：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">funccount t:block:*<br></code></pre></td></tr></table></figure>
+<p>以直方图方式统计块 I/O 尺寸：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">argdist -H &#x27;t:block:block_rq_issue():u32:args-&gt;bytes&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计块 I/O 请求的用户态调用栈：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">stackcount -U t:block:block_rq_issue<br></code></pre></td></tr></table></figure>
+<p>统计块 I/O 的类型标记：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">argdist -C &#x27;t:block:block_rq_issue():char*:args-&gt;rwbs&#x27;<br></code></pre></td></tr></table></figure>
+<p>按设备和 I/O 类型跟踪块 I/O 错误：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">trace &#x27;t:block:block_rq_complete (args-&gt;error) &quot;dev %d type %s error %d&quot;, args-&gt;dev, args-&gt;rwbs, args-&gt;error&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 SCSI opcode：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">argdist -C &#x27;t:scsi:scsi_dispatch_cmd_start():u32:args-&gt;opcode&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 SCSI 结果代码：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">argdist -C &#x27;t:scsi:scsi_dispatch_cmd_done():u32:args-&gt;result&#x27;<br></code></pre></td></tr></table></figure>
+<p>统计 nvme 驱动程序函数：</p>
+<figure class="highlight shell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs shell">funccount &#x27;nvme*&#x27;<br></code></pre></td></tr></table></figure>
+<h2 id="4-2-bpftrace">4.2 bpftrace</h2>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs text">tracepoint:block:* &#123; @[probe] = count(); &#125;<br><br>t:block:block_rq_issue &#123; @bytes = hist(args-&gt;bytes); &#125;<br><br>t:block:block_rq_issue &#123; @[ustack] = count(); &#125;<br><br>t:block:block_rq_issue &#123; @[args-&gt;rwbs] = count(); &#125;<br><br>t:block:block_rq_issue &#123; @[args-&gt;rwbs] = sum(args-&gt;bytes); &#125;<br><br>t:block:block_rq_complete /args-&gt;error/ &#123; printf(&quot;dev %d type %s error %d\n&quot;, args-&gt;dev, args-&gt;rwbs, args-&gt;error); &#125;<br><br>k:blk_start_plug &#123; @ts[arg0] = nsecs; &#125; k:blk_flush_plug_list /@ts[arg0]/ &#123; @plug_ns = hist(nsecs - @ts[arg0]); delete(@ts[arg0]); &#125;<br><br>t:scsi:scsi_dispatch_cmd_start &#123; @opcode[args-&gt;opcode] = count(); &#125;<br><br>t:scsi:scsi_dispatch_cmd_done &#123; @result[args-&gt;result] = count(); &#125;<br><br>k:blk_mq_start_request &#123; @swqueues = lhist(cpu, 0, 100, 1); &#125;<br><br>kprobe:scsi* &#123; @[func] = count(); &#125;<br><br>funccount &#x27;nvme*&#x27;<br></code></pre></td></tr></table></figure>
+<p>按顺序对应：块跟踪点计数、尺寸直方图、用户态栈、rwbs 计数、按 rwbs 统计字节数、按设备+rwbs 打印错误、块 I/O plug 时间直方图、SCSI opcode 计数、SCSI 结果计数（含全部 4 字节）、blk_mq 请求的 CPU 分布、scsi 驱动函数计数、nvme 驱动函数计数。</p>
+<h2 id="4-3-单行程序示例：统计块-I-O-的类型标记">4.3 单行程序示例：统计块 I/O 的类型标记</h2>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;t:block:block_rq_issue &#123; @[args-&gt;rwbs] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br><br>@[N]: 2<br>@[WFS]: 9<br>@[FF]: 12<br>@[N]: 13<br>@[WSM]: 23<br>@[WM]: 64<br>@[WS]: 86<br>@[R]: 201<br>@[R]: 285<br>@[W]: 459<br>@[RM]: 1112<br>@[RA]: 2128<br>@[R]: 3635<br>@[W]: 4578<br></code></pre></td></tr></table></figure>
+<p>按 rwbs 值做频率统计。跟踪期间共 3635 次读（R）、2128 次预读（RA）；rwbs 各字符的含义见 1.2 节。这条单行程序能回答负载的定性问题：</p>
+<ul>
+<li>块请求中读请求和预读请求的比例如何？</li>
+<li>块请求中写请求和同步写请求的比例如何？</li>
+</ul>
+<p>把 <code>count()</code> 换成 <code>sum(args-&gt;bytes)</code>，就变成按 I/O 类型统计总字节数。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+        <a href="/tags/%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/" class="print-no-link">#文件系统</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>利用BPF分析磁盘I/O</div>
+      <div>http://example.com/2026/09/22/利用BPF分析磁盘I-O/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月22日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/24/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E7%BD%91%E7%BB%9C/" title="利用BPF分析网络">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">利用BPF分析网络</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/20/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%86%85%E5%AD%98/" title="利用BPF分析内存">
+                        <span class="hidden-mobile">利用BPF分析内存</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

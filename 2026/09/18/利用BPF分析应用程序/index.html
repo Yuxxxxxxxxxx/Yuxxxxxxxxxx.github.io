@@ -1,0 +1,1122 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、背景知识 应用程序可能是处理网络请求的服务，可能直接响应用户请求，也可能从数据库或文件系统读数据来处理，或者其他类型。共同点是：通常用用户态软件实现，以进程形式存在，通过系统调用（或内存映射）访问资源。 1.1 应用程序基础信息 1.1.1 线程管理 多 CPU 系统里，操作系统用线程让应用程序在多颗 CPU 上并行执行任务，同时共享同一个进程地址空间。应用程序用线程的方式大致分四种。 服务线">
+<meta property="og:type" content="article">
+<meta property="og:title" content="利用BPF分析文件系统">
+<meta property="og:url" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、背景知识 应用程序可能是处理网络请求的服务，可能直接响应用户请求，也可能从数据库或文件系统读数据来处理，或者其他类型。共同点是：通常用用户态软件实现，以进程形式存在，通过系统调用（或内存映射）访问资源。 1.1 应用程序基础信息 1.1.1 线程管理 多 CPU 系统里，操作系统用线程让应用程序在多颗 CPU 上并行执行任务，同时共享同一个进程地址空间。应用程序用线程的方式大致分四种。 服务线">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F/1.png">
+<meta property="og:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F/2.png">
+<meta property="og:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F/3.png">
+<meta property="og:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F/4.png">
+<meta property="article:published_time" content="2026-09-18T01:21:21.000Z">
+<meta property="article:modified_time" content="2026-12-09T13:34:23.002Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F/1.png">
+  
+  
+  
+  <title>利用BPF分析文件系统 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="利用BPF分析文件系统"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-18 09:21" pubdate>
+          星期五, 九月 18日 2026, 9:21 上午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          10k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          88 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">利用BPF分析文件系统</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、背景知识</h1>
+<p>应用程序可能是处理网络请求的服务，可能直接响应用户请求，也可能从数据库或文件系统读数据来处理，或者其他类型。共同点是：通常用用户态软件实现，以进程形式存在，通过系统调用（或内存映射）访问资源。</p>
+<h2 id="1-1-应用程序基础信息">1.1 应用程序基础信息</h2>
+<h3 id="1-1-1-线程管理">1.1.1 线程管理</h3>
+<p>多 CPU 系统里，操作系统用线程让应用程序在多颗 CPU 上并行执行任务，同时共享同一个进程地址空间。应用程序用线程的方式大致分四种。</p>
+<p><strong>服务线程池</strong>：一个服务网络请求的线程池，池里每个线程一次只服务一个客户连接和请求。如果请求要等一个资源，这个线程就进入睡眠，包括等线程池里其他线程持有的同步锁。线程数可以固定，也可以随客户端请求量动态增减。MySQL 数据库服务器就是这种模型的例子。</p>
+<p><strong>CPU 线程池</strong>：应用程序为每个 CPU 创建一个线程来执行任务。批处理程序常这么做：在持续的、没有其他输入的情况下，处理一个或多个队列请求，处理时间可能是分钟、小时甚至天。视频编码是一个例子。</p>
+<p><strong>事件处理器线程</strong>：一个或多个线程处理一个客户端工作队列，直到队列空了，线程进入睡眠。每个线程同时为多个客户端服务：执行一部分客户端请求，直到它需要等待其他事件，然后切换到队列里的下一个客户端事件。单事件工作线程的应用程序可以避免使用同步锁，但高负载下面临单线程绑定的风险。Node.js 用单一事件工作线程并从中受益。</p>
+<p><strong>阶段性事件驱动架构（SEDA）</strong>：SEDA 把应用程序请求分解成多个阶段，这些阶段可以被一个或多个线程池处理。</p>
+<h3 id="1-1-2-锁">1.1.2 锁</h3>
+<p>锁是多线程应用程序的同步原语，控制并行运行线程的内存访问，像交通信号灯控制交叉路口的访问。它们能停下流量，也就带来等待时间（延迟）。Linux 系统里，应用程序一般通过 libpthread 库用锁，库提供互斥锁（mutex）、读写锁和自旋锁等类型。</p>
+<p>锁在保护内存的同时也会导致性能问题。锁争用发生在多个线程竞争使用同一个锁、并且阻塞在等待的时候。</p>
+<h3 id="1-1-3-睡眠">1.1.3 睡眠</h3>
+<p>应用程序可以主动进入睡眠一段时间。根据原因不同，这些睡眠可能合适，也可能不合适，不合适的就意味着优化机会。书里讲了一个开发者的典型心理：&quot;我只需要在这里增加一个一秒的睡眠就可以确保等待的事件完成了；将来我们可以去掉这个睡眠，把它变成事件驱动的。&quot;然而这个&quot;将来&quot;没有发生，现在用户在好奇为什么有些请求需要至少一秒那么久。</p>
+<h2 id="1-2-应用程序示例：MySQL-服务器">1.2 应用程序示例：MySQL 服务器</h2>
+<p>本章的示例应用程序是 MySQL 数据库服务器。这个服务用一个服务线程池响应网络请求。根据经常访问的数据大小不同，MySQL 可能是使用大工作集的磁盘密集型，也可能是使用小工作集的 CPU 密集型——小工作集可以直接从内存缓存返回查询。</p>
+<p>MySQL 服务器是 C++ 写的，内嵌了 USDT 探针，用于查询、命令、文件排序、插入、更新、网络 I/O 和其他事件。表 13-1 列出了一些示例。</p>
+<p><strong>MySQL 探针示例</strong></p>
+<table>
+<thead>
+<tr>
+<th>USDT 探针</th>
+<th>参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>connection__start</code></td>
+<td><code>unsigned long connection_id</code>、<code>char *user</code>、<code>char *host</code></td>
+</tr>
+<tr>
+<td><code>connection__done</code></td>
+<td><code>int status</code>、<code>unsigned long connection_id</code></td>
+</tr>
+<tr>
+<td><code>command__start</code></td>
+<td><code>unsigned long connection_id</code>、<code>int command</code>、<code>char *user</code>、<code>char *host</code></td>
+</tr>
+<tr>
+<td><code>command__done</code></td>
+<td><code>int status</code></td>
+</tr>
+<tr>
+<td><code>query__start</code></td>
+<td><code>char *query</code>、<code>unsigned long connection_id</code>、<code>char *db_name</code>、<code>char *user</code>、<code>char *host</code></td>
+</tr>
+<tr>
+<td><code>query__done</code></td>
+<td><code>int status</code></td>
+</tr>
+<tr>
+<td><code>filesort__start</code></td>
+<td><code>char *db_name</code>、<code>char *table</code></td>
+</tr>
+<tr>
+<td><code>filesort__done</code></td>
+<td><code>int status</code>、<code>unsigned long rows</code></td>
+</tr>
+<tr>
+<td><code>net__write__start</code></td>
+<td><code>unsigned long bytes</code></td>
+</tr>
+<tr>
+<td><code>net__write__done</code></td>
+<td><code>int status</code></td>
+</tr>
+</tbody>
+</table>
+<p>完整的探针列表在 MySQL 参考手册的 “mysqld DTrace Probe Reference” 里[152]。只有编译时给 cmake 传了 <code>-DENABLE_DTRACE=1</code> 的 MySQL 才带这些 USDT 探针。Linux 发行版自带的 mysql-server 包没有这个编译参数，所以要么自己编一份服务器，要么推动软件包维护者把参数加进去。</p>
+<p>很多场景下应用程序用不上 USDT 探针，所以本章同时收了用 uprobes 插桩的 MySQL 工具集。</p>
+<h2 id="1-3-BPF-的分析能力">1.3 BPF 的分析能力</h2>
+<p>BPF 跟踪工具能提供应用程序指标之外的信息：自定义工作负载、延迟指标、延迟直方图、可见的资源使用情况。这些能力可以回答以下问题：</p>
+<ul>
+<li>应用程序的请求是什么？这些请求的延迟是多少？</li>
+<li>应用程序处理请求的时间都花在了哪些地方？</li>
+<li>为什么应用程序在 CPU 上运行？</li>
+<li>为什么应用程序阻塞并从 CPU 上切换下来了？</li>
+<li>应用程序正在执行什么 I/O 操作以及原因（代码路径）？</li>
+<li>应用程序正在等待什么锁，以及等待了多久？</li>
+<li>应用程序正在使用哪些内核资源以及原因是什么？</li>
+</ul>
+<p>用 USDT 对应用程序插桩、对请求上下文和内核资源使用探针，用内核跟踪点和 kprobe 对阻塞事件插桩，再对 on-CPU 调用栈定时采样，上面这些问题都能回答。</p>
+<p>跟踪应用程序带来的性能损耗取决于跟踪事件的频率。一般情况下，跟踪请求本身的影响可以忽略不计；但跟踪锁争用、off-CPU 事件以及系统调用，对繁忙系统会导致明显的性能影响。</p>
+<h2 id="1-4-分析策略">1.4 分析策略</h2>
+<ol>
+<li>认识到应用程序的工作是什么：工作单元是什么？这可能已经在应用程序指标和日志中得到了展现。改进性能意味着什么：更高的吞吐量、更低的延迟，或者更低的资源使用率（还是一组组合改进）？</li>
+<li>查看应用程序使用的主要组件的信息：例如所用的程序库和缓存。同时查找应用程序 API 文档，以及描述请求处理过程的信息——线程池模型、事件处理器模型还是其他模型。</li>
+<li>除了主要工作单元，搞清楚是不是用了会影响性能的后台计划任务（比如每 30 秒运行一次的磁盘写入事件）。</li>
+<li>检查 USDT 探针是否支持该应用程序和它所用的编程语言。</li>
+<li>执行 on-CPU 分析来理解 CPU 消耗，定位低效使用（比如用 BCC 的 <code>profile</code>）。</li>
+<li>执行 off-CPU 分析来理解应用程序为什么阻塞，定位可优化的领域（比如 BCC 的 <code>offcputime</code>、<code>wakeuptime</code>、<code>offwaketime</code>），重点关注处理请求时的阻塞时间。</li>
+<li>剖析系统调用来理解应用程序的资源使用情况（比如 BCC 的 <code>syscount</code>）。</li>
+<li>浏览并运行之前提到的 BPF 工具。</li>
+<li>用 uprobes 探索应用程序的内部运行机制：前面的 on-CPU 和 off-CPU 调用栈分析能定位到很多方法，这些方法可以作为跟踪的起点。</li>
+<li>对分布式计算，要考虑服务器端和客户端同时跟踪。比如跟踪 MySQL 客户端库，有可能在跟踪客户端请求的同时跟踪服务器端。</li>
+</ol>
+<p>根据应用程序大部分时间等待的资源，可以判断它是 CPU 密集型、磁盘密集型还是网络密集型。类型定了，就翻到对应的资源章节研究那个受限资源。</p>
+<p>自己写 BPF 程序跟踪应用程序请求时，要先想清楚请求是怎么被处理的。服务线程池用同一个线程处理整个请求，所以线程 ID（任务 ID）可以把不同来源的事件关联起来，哪怕它们是异步的。比如数据库开始处理一个查询时，查询字符串可以存在以线程 ID 为键的 BPF 映射表里；后面磁盘 I/O 初始化时再把这个字符串读出来，这个 I/O 就和触发它的查询关联上了。事件处理器线程的架构就得换一种方法：同一个线程会同时处理不同的请求，线程 ID 对某个请求并不唯一。</p>
+<h1>二、BPF 工具</h1>
+<p>这一节的工具可以用来分析应用程序性能和定位问题，分层关系如下图。</p>
+<p><img src="1.png" srcset="/img/loading.gif" lazyload alt="应用程序分析工具集"></p>
+<p>这些工具来自 BCC 和 bpftrace 代码库，或者专为本书创建。一部分同时出现在 BCC 和 bpftrace 中。来自 BCC 和 bpftrace 的工具，可以到它们的代码库查看完整和最新的参数与能力，书里只汇总了最重要的一部分。下表列出本节工具及其原始出处（BT 是 bpftrace 的缩写）。</p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>来源</th>
+<th>目标</th>
+<th>工具介绍</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>execsnoop</code></td>
+<td>BCC/BT</td>
+<td>调度器</td>
+<td>列出新创建的进程</td>
+</tr>
+<tr>
+<td><code>threadsnoop</code></td>
+<td>本书</td>
+<td>pthread</td>
+<td>列出新创建的线程</td>
+</tr>
+<tr>
+<td><code>profile</code></td>
+<td>BCC</td>
+<td>CPU</td>
+<td>on-CPU 调用栈采样</td>
+</tr>
+<tr>
+<td><code>threaded</code></td>
+<td>本书</td>
+<td>CPU</td>
+<td>on-CPU 线程采样</td>
+</tr>
+<tr>
+<td><code>offcputime</code></td>
+<td>BCC</td>
+<td>Sched</td>
+<td>展示带调用栈的 off-CPU 执行时间</td>
+</tr>
+<tr>
+<td><code>offcpuhist</code></td>
+<td>本书</td>
+<td>Sched</td>
+<td>展示带时间直方图的 off-CPU 调用栈</td>
+</tr>
+<tr>
+<td><code>syscount</code></td>
+<td>BCC</td>
+<td>系统调用</td>
+<td>按类型计数的系统调用</td>
+</tr>
+<tr>
+<td><code>ioprofile</code></td>
+<td>本书</td>
+<td>I/O</td>
+<td>I/O 调用栈计数</td>
+</tr>
+<tr>
+<td><code>mysqld_qslower</code></td>
+<td>BCC/本书</td>
+<td>MySQL 服务器</td>
+<td>展示慢于阈值的 MySQL 查询</td>
+</tr>
+<tr>
+<td><code>mysqld_clat</code></td>
+<td>本书</td>
+<td>MySQL 服务器</td>
+<td>以直方图的形式展示 MySQL 命令延迟</td>
+</tr>
+<tr>
+<td><code>signals</code></td>
+<td>本书</td>
+<td>信号</td>
+<td>汇总目标进程发出的信号</td>
+</tr>
+<tr>
+<td><code>killsnoop</code></td>
+<td>BCC/BT</td>
+<td>系统调用</td>
+<td>展示带发送进程信息的 kill 系统调用</td>
+</tr>
+<tr>
+<td><code>pmlock</code></td>
+<td>本书</td>
+<td>锁</td>
+<td>展示 pthread 互斥锁次数和用户调用栈</td>
+</tr>
+<tr>
+<td><code>pmheld</code></td>
+<td>本书</td>
+<td>锁</td>
+<td>展示 pthread 互斥锁被持有次数和用户调用栈</td>
+</tr>
+<tr>
+<td><code>naptime</code></td>
+<td>本书</td>
+<td>系统调用</td>
+<td>展示被动睡眠调用</td>
+</tr>
+</tbody>
+</table>
+<p>按主题归类，这些工具分七组：</p>
+<ul>
+<li>CPU 分析：<code>profile</code>、<code>threaded</code>、<code>syscount</code></li>
+<li>off-CPU 分析：<code>offcputime</code>、<code>offcpuhist</code>、<code>ioprofile</code></li>
+<li>应用程序上下文：<code>mysqld_qslower</code>、<code>mysqld_clat</code></li>
+<li>线程执行：<code>execsnoop</code>、<code>threadsnoop</code>、<code>threaded</code></li>
+<li>锁分析：<code>pmlock</code>、<code>pmheld</code></li>
+<li>信号：<code>signals</code>、<code>killsnoop</code></li>
+<li>睡眠分析：<code>naptime</code></li>
+</ul>
+<p>本章结束时还有一些单行程序。作为 <code>ioprofile</code> 的延续，还有一节关于 libc 帧指针的介绍。</p>
+<h2 id="2-1-execsnoop">2.1 execsnoop</h2>
+<p><code>execsnoop</code> 来自 BCC 和 bpftrace，用来跟踪新进程，能识别应用程序是否用了短命的进程。下面是一个空闲服务器上的示例输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># execsnoop<br>PCOMM            PID     PPID    RET ARGS<br>sh               17788   17787     0 /bin/sh -c /usr/lib/sysstat/sa1 1 1 -S ALL<br>sa1              17789   17788     0 /usr/lib/sysstat/sa1 1 1 -S ALL<br>sadc             17789   17788     0 /usr/lib/sysstat/sadc -F -L -S DISK 1 1 -S ALL /var/<br>log/sysstat<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出说明这台服务器并不空闲：<code>execsnoop</code> 抓到了系统活动记录进程的调用。这个工具在发现应用程序导致的进程使用率异常时很有用。有时应用程序会调 shell 脚本执行某些功能，也许只是编码前的临时方案，但会导致进程低效使用。</p>
+<p>更多信息看第 6 章。</p>
+<h2 id="2-2-threadsnoop">2.2 threadsnoop</h2>
+<p><code>threadsnoop</code> 通过 <code>pthread_create()</code> 库调用跟踪线程的创建。比如 MySQL 服务器启动时的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs text"># threadsnoop.bt<br>Attaching 3 probes...<br>TIME(ms)   PID    COMM             FUNC<br>2049       14456  mysqld           timer_notify_thread_func<br>2234       14460  mysqld           pfs_spawn_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           io_handler_thread<br>2243       14460  mysqld           buf_flush_page_cleaner_coordinator<br>2274       14460  mysqld           trx_rollback_or_clean_all_recovered<br>2296       14460  mysqld           lock_wait_timeout_thread<br>2296       14460  mysqld           srv_error_monitor_thread<br>2296       14460  mysqld           srv_monitor_thread<br>2296       14460  mysqld           srv_master_thread<br>2296       14460  mysqld           srv_purge_coordinator_thread<br>2297       14460  mysqld           srv_worker_thread<br>2297       14460  mysqld           srv_worker_thread<br>2297       14460  mysqld           srv_worker_thread<br>2298       14460  mysqld           buf_dump_thread<br>2298       14460  mysqld           dict_stats_thread<br>2298       14460  mysqld           _Z19fts_optimize_threadPv<br>2298       14460  mysqld           buf_resize_thread<br>2381       14460  mysqld           pfs_spawn_thread<br>2381       14460  mysqld           pfs_spawn_thread<br></code></pre></td></tr></table></figure>
+<p>输出展示了线程的创建速度，看 “TIME(ms)” 列；创建者看 (PID, COMM)；线程的入口函数看 (FUNC)。这个输出里 MySQL 建了服务器线程池（<code>srv_worker_thread()</code>）、I/O 处理者线程（<code>io_handler_thread()</code>）以及运行数据库需要的其他线程。</p>
+<p>工具跟踪的是 <code>pthread_create()</code> 库调用，这种事件相对少见，性能损耗可以忽略。</p>
+<p><code>threadsnoop</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;%-10s %-6s %-16s %s\n&quot;, &quot;TIME(ms)&quot;, &quot;PID&quot;, &quot;COMM&quot;, &quot;FUNC&quot;);<br>&#125;<br><br>uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_create<br>&#123;<br>    printf(&quot;%-10u %-6d %-16s %s\n&quot;, elapsed / 1000000, pid, comm,<br>        usym(arg2));<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>libpthread 的路径可能需要按系统调整。输出格式也可以改，比如把用户态调用栈带上：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">printf(&quot;%-10u %-6d %-16s %s%s\n&quot;, elapsed / 1000000, pid, comm,<br>    usym(arg2), ustack);<br></code></pre></td></tr></table></figure>
+<p>这会输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs text"># ./threadsnoop-ustack.bt<br>Attaching 3 probes...<br>TIME(ms)   PID    COMM             FUNC<br>1555       14976  mysqld           timer_notify_thread_func<br>    0x7fb5ced4b9b0<br>    0x55f6255756b7<br>    0x55f625577145<br>    0x7fb5ce035b97<br>    0x2246258d4c544155<br><br>1729       14981  mysqld           pfs_spawn_thread<br>    __pthread_create_2_1+0<br>    my_timer_initialize+156<br>    init_server_components()+87<br>    mysqld_main(int, char**)+1941<br>    __libc_start_main+231<br>    0x2246258d4c544155<br><br>1739       14981  mysqld           io_handler_thread<br>    __pthread_create_2_1+0<br>    innobase_start_or_create_for_mysql()+6648<br>    innobase_init(void*)+3044<br>    ha_initialize_handlerton(st_plugin_int*)+79<br>    plugin_initialize(st_plugin_int*)+101<br>    plugin_register_builtin_and_init_core_se(int*, char**)+485<br>    init_server_components()+960<br>    mysqld_main(int, char**)+1941<br>    __libc_start_main+231<br>    0x2246258d4c544155<br>[...]<br></code></pre></td></tr></table></figure>
+<p>这段输出展示的是导致线程创建的代码路径。对 MySQL 来说，线程的角色从最开始的函数就非常明显；并非所有应用程序都这样，可能需要调用栈来判断新线程是干什么的。</p>
+<h2 id="2-3-profile">2.3 profile</h2>
+<p><code>profile</code> 是 BCC 工具，定时采样 on-CPU 调用栈，可以廉价但粗粒度地展示哪条代码路径在消耗 CPU。比如剖析一个 MySQL 服务器：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br></pre></td><td class="code"><pre><code class="hljs text"># profile -d -p $(pgrep mysqld)<br>Sampling at 49 Hertz of PID 9908 by user + kernel stack... Hit Ctrl-C to end.<br><br>[...]<br><br>my_hash_sort_simple<br>hp_rec_hashnr<br>hp_write_key<br>heap_write<br>ha_heap::write_row(unsigned char*)<br>handler::ha_write_row(unsigned char*)<br>end_write(JOIN*, QEP_TAB*, bool)<br>evaluate_join_record(JOIN*, QEP_TAB*)<br>sub_select(JOIN*, QEP_TAB*, bool)<br>JOIN::exec()<br>handle_query(THD*, LEX*, Query_result*, unsigned long long, unsigned long long)<br>execute_sqlcom_select(THD*, TABLE_LIST*)<br>mysql_execute_command(THD*, bool)<br>Prepared_statement::execute(String*, bool)<br>Prepared_statement::execute_loop(String*, bool, unsigned char*, unsigned char*)<br>mysqld_stmt_execute(THD*, unsigned long, unsigned long, unsigned char*, unsign...<br>dispatch_command(THD*, COM_DATA const*, enum_server_command)<br>do_command(THD*)<br>handle_connection<br>-                       mysqld (9908)<br>14<br><br>[...]<br><br>pfs_spawn_thread<br>start_thread<br>-                       mysqld (9908)<br>14<br><br>ut_delay(unsigned long)<br>srv_worker_thread<br>start_thread<br>-                       mysqld (9908)<br>16<br><br>_raw_spin_unlock_irqrestore<br>_raw_spin_unlock_irqrestore<br>__wake_up_common_lock<br>__wake_up_sync_key<br>sock_def_readable<br>unix_stream_sendmsg<br>sock_sendmsg<br>SYSC_sendto<br>SyS_sendto<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>--<br>__send<br>vio_write<br>net_write_packet<br>net_flush<br>net_send_ok(THD*, unsigned int, unsigned int, unsigned long long, unsigned lon...<br>Protocol_classic::send_ok(unsigned int, unsigned int, unsigned long long, unsi...<br>THD::send_statement_status()<br>dispatch_command(THD*, COM_DATA const*, enum_server_command)<br>do_command(THD*)<br>handle_connection<br>pfs_spawn_thread<br>start_thread<br>__clone<br>-                       mysqld (9908)<br>17<br></code></pre></td></tr></table></figure>
+<p>输出是数百个调用栈及其出现次数，这里只节选了几个。第一个栈说明一条 MySQL 语句变成了 join 操作，最终以 <code>my_hash_sort_simple()</code> 在 CPU 上运行。最后一个栈展示的是内核里发送套接字：因为 <code>profile</code> 用了 <code>-d</code> 选项，这个栈用分隔符 “-” 把内核栈和用户栈分开了。</p>
+<p>数百个栈靠肉眼看不完，火焰图可视化更有用。<code>profile</code> 能输出折叠格式（<code>-f</code>）喂给火焰图软件。比如 30 秒的剖析：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text"># profile -p $(pgrep mysqld) -f 30 &gt; out.profile01.txt<br># flamegraph.pl --width=800 --title=&quot;CPU Flame Graph&quot; &lt; out.profile01.txt \<br>    &gt; out.profile01.svg<br></code></pre></td></tr></table></figure>
+<p><img src="2.png" srcset="/img/loading.gif" lazyload alt></p>
+<p>上图就是同一工作负载的火焰图。块的宽度代表占用 CPU 时间的比例：中间 <code>dispatch_command()</code> 在采样中占 69%，<code>JOIN::exec()</code> 占 19%。鼠标悬停能看到这些数字，单击还能进一步下钻。</p>
+<p>除了解释 CPU 消耗，CPU 火焰图还显示了哪些函数在执行、哪些可以作为 BPF 跟踪的目标。图中的 <code>do_command()</code>、<code>mysqld_stmt_execute()</code>、<code>JOIN::exec()</code> 和 <code>JOIN::optimize()</code> 都可以直接用 uprobes 插桩，研究它们的参数和延迟。</p>
+<p>这个方法有效的<strong>前提</strong>是：作者剖析的 MySQL 服务器编译了帧指针，编译的 libc 和 libpthread 版本也有帧指针。没有这些，BPF 不能正确遍历这些堆栈，后面会讨论。</p>
+<h2 id="2-4-threaded">2.4 threaded</h2>
+<p><code>threaded</code> 对指定进程的 on-CPU 线程进行采样，展示这些线程多久使用一次 CPU，用来验证多线程的有效性。比如对 MySQL 服务器：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text"># threaded.bt $(pgrep mysqld)<br>Attaching 3 probes...<br>Sampling PID 2274 threads at 99 Hertz. Ctrl-C to end.<br>23:47:13<br>@[mysqld, 2317]: 1<br>@[mysqld, 2319]: 2<br>@[mysqld, 2318]: 3<br>@[mysqld, 2316]: 4<br>@[mysqld, 2534]: 55<br><br>23:47:14<br>@[mysqld, 2319]: 2<br>@[mysqld, 2316]: 4<br>@[mysqld, 2317]: 5<br>@[mysqld, 2534]: 51<br><br>[...]<br></code></pre></td></tr></table></figure>
+<p>工具每秒打印一次输出。对这个 MySQL 工作负载，输出显示只有一个线程（线程 ID 2534）大量使用 CPU。</p>
+<p>这个工具用来评估多线程应用程序在线程之间分配工作的状况。用的是定时采样，两次采样之间短暂的线程唤醒可能被忽略。</p>
+<p>一些应用程序会改线程名。比如之前提到的 FreeCol Java 程序上用 <code>threaded</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs text"># threaded.bt $(pgrep java)<br>Attaching 3 probes...<br>Sampling PID 32584 threads at 99 Hertz. Ctrl-C to end.<br>23:52:12<br>@[GC Thread#0, 32591]: 1<br>@[VM Thread, 32611]: 1<br>@[FreeColClient:b, 32657]: 6<br>@[AWT-EventQueue-, 32629]: 6<br>@[FreeColServer:-, 974]: 8<br>@[FreeColServer:A, 977]: 11<br>@[FreeColServer:A, 975]: 26<br>@[C1 CompilerThre, 32618]: 29<br>@[C2 CompilerThre, 32617]: 44<br>@[C2 CompilerThre, 32616]: 44<br>@[C2 CompilerThre, 32615]: 48<br><br>[...]<br><br></code></pre></td></tr></table></figure>
+<p>从这个输出能很明显看到，应用程序消耗的 CPU 时间大部分花在 compiler 线程上。定时采样的频率很低，对性能几乎没有影响。</p>
+<p><code>threaded</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    if ($1 == 0) &#123;<br>        printf(&quot;USAGE: threaded.bt PID\n&quot;);<br>        exit();<br>    &#125;<br>    printf(&quot;Sampling PID %d threads at 99 Hertz. Ctrl-C to end.\n&quot;, $1);<br>&#125;<br><br>profile:hz:99<br>/pid == $1/<br>&#123;<br>    @[comm, tid] = count();<br>&#125;<br><br>interval:s:1<br>&#123;<br>    time();<br>    print(@);<br>    clear(@);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>这个工具需要一个进程 ID 作为输入参数，未提供时直接退出（参数默认值为 0）。</p>
+<h2 id="2-5-offcputime">2.5 offcputime</h2>
+<p><code>offcputime</code> 是 BCC 工具，跟踪线程何时阻塞、停止使用 CPU，并用调用栈记录线程离开 CPU 的时间。MySQL 服务器上的示例输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br></pre></td><td class="code"><pre><code class="hljs text"># offcputime -d -p $(pgrep mysqld)<br>Tracing off-CPU time (us) of PID 9908 by user + kernel stack... Hit Ctrl-C to end.<br><br>[...]<br><br>finish_task_switch<br>schedule<br>jbd2_log_wait_commit<br>jbd2_complete_transaction<br>ext4_sync_file<br>vfs_fsync_range<br>do_fsync<br>sys_fsync<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>--<br>fsync<br>fil_flush(unsigned long)<br>log_write_up_to(unsigned long, bool) [clone .part.56]<br>trx_commit_complete_for_mysql(trx_t*)<br>innobase_commit(handlerton*, THD*, bool)<br>ha_commit_low(THD*, bool, bool)<br>TC_LOG_DUMMY::commit(THD*, bool)<br>ha_commit_trans(THD*, bool, bool)<br>trans_commit(THD*)<br>mysql_execute_command(THD*, bool)<br>Prepared_statement::execute(String*, bool)<br>Prepared_statement::execute_loop(String*, bool, unsigned char*, unsigned char*)<br>mysqld_stmt_execute(THD*, unsigned long, unsigned long, unsigned char*, unsign...<br>dispatch_command(THD*, COM_DATA const*, enum_server_command)<br>do_command(THD*)<br>handle_connection<br>pfs_spawn_thread<br>start_thread<br>-                       mysqld (9962)<br>2458362<br><br>[...]<br><br>finish_task_switch<br>schedule<br>futex_wait_queue_me<br>futex_wait<br>do_futex<br>SyS_futex<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>--<br>pthread_cond_timedwait@@GLIBC_2.3.2<br>__pthread_cond_timedwait<br>os_event::timed_wait(timespec const*)<br>os_event_wait_time_low(os_event*, unsigned long, long)<br>lock_wait_timeout_thread<br>start_thread<br>__clone<br>-                       mysqld (2311)<br>10000904<br><br>finish_task_switch<br>schedule<br>do_nanosleep<br>hrtimer_nanosleep<br>sys_nanosleep<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>--<br>__nanosleep<br>os_thread_sleep(unsigned long)<br>srv_master_thread<br>start_thread<br>__clone<br>-                       mysqld (2315)<br>10001003<br><br></code></pre></td></tr></table></figure>
+<p>输出有数百个栈，示例只选了几个。第一个栈显示一条 MySQL 语句变成提交，写日志，然后 <code>fsync()</code>；代码路径进入内核态（“–”），ext4 文件系统处理 <code>fsync</code>，线程最终阻塞在 <code>jbd2_log_wait_commit()</code>。追踪的 mysqld 9962 阻塞时间是 2,458,362 微秒（2.45 秒），这是所有线程的总时间。</p>
+<p>最后两个栈，一个是 <code>lock_wait_timeout_thread()</code> 通过 <code>pthread_cond_timedwait()</code> 等事件；另一个是 <code>srv_master_thread()</code> 进入睡眠。<code>offcputime</code> 的输出经常被等待和睡眠线程占据，这通常是正常行为，不是性能问题。任务是找到<strong>处理请求过程中</strong>阻塞的栈，那才是问题所在。</p>
+<p>off-CPU 时间火焰图能快速定位阻塞栈。下面的命令捕获 10 秒的 off-CPU 栈，用火焰图软件生成一张图：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text"># offcputime -f -p $(pgrep mysqld) 10 &gt; out.offcpu01.txt<br># flamegraph.pl --width=800 --color=io --title=&quot;Off-CPU Time Flame Graph&quot; \<br>    --countname=us &lt; out.offcpu01.txt &gt; out.offcpu01.svg<br><br></code></pre></td></tr></table></figure>
+<p><img src="3.png" srcset="/img/loading.gif" lazyload alt></p>
+<p>上图里大部分火焰图是线程池在等待工作。服务器命令中阻塞的时间由包含 <code>do_command()</code> 帧的品红色高亮窄塔显示。火焰图是交互式的，单击窄塔能看更详细的信息，如下图。</p>
+<p><img src="4.png" srcset="/img/loading.gif" lazyload alt></p>
+<p>把鼠标指针移到 <code>ext4_sync_file()</code> 上，火焰图底部显示该代码路径消耗的时间：一共 3.95 秒。这是阻塞在 <code>do_command()</code> 的时间，优化这条路径就能改善服务器性能。</p>
+<p>off-CPU 分析能力是基于 <code>profile</code> 的 CPU 分析的一种辅助能力，两种工具配合可以揭示各种性能问题。</p>
+<p><code>offcputime</code> 的性能损耗很大，取决于上下文切换率，可能超过 5%。这个损耗可以管理：控制它在生产环境中只运行很短的时间。在 BPF 之前，做 off-CPU 分析往往要把所有堆栈转储到用户态再离线处理，性能损失巨大，通常禁止用于生产环境。</p>
+<h2 id="2-6-offcpuhist">2.6 offcpuhist</h2>
+<p><code>offcpuhist</code> 和 <code>offcputime</code> 类似，跟踪调度器事件，用调用栈记录 off-CPU 时间，但用直方图而不是总数来显示时间。一些来自 MySQL 服务器的示例输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br></pre></td><td class="code"><pre><code class="hljs text"># offcpuhist.bt $(pgrep mysqld)<br>Attaching 3 probes...<br>Tracing nanosecond time in off-CPU stacks. Ctrl-C to end.<br><br>[...]<br><br>@[<br>    finish_task_switch+1<br>    schedule+44<br>    futex_wait_queue_me+196<br>    futex_wait+266<br>    do_futex+805<br>    SyS_futex+315<br>    do_syscall_64+115<br>    entry_SYSCALL_64_after_hwframe+61<br><br>    __pthread_cond_wait+432<br>    pthread_cond_wait@@GLIBC_2.3.2+36<br>    os_event_wait_low(os_event*, long)+64<br>    srv_worker_thread+503<br>    start_thread+208<br>    __clone+63<br>, mysqld]:<br>[2K, 4K)          134 |@@@@@@@@                                  |<br>[4K, 8K)          293 |@@@@@@@@@@@@@@@@@@@@                      |<br>[8K, 16K)         886 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[16K, 32K)        493 |@@@@@@@@@@@@@@@@@@@@@@@@@@@               |<br>[32K, 64K)        447 |@@@@@@@@@@@@@@@@@@@@@@@@@                 |<br>[64K, 128K)       263 |@@@@@@@@@@@@@@                            |<br>[128K, 256K)       85 |@@@@@                                     |<br>[256K, 512K)        7 |                                          |<br>[512K, 1M)          0 |                                          |<br>[1M, 2M)            0 |                                          |<br>[2M, 4M)            0 |                                          |<br>[4M, 8M)          306 |@@@@@@@@@@@@@@@@@@                        |<br>[8M, 16M)         747 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@[<br>    finish_task_switch+1<br>    schedule+44<br>    schedule_hrtimeout_range_clock+185<br>    schedule_hrtimeout_range+19<br>    poll_schedule_timeout+69<br>    do_sys_poll+960<br>    sys_poll+155<br>    do_syscall_64+115<br>    entry_SYSCALL_64_after_hwframe+61<br><br>    __GI___poll+110<br>    vio_io_wait+141<br>    vio_socket_io_wait+24<br>    vio_read+226<br>    net_read_packet(st_net*, unsigned long*)+141<br>    my_net_read+412<br>    Protocol_classic::get_command(COM_DATA*, enum_server_command*)+60<br>    do_command(THD*)+192<br>    handle_connection+680<br>    pfs_spawn_thread+337<br>    start_thread+208<br>    __clone+63<br>, mysqld]:<br>[2K, 4K)          753 |@@@@@                                     |<br>[4K, 8K)         2081 |@@@@@@@@@@@@@@@                           |<br>[8K, 16K)        5759 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[16K, 32K)       3595 |@@@@@@@@@@@@@@@@@@@@@@@@@@@               |<br>[32K, 64K)       4045 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@             |<br>[64K, 128K)      3830 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@              |<br>[128K, 256K)      751 |@@@@@                                     |<br>[256K, 512K)       48 |                                          |<br>[512K, 1M)         16 |                                          |<br>[1M, 2M)            0 |                                          |<br>[2M, 4M)            7 |                                          |<br></code></pre></td></tr></table></figure>
+<p>输出被截断，只显示最后两个调用栈。第一个栈是 <code>srv_worker_thread()</code> 线程等待工作时的延迟分布，呈<strong>双峰模式</strong>：输出范围以纳秒显示，一个峰大约在 16 微秒，另一个在 8 到 16 毫秒（标签 “[8M, 16M]”）。第二个栈是 <code>net_read_packet()</code> 代码路径上很多更短的等待，通常小于 128 微秒。</p>
+<p>工具用 kprobes 跟踪调度器事件。和 <code>offcputime</code> 类似，性能损耗很大，只能在很短时间内运行。</p>
+<p><code>offcpuhist</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/sched.h&gt;<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing nanosecond time in off-CPU stacks. Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:finish_task_switch<br>&#123;<br>    // record previous thread sleep time<br>    $prev = (struct task_struct *)arg0;<br>    if ($1 == 0 || $prev-&gt;tgid == $1) &#123;<br>        @start[$prev-&gt;pid] = nsecs;<br>    &#125;<br><br>    // get the current thread start time<br>    $last = @start[tid];<br>    if ($last != 0) &#123;<br>        @[kstack, ustack, comm, tid] = hist(nsecs - $last);<br>        delete(@start[tid]);<br>    &#125;<br>&#125;<br><br>END<br>&#123;<br>    clear(@start);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>在 <code>finish_task_switch()</code> 的 kprobe 里，线程离开 CPU 时记录一个时间戳，线程重新开始使用 CPU 时记录一个直方图。</p>
+<h2 id="2-7-syscount">2.7 syscount</h2>
+<p><code>syscount</code> 是 BCC 里对系统调用计数的工具，提供一种显示应用程序资源使用情况的视图。它可以针对整个系统，也可以针对单个应用程序。比如在 MySQL 服务器上每秒输出一次（<code>-i 1</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs text"># syscount -i 1 -p $(pgrep mysqld)<br>Tracing syscalls, printing top 10... Ctrl+C to quit.<br>[11:49:25]<br>SYSCALL                   COUNT<br>sched_yield               10848<br>recvfrom                   6576<br>futex                      3977<br>sendto                     2193<br>poll                       2187<br>pwrite                      128<br>fsync                       115<br>nanosleep                     1<br><br>[11:49:26]<br>SYSCALL                   COUNT<br>sched_yield               10918<br>recvfrom                   6957<br>futex                      4165<br>sendto                     2314<br>poll                       2309<br>pwrite                      131<br>fsync                       118<br>setsockopt                    2<br>close                         2<br>accept                        1<br>[...]<br><br></code></pre></td></tr></table></figure>
+<p>输出里 <code>sched_yield()</code> 用得最频繁，每秒被调用超过一万次。</p>
+<p>配合其他工具还能往下钻：BCC 的 <code>stackcount</code> 可以显示导致该系统调用的调用栈，<code>argdist</code> 可以汇总该系统调用的参数。每个系统调用都应该有对应的帮助文档，解释目的、参数和返回值。</p>
+<p><code>syscount</code> 的 <code>-L</code> 选项显示系统调用花费的总时间。比如跟踪 10 秒（<code>-d 10</code>），以毫秒（<code>-m</code>）为单位汇总：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text"># syscount -mL -d 10 -p $(pgrep mysqld)<br>Tracing syscalls, printing top 10... Ctrl+C to quit.<br>[11:51:40]<br>SYSCALL                   COUNT        TIME (ms)<br>futex                     42158    108139.607626<br>nanosleep                     9      9000.992135<br>fsync                      1176      4393.483111<br>poll                      22700      1237.244061<br>sendto                    22795       276.383209<br>recvfrom                  68311       275.933806<br>sched_yield               79759       141.347616<br>pwrite                     1352        53.346773<br>shutdown                      1         0.015088<br>openat                        1         0.013794<br><br>Detaching...<br><br></code></pre></td></tr></table></figure>
+<p>10 秒的跟踪里，futex 花费的总时间超过 108 秒，这可能是多个线程同时调用累加的结果。需要结合 futex 的参数和代码路径理解它：频繁调用很可能是一种等待工作的机制，和 <code>offcputime</code> 的发现对得上。</p>
+<p>从上往下看，最有意思的是 fsync，总共 4393 毫秒。这提供了一个可优化的目标：文件系统和存储设备。</p>
+<h2 id="2-8-ioprofile">2.8 ioprofile</h2>
+<p><code>ioprofile</code> 跟踪与 I/O 相关的系统调用——读、写、发送和接收——并通过用户态调用栈统计调用次数。比如在 MySQL 服务器上：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br></pre></td><td class="code"><pre><code class="hljs text"># ioprofile.bt $(pgrep mysqld)<br>Attaching 24 probes...<br>Tracing I/O syscall user stacks. Ctrl-C to end.<br>^C<br><br>[...]<br><br>@[tracepoint:syscalls:sys_enter_pwrite64,<br>    pwrite64+114<br>    os_file_io(IORrequest const&amp;, int, void*, unsigned long, unsigned long, dberr_t...<br>    os_file_write_page(IORrequest&amp;, char const*, int, unsigned char const*, unsigne...<br>    fil_io(IORrequest const&amp;, bool, page_id_t const&amp;, page_size_t const&amp;, unsigned ...<br>    log_write_up_to(unsigned long, bool) [clone .part.56]+2426<br>    trx_commit_complete_for_mysql(trx_t*)+108<br>    innobase_commit(handlerton*, THD*, bool)+727<br>    ha_commit_low(THD*, bool, bool)+372<br>    TC_LOG_DUMMY::commit(THD*, bool)+20<br>    ha_commit_trans(THD*, bool, bool)+703<br>    trans_commit(THD*)+57<br>    mysql_execute_command(THD*, bool)+6651<br>    Prepared_statement::execute(String*, bool)+1410<br>    Prepared_statement::execute_loop(String*, bool, unsigned char*, unsigned char*...<br>    mysqld_stmt_execute(THD*, unsigned long, unsigned long, unsigned char*, unsign...<br>    dispatch_command(THD*, COM_DATA const*, enum_server_command)+5582<br>    do_command(THD*)+544<br>    handle_connection+680<br>    pfs_spawn_thread+337<br>    start_thread+208<br>    __clone+63<br>, mysqld]: 636<br><br>[...]<br><br>@[tracepoint:syscalls:sys_enter_recvfrom,<br>    __GI___recv+152<br>    vio_read+167<br>    net_read_packet(st_net*, unsigned long*)+141<br>    my_net_read+412<br>    Protocol_classic::get_command(COM_DATA*, enum_server_command*)+60<br>    do_command(THD*)+192<br>    handle_connection+680<br>    pfs_spawn_thread+337<br>    start_thread+208<br>    __clone+63<br>, mysqld]: 24255<br></code></pre></td></tr></table></figure>
+<p>输出有数百个栈，这里只选了几个。第一个栈显示 mysqld 通过一条事务写日志的代码路径发起 pwrite64；第二个栈显示 mysqld 通过 recvfrom 读取一个数据包。</p>
+<p>一个应用程序执行太多或不必要的 I/O 是常见的性能问题。可能是可以禁止的写日志行为，也可能是可以增大的 I/O 大小，等等。这个工具能帮助定位这类问题。</p>
+<p>工具通过跟踪系统调用的跟踪点实现。因为这些是常用系统调用，可能有明显的性能损失。</p>
+<p><code>ioprofile</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing I/O syscall user stacks. Ctrl-C to end.\n&quot;);<br>&#125;<br><br>tracepoint:syscalls:sys_enter_*read*,<br>tracepoint:syscalls:sys_enter_*write*,<br>tracepoint:syscalls:sys_enter_*send*,<br>tracepoint:syscalls:sys_enter_*recv*<br>/$1 == 0 || pid == $1/<br>&#123;<br>    @[probe, ustack, comm] = count();<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>可以给工具一个可选的进程 ID；没有 PID 时跟踪整个系统的系统调用。</p>
+<h2 id="2-9-libc-帧指针">2.9 libc 帧指针</h2>
+<p>非常重要的一点：<code>ioprofile</code> 的输出之所以包含<strong>完整</strong>的栈，是因为 MySQL 服务器运行在一个编译了帧指针的 libc 上。应用程序通常经由 libc 做 I/O 调用，而 libc 通常没有编译帧指针。这意味着从内核回到应用程序的堆栈遍历通常会<strong>停在 libc 处</strong>。这个问题在其他工具里也存在，对 <code>ioprofile</code> 更明显，之前提到的 <code>brkstack</code> 也一样。</p>
+<p>问题看起来是这样的：这个 MySQL 服务器有帧指针，但它用的是标准 libc 包。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># ioprofile.bt $(pgrep mysqld)<br>[...]<br>@[tracepoint:syscalls:sys_enter_pwrite64,<br>    __pwrite+79<br>    0x2fffffffdc020000<br>, mysqld]: 5<br>[...]<br>@[tracepoint:syscalls:sys_enter_recvfrom,<br>    __libc_recv+94<br>, mysqld]: 22526<br><br></code></pre></td></tr></table></figure>
+<p>这个调用栈不完整，显示了两帧就停了。修复方法有：</p>
+<ul>
+<li>用 <code>-fno-omit-frame-pointer</code> 参数重新编译 libc。</li>
+<li>在重用帧指针寄存器之前跟踪 libc 接口方法。</li>
+<li>跟踪 MySQL 服务器函数，比如 <code>os_file_io()</code>。这是一个针对应用程序的函数。</li>
+<li>用另外的堆栈遍历器。第 2 章 2.4 节有各种方法的总结。</li>
+</ul>
+<p>libc 在 glibc 包里[153]，这个包还提供 libpthread 和其他库。以前曾有建议——Debian 提供一个带帧指针的 libc 替代包[154]。</p>
+<h2 id="2-10-mysqld-qslower">2.10 mysqld_qslower</h2>
+<p><code>mysqld_qslower</code> 是 BCC 和 bpftrace 工具，跟踪服务器端慢于指定阈值的 MySQL 查询。它同时也是展示应用程序上下文（查询字符串）的示例。BCC 版本的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text"># mysqld_qslower $(pgrep mysqld)<br>Tracing MySQL server queries for PID 9908 slower than 1 ms...<br>TIME(s)        PID          MS QUERY<br>0.000000       9962     169.032 SELECT * FROM words WHERE word REGEXP &#x27;^bre.*n$&#x27;<br>1.962227       9962     205.787 SELECT * FROM words WHERE word REGEXP &#x27;^bpf.tools$&#x27;<br>9.043242       9962      95.276 SELECT COUNT(*) FROM words<br>23.723025      9962     186.680 SELECT count(*) AS count FROM words WHERE word REGEXP &#x27;^bre.*n$&#x27;<br>30.343233      9962     181.494 SELECT * FROM words WHERE word REGEXP &#x27;^bre.*n$&#x27; ORDER BY word<br>[...]<br><br></code></pre></td></tr></table></figure>
+<p>输出包含查询的时间偏移、MySQL 服务器的 PID、查询的持续时间（毫秒）和查询字符串。类似功能 MySQL 的慢查询日志已经有了；用 BPF 可以定制包含查询日志中没有的细节，比如磁盘 I/O 和查询的其他资源使用情况。</p>
+<p>工具用的是 MySQL 的 USDT 探针 <code>mysql:query__start</code> 和 <code>mysql:query__done</code>。服务器查询率相对较低，工具开销预计很小，可以忽略。</p>
+<h3 id="2-10-1-BCC">2.10.1 BCC</h3>
+<p>命令行使用说明：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">mysqld_qslower PID [min_ms]<br></code></pre></td></tr></table></figure>
+<p>必须提供一个最小阈值（毫秒）；否则用默认的 1 毫秒。阈值给 0 会打印所有查询。</p>
+<h3 id="2-10-2-bpftrace">2.10.2 bpftrace</h3>
+<p>下面是 bpftrace 版本源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing mysqld queries slower than %d ms. Ctrl-C to end.\n&quot;,<br>        $1);<br>    printf(&quot;%-10s %-6s %6s %s\n&quot;, &quot;TIME(ms)&quot;, &quot;PID&quot;, &quot;MS&quot;, &quot;QUERY&quot;);<br>&#125;<br><br>usdt:/usr/sbin/mysqld:mysql:query__start<br>&#123;<br>    @query[tid] = str(arg0);<br>    @start[tid] = nsecs;<br>&#125;<br><br>usdt:/usr/sbin/mysqld:mysql:query__done<br>/@start[tid]/<br>&#123;<br>    $dur = (nsecs - @start[tid]) / 1000000;<br>    if ($dur &gt; $1) &#123;<br>        printf(&quot;%-10u %-6d %6d %s\n&quot;, elapsed / 1000000,<br>            pid, $dur, @query[tid]);<br>    &#125;<br>    delete(@query[tid]);<br>    delete(@start[tid]);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序用一个位置参数 <code>$1</code> 作为延迟阈值（毫秒）。没有提供阈值时默认 0，打印所有查询。</p>
+<p>MySQL 服务器用服务线程池，同一个线程处理整个请求，所以线程 ID 可以作为请求的唯一标识。配合 <code>@query</code> 和 <code>@start</code> 映射，查询字符串指针和每个请求的开始时间戳在请求完成时就能取出来。</p>
+<p>一些示例输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># mysqld_qslower.bt -p $(pgrep mysqld)<br>Attaching 4 probes...<br>Tracing mysqld queries slower than 0 ms. Ctrl-C to end.<br>TIME(ms)   PID          MS QUERY<br>984        9908         87 select * from words where word like &#x27;perf%&#x27;<br>[...]<br><br></code></pre></td></tr></table></figure>
+<p>需要用 <code>-p</code> 选项启用 USDT 探针，和 BCC 版本一样要提供 PID。命令行用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">mysqld_qslower.bt -p PID [min_ms]<br><br></code></pre></td></tr></table></figure>
+<h3 id="2-10-3-bpftrace：uprobes">2.10.3 bpftrace：uprobes</h3>
+<p>如果 mysqld 没有编译 USDT 探针，可以用内部方法的 uprobes 实现类似工具。之前 <code>profile</code> 的调用栈已经给出了一些可以插桩的方法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">handle_query(THD*, LEX*, Query_result*, unsigned long long, unsigned long long)<br>execute_sqlcom_select(THD*, TABLE_LIST*)<br>mysql_execute_command(THD*, bool)<br>Prepared_statement::execute(String*, bool)<br>Prepared_statement::execute_loop(String*, bool, unsigned char*, unsigned char*)<br>mysqld_stmt_execute(THD*, unsigned long, unsigned long, unsigned char*, unsign...<br>dispatch_command(THD*, COM_DATA const*, enum_server_command)<br>do_command(THD*)<br><br></code></pre></td></tr></table></figure>
+<p>下面的工具 <code>mysqld_qslower-uprobes.bt</code> 跟踪 <code>dispatch_command()</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing mysqld queries slower than %d ms. Ctrl-C to end.\n&quot;,<br>        $1);<br>    printf(&quot;%-10s %-6s %6s %s\n&quot;, &quot;TIME(ms)&quot;, &quot;PID&quot;, &quot;MS&quot;, &quot;QUERY&quot;);<br>&#125;<br><br>uprobe:/usr/sbin/mysqld:*dispatch_command*<br>&#123;<br>    $COM_QUERY = 3;                    // see include/my_command.h<br>    if (arg2 == $COM_QUERY) &#123;<br>        @query[tid] = str(*arg1);<br>        @start[tid] = nsecs;<br>    &#125;<br>&#125;<br><br>uretprobe:/usr/sbin/mysqld:*dispatch_command*<br>/@start[tid]/<br>&#123;<br>    $dur = (nsecs - @start[tid]) / 1000000;<br>    if ($dur &gt; $1) &#123;<br>        printf(&quot;%-10u %-6d %6d %s\n&quot;, elapsed / 1000000,<br>            pid, $dur, @query[tid]);<br>    &#125;<br>    delete(@query[tid]);<br>    delete(@start[tid]);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p><code>dispatch_command()</code> 不只处理查询，工具里还判断命令类型是 <code>COM_QUERY</code>。查询字符串从 <code>COM_DATA</code> 参数取，这个字符串是查询结构体的第一个成员。</p>
+<p>和 uprobes 的例子一样，被跟踪函数的名字、参数和逻辑都依赖 MySQL 的版本，换一个版本可能就不工作，因为细节不同。这就是 USDT 探针更好的原因。</p>
+<h2 id="2-11-mysqld-clat">2.11 mysqld_clat</h2>
+<p><code>mysqld_clat</code> 是作者为本书开发的 bpftrace 工具。跟踪 MySQL 命令的延迟，并为每种命令类型展示直方图。比如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br></pre></td><td class="code"><pre><code class="hljs text"># mysqld_clat.bt<br>Attaching 4 probes...<br>Tracing mysqld command latencies. Ctrl-C to end.<br>^C<br><br>@us[COM_QUIT]:<br>[4, 8)                1 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@us[COM_STMT_CLOSE]:<br>[4, 8)                1 |@@@@@@                                    |<br>[8, 16)               8 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[16, 32)              1 |@@@@@@                                    |<br><br>@us[COM_STMT_PREPARE]:<br>[32, 64)              6 |@@@@@@@@@@@@@@@@@@@@@@                    |<br>[64, 128)            13 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[128, 256)            3 |@@@@@@@@@@@                               |<br><br>@us[COM_QUERY]:<br>[8, 16)              33 |@                                         |<br>[16, 32)            185 |@@@@@@@@@                                 |<br>[32, 64)           1128 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[64, 128)           300 |@@@@@@@@@@@@@@                            |<br>[128, 256)            2 |                                          |<br><br>@us[COM_STMT_EXECUTE]:<br>[16, 32)           1410 |@@@@@@                                    |<br>[32, 64)           1654 |@@@@@@@                                   |<br>[64, 128)         11212 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[128, 256)         8899 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ |<br>[256, 512)         5000 |@@@@@@@@@@@@@@@@@@@@@@                    |<br>[512, 1K)          1478 |@@@@@@                                    |<br>[1K, 2K)              5 |                                          |<br>[2K, 4K)           1504 |@@@@@@                                    |<br>[4K, 8K)            141 |                                          |<br>[8K, 16K)             7 |                                          |<br>[16K, 32K)            1 |                                          |<br><br></code></pre></td></tr></table></figure>
+<p>输出显示这些查询延迟在 8～256 微秒之间，语句的执行呈双峰模式，有两个不同的延迟峰值。</p>
+<p>这是通过在 USDT 探针 <code>mysql:command__start</code> 和 <code>mysql:command__done</code> 之间插桩计时（延迟），并从开始探针读取命令类型实现的。开销可以忽略不计，因为命令执行频率通常很低（每秒少于 1000 次）。</p>
+<p><code>mysqld_clat</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing mysqld command latencies. Ctrl-C to end.\n&quot;);<br><br>    // from include/my_command.h:<br>    @com[0] = &quot;COM_SLEEP&quot;;<br>    @com[1] = &quot;COM_QUIT&quot;;<br>    @com[2] = &quot;COM_INIT_DB&quot;;<br>    @com[3] = &quot;COM_QUERY&quot;;<br>    @com[4] = &quot;COM_FIELD_LIST&quot;;<br>    @com[5] = &quot;COM_CREATE_DB&quot;;<br>    @com[6] = &quot;COM_DROP_DB&quot;;<br>    @com[7] = &quot;COM_REFRESH&quot;;<br>    @com[8] = &quot;COM_SHUTDOWN&quot;;<br>    @com[9] = &quot;COM_STATISTICS&quot;;<br>    @com[10] = &quot;COM_PROCESS_INFO&quot;;<br>    @com[11] = &quot;COM_CONNECT&quot;;<br>    @com[12] = &quot;COM_PROCESS_KILL&quot;;<br>    @com[13] = &quot;COM_DEBUG&quot;;<br>    @com[14] = &quot;COM_PING&quot;;<br>    @com[15] = &quot;COM_TIME&quot;;<br>    @com[16] = &quot;COM_DELAYED_INSERT&quot;;<br>    @com[17] = &quot;COM_CHANGE_USER&quot;;<br>    @com[18] = &quot;COM_BINLOG_DUMP&quot;;<br>    @com[19] = &quot;COM_TABLE_DUMP&quot;;<br>    @com[20] = &quot;COM_CONNECT_OUT&quot;;<br>    @com[21] = &quot;COM_REGISTER_SLAVE&quot;;<br>    @com[22] = &quot;COM_STMT_PREPARE&quot;;<br>    @com[23] = &quot;COM_STMT_EXECUTE&quot;;<br>    @com[24] = &quot;COM_STMT_SEND_LONG_DATA&quot;;<br>    @com[25] = &quot;COM_STMT_CLOSE&quot;;<br>    @com[26] = &quot;COM_STMT_RESET&quot;;<br>    @com[27] = &quot;COM_SET_OPTION&quot;;<br>    @com[28] = &quot;COM_STMT_FETCH&quot;;<br>    @com[29] = &quot;COM_DAEMON&quot;;<br>    @com[30] = &quot;COM_BINLOG_DUMP_GTID&quot;;<br>    @com[31] = &quot;COM_RESET_CONNECTION&quot;;<br>&#125;<br><br>usdt:/usr/sbin/mysqld:mysql:command__start<br>&#123;<br>    @command[tid] = arg1;<br>    @start[tid] = nsecs;<br>&#125;<br><br>usdt:/usr/sbin/mysqld:mysql:command__done<br>/@start[tid]/<br>&#123;<br>    $dur = (nsecs - @start[tid]) / 1000;<br>    @us[@com[@command[tid]]] = hist($dur);<br>    delete(@command[tid]);<br>    delete(@start[tid]);<br>&#125;<br><br>END<br>&#123;<br>    clear(@com);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>代码里有一个查询表，把命令 ID 的数字转成人类可读的字符串：命令名称。名称来自 MySQL 服务器源码 <code>include/my_command.h</code>，USDT 探针的参考文档里也有记录[155]。</p>
+<p>如果 USDT 探针不可用，这个工具可以改写成用 uprobes 跟踪 <code>dispatch_command()</code>。书里没有重写全部代码，而是给了一段差异，展示需要改的地方：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text">$ diff mysqld_clat.bt mysqld_clat_uprobes.bt<br>42c42<br>&lt; usdt:/usr/sbin/mysqld:mysql:command__start<br>---<br>&gt; uprobe:/usr/sbin/mysqld:*dispatch_command*<br>44c44<br>&lt;     @command[tid] = arg1;<br>---<br>&gt;     @command[tid] = arg2;<br>48c48<br>&lt; usdt:/usr/sbin/mysqld:mysql:command__done<br>---<br>&gt; uretprobe:/usr/sbin/mysqld:*dispatch_command*<br></code></pre></td></tr></table></figure>
+<p>修改之后，工具从另一个参数读取命令，其余代码一样。</p>
+<h2 id="2-12-signals">2.12 signals</h2>
+<p><code>signals</code> 跟踪进程信号，显示一个信号和目标进程的摘要分布。这是一个很有用的故障排查工具，用于调查应用程序意外终止的原因——可能是接收到了某个信号。示例输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text"># signals.bt<br>Attaching 3 probes...<br>Counting signals. Hit Ctrl-C to end.<br>^C<br>@[SIGNAL, PID, COMM] = COUNT<br><br>@[SIGKILL, 3022, sleep]: 1<br>@[SIGINT, 2997, signals.bt]: 1<br>@[SIGCHLD, 21086, bash]: 1<br>@[SIGSYS, 3014, ServiceWorker t]: 4<br>@[SIGALRM, 2903, mpstat]: 6<br>@[SIGALRM, 1882, Xorg]: 87<br><br></code></pre></td></tr></table></figure>
+<p>输出显示，在跟踪的这段时间内：一个 SIGKILL 信号发给了一个正在睡眠的、PID 为 3022 的进程一次（只需要发送一次），SIGALRM 发给了 PID 为 1882 的 Xorg 进程 87 次。</p>
+<p>这是通过跟踪 <code>signal:signal_generate</code> 跟踪点实现的。信号发送不频繁，开销可以忽略。</p>
+<p><code>signals</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Counting signals. Hit Ctrl-C to end.\n&quot;);<br><br>    // from /usr/include/asm-generic/signal.h:<br>    @sig[0] = &quot;0&quot;;<br>    @sig[1] = &quot;SIGHUP&quot;;<br>    @sig[2] = &quot;SIGINT&quot;;<br>    @sig[3] = &quot;SIGQUIT&quot;;<br>    @sig[4] = &quot;SIGILL&quot;;<br>    @sig[5] = &quot;SIGTRAP&quot;;<br>    @sig[6] = &quot;SIGABRT&quot;;<br>    @sig[7] = &quot;SIGBUS&quot;;<br>    @sig[8] = &quot;SIGFPE&quot;;<br>    @sig[9] = &quot;SIGKILL&quot;;<br>    @sig[10] = &quot;SIGUSR1&quot;;<br>    @sig[11] = &quot;SIGSEGV&quot;;<br>    @sig[12] = &quot;SIGUSR2&quot;;<br>    @sig[13] = &quot;SIGPIPE&quot;;<br>    @sig[14] = &quot;SIGALRM&quot;;<br>    @sig[15] = &quot;SIGTERM&quot;;<br>    @sig[16] = &quot;SIGSTKFLT&quot;;<br>    @sig[17] = &quot;SIGCHLD&quot;;<br>    @sig[18] = &quot;SIGCONT&quot;;<br>    @sig[19] = &quot;SIGSTOP&quot;;<br>    @sig[20] = &quot;SIGTSTP&quot;;<br>    @sig[21] = &quot;SIGTTIN&quot;;<br>    @sig[22] = &quot;SIGTTOU&quot;;<br>    @sig[23] = &quot;SIGURG&quot;;<br>    @sig[24] = &quot;SIGXCPU&quot;;<br>    @sig[25] = &quot;SIGXFSZ&quot;;<br>    @sig[26] = &quot;SIGVTALRM&quot;;<br>    @sig[27] = &quot;SIGPROF&quot;;<br>    @sig[28] = &quot;SIGWINCH&quot;;<br>    @sig[29] = &quot;SIGIO&quot;;<br>    @sig[30] = &quot;SIGPWR&quot;;<br>    @sig[31] = &quot;SIGSYS&quot;;<br>&#125;<br><br>tracepoint:signal:signal_generate<br>&#123;<br>    @[@sig[args-&gt;sig], args-&gt;pid, args-&gt;comm] = count();<br>&#125;<br><br>END<br>&#123;<br>    printf(&quot;\n@[SIGNAL, PID, COMM] = COUNT&quot;);<br>    clear(@sig);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>工具用一个查询表把信号编号转成可读的代号。内核源码里零号信号没有名字，这个信号用来做健康检查，确认目标 PID 是否还在运行。</p>
+<h2 id="2-13-killsnoop">2.13 killsnoop</h2>
+<p><code>killsnoop</code> 是通过 kill 系统调用跟踪信号的 BCC 和 bpftrace 工具。它显示谁在发信号，但不像 <code>signals</code> 能跟踪系统上发送的所有信号，它只能显示通过 kill 发送的信号。示例输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text"># killsnoop<br>TIME      PID    COMM             SIG TPID  RESULT<br>00:28:00  21086  bash                9 3593  0<br>[...]<br></code></pre></td></tr></table></figure>
+<p>输出显示 bash 发送了一个信号 9（KILL）给 PID 为 3593 的进程。</p>
+<p>这是通过跟踪 <code>syscalls:sys_enter_kill</code> 和 <code>syscalls:sys_exit_kill</code> 跟踪点实现的，开销可以忽略。</p>
+<h3 id="2-13-1-BCC">2.13.1 BCC</h3>
+<p>命令使用说明：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">killsnoop [options]<br></code></pre></td></tr></table></figure>
+<p>可选选项：</p>
+<ul>
+<li><code>-x</code>：只显示失败的 kill 系统调用。</li>
+<li><code>-p PID</code>：只跟踪该进程。</li>
+</ul>
+<h3 id="2-13-2-bpftrace">2.13.2 bpftrace</h3>
+<p>下面是 bpftrace 版本，覆盖核心功能，不提供选项支持：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing kill() signals... Hit Ctrl-C to end.\n&quot;);<br>    printf(&quot;%-9s %-6s %-16s %-4s %-6s %s\n&quot;, &quot;TIME&quot;, &quot;PID&quot;, &quot;COMM&quot;, &quot;SIG&quot;,<br>        &quot;TPID&quot;, &quot;RESULT&quot;);<br>&#125;<br><br>tracepoint:syscalls:sys_enter_kill<br>&#123;<br>    @tpid[tid] = args-&gt;pid;<br>    @tsig[tid] = args-&gt;sig;<br>&#125;<br><br>tracepoint:syscalls:sys_exit_kill<br>/@tpid[tid]/<br>&#123;<br>    time(&quot;%H:%M:%S  &quot;);<br>    printf(&quot;%-6d %-16s %-4d %-6d %d\n&quot;, pid, comm, @tsig[tid], @tpid[tid],<br>        args-&gt;ret);<br>    delete(@tpid[tid]);<br>    delete(@tsig[tid]);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>程序在进入系统调用时存下目标 PID 和信号，退出时再引用并打印。可以像 <code>signals</code> 那样引入一个信号名称查询表来增强它。</p>
+<h2 id="2-14-pmlock-和-pmheld">2.14 pmlock 和 pmheld</h2>
+<p><code>pmlock</code> 和 <code>pmheld</code> 这两个 bpftrace 工具用用户态堆栈、以直方图的形式记录 libpthread 互斥锁延迟以及持有锁的时间。<code>pmlock</code> 用来定位锁争用问题，<code>pmheld</code> 展示原因：哪个代码路径导致的锁争用。MySQL 服务器上用 <code>pmlock</code> 的示例：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs text"># pmlock.bt $(pgrep mysqld)<br>Attaching 4 probes...<br>Tracing libpthread mutex lock latency, Ctrl-C to end.<br>^C<br>[...]<br><br>@lock_latency_ns[0x7f3728001a50,<br>    pthread_mutex_lock+36<br>    THD::Query_plan::set_query_plan(enum_sql_command, LEX*, bool)+121<br>    mysql_execute_command(THD*, bool)+15991<br>    Prepared_statement::execute(String*, bool)+1410<br>    Prepared_statement::execute_loop(String*, bool, unsigned char*, unsigned char*...<br>, mysqld]:<br>[1K, 2K)          123 |                                          |<br>[2K, 4K)         1203 |@@@@@@@@@@                                |<br>[4K, 8K)         6576 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[8K, 16K)        2077 |@@@@@@@@@@@@@@@@                          |<br><br>@lock_latency_ns[0x7f37280019f0,<br>    pthread_mutex_lock+36<br>    THD::set_query(st_mysql_const_lex_string const&amp;)+94<br>    Prepared_statement::execute(String*, bool)+336<br>    Prepared_statement::execute_loop(String*, bool, unsigned char*, unsigned char*...<br>    mysqld_stmt_execute(THD*, unsigned long, unsigned long, unsigned char*, unsign...<br>, mysqld]:<br>[1K, 2K)           47 |                                          |<br>[2K, 4K)          945 |@@@@@@@@@                                 |<br>[4K, 8K)         3290 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@          |<br>[8K, 16K)        5702 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@lock_latency_ns[0x7f37280019f0,<br>    pthread_mutex_lock+36<br>    THD::set_query(st_mysql_const_lex_string const&amp;)+94<br>    dispatch_command(THD*, COM_DATA const*, enum_server_command)+1045<br>    do_command(THD*)+544<br>    handle_connection+680<br>, mysqld]:<br>[1K, 2K)           65 |                                          |<br>[2K, 4K)         1198 |@@@@@@@@@@@                               |<br>[4K, 8K)         5283 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[8K, 16K)        3966 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@        |<br><br></code></pre></td></tr></table></figure>
+<p>最后两个栈显示锁地址 <code>0x7f37280019f0</code> 的延迟，从涉及 <code>THD::set_query()</code> 的代码路径开始，延迟时间通常介于 4～16 微秒。</p>
+<p>现在运行 <code>pmheld</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs text"># pmheld.bt $(pgrep mysqld)<br>Attaching 5 probes...<br>Tracing libpthread mutex held times, Ctrl-C to end.<br>^C<br>[...]<br><br>@held_time_ns[0x7f37280019c0,<br>    __pthread_mutex_unlock+0<br>    close_thread_table(THD*, TABLE**)+169<br>    close_thread_tables(THD*)+923<br>    mysql_execute_command(THD*, bool)+887<br>    Prepared_statement::execute(String*, bool)+1410<br>, mysqld]:<br>[2K, 4K)         3311 |@@@@@@@@@@@@@@@@@@@@@@@@@@@               |<br>[4K, 8K)         4523 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br><br>@held_time_ns[0x7f37280019f0,<br>    __pthread_mutex_unlock+0<br>    THD::set_query(st_mysql_const_lex_string const&amp;)+147<br>    dispatch_command(THD*, COM_DATA const*, enum_server_command)+1045<br>    do_command(THD*)+544<br>    handle_connection+680<br>, mysqld]:<br>[2K, 4K)         3848 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@    |<br>[4K, 8K)         5038 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[8K, 16K)           0 |                                          |<br>[16K, 32K)          0 |                                          |<br>[32K, 64K)          1 |                                          |<br><br>@held_time_ns[0x7f37280019c0,<br>    __pthread_mutex_unlock+0<br>    Prepared_statement::execute(String*, bool)+321<br>    Prepared_statement::execute_loop(String*, bool, unsigned char*, unsigned char*...<br>    mysqld_stmt_execute(THD*, unsigned long, unsigned long, unsigned char*, unsign...<br>    dispatch_command(THD*, COM_DATA const*, enum_server_command)+5582<br>, mysqld]:<br>[1K, 2K)         2204 |@@@@@@@@@@@@@@@@@@@@@@                    |<br>[2K, 4K)         4803 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[4K, 8K)         2845 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@              |<br>[8K, 16K)           0 |                                          |<br>[16K, 32K)         11 |                                          |<br><br></code></pre></td></tr></table></figure>
+<p>输出以直方图的形式显示了某些路径持有同样的锁以及持有的时间。</p>
+<p>根据这些数据可以采取一系列措施：调整线程池大小来减少锁争用，开发人员可以优化持有锁的代码路径来降低锁的持有时间。</p>
+<p>建议把工具输出存到文件里，以备后续分析：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text"># pmlock.bt PID &gt; out.pmlock01.txt<br># pmheld.bt PID &gt; out.pmheld01.txt<br><br></code></pre></td></tr></table></figure>
+<p>可选的 PID 用来限定跟踪的进程，减少系统开销，所以推荐使用。不提供 PID 时，所有 pthread 锁的时间都会被记录。</p>
+<p>工具用 uprobes 和 uretprobes 插桩 libpthread 的 <code>pthread_mutex_lock()</code> 和 <code>pthread_mutex_unlock()</code>。锁事件的频率非常高，所以开销很大。用 BCC <code>funccount</code> 数 1 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount -d 1 &#x27;/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_*lock&#x27;<br>Tracing 4 functions for<br>&quot;/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_*lock&quot;... Hit Ctrl-C to end.<br><br>FUNC                                    COUNT<br>pthread_mutex_trylock                    4525<br>pthread_mutex_lock                      44726<br>pthread_mutex_unlock                    49132<br><br></code></pre></td></tr></table></figure>
+<p>如此高的频率，每次调用哪怕只增加一点开销，加起来也很大。</p>
+<h3 id="2-14-1-pmlock">2.14.1 pmlock</h3>
+<p><code>pmlock</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing libpthread mutex lock latency, Ctrl-C to end.\n&quot;);<br>&#125;<br><br>uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_lock<br>/$1 == 0 || pid == $1/<br>&#123;<br>    @lock_start[tid] = nsecs;<br>    @lock_addr[tid] = arg0;<br>&#125;<br><br>uretprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_lock<br>/($1 == 0 || pid == $1) &amp;&amp; @lock_start[tid]/<br>&#123;<br>    @lock_latency_ns[usym(@lock_addr[tid]), ustack(5), comm] =<br>        hist(nsecs - @lock_start[tid]);<br>    delete(@lock_start[tid]);<br>    delete(@lock_addr[tid]);<br>&#125;<br><br>END<br>&#123;<br>    clear(@lock_start);<br>    clear(@lock_addr);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p><code>pthread_mutex_lock()</code> 开始时记录时间戳和锁地址，结束时读取它们计算延迟，并把锁地址和调用栈一起保存。<code>ustack</code> 可以调大来记录更多帧。</p>
+<p>libpthread 路径要按系统调整。调用栈在没有帧指针时无法工作，libpthread 也一样（跟踪的是库的开始处，那时帧指针寄存器也许还没有被重用）。<code>pthread_mutex_trylock()</code> 的延迟没有被跟踪，因为它被认为是非常快的，就像 trylock 调用的目的一样（可以用 BCC <code>funclatency</code> 验证）。</p>
+<h3 id="2-14-2-pmheld">2.14.2 pmheld</h3>
+<p><code>pmheld</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing libpthread mutex held times, Ctrl-C to end.\n&quot;);<br>&#125;<br><br>uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_lock,<br>uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_trylock<br>/$1 == 0 || pid == $1/<br>&#123;<br>    @lock_addr[tid] = arg0;<br>&#125;<br><br>uretprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_lock<br>/($1 == 0 || pid == $1) &amp;&amp; @lock_addr[tid]/<br>&#123;<br>    @held_start[pid, @lock_addr[tid]] = nsecs;<br>    delete(@lock_addr[tid]);<br>&#125;<br><br>uretprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_trylock<br>/retval == 0 &amp;&amp; ($1 == 0 || pid == $1) &amp;&amp; @lock_addr[tid]/<br>&#123;<br>    @held_start[pid, @lock_addr[tid]] = nsecs;<br>    delete(@lock_addr[tid]);<br>&#125;<br><br>uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_unlock<br>/($1 == 0 || pid == $1) &amp;&amp; @held_start[pid, arg0]/<br>&#123;<br>    @held_time_ns[usym(arg0), ustack, comm] =<br>        hist(nsecs - @held_start[pid, arg0]);<br>    delete(@held_start[pid, arg0]);<br>&#125;<br><br>END<br>&#123;<br>    clear(@lock_addr);<br>    clear(@held_start);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>时间从 <code>pthread_mutex_lock()</code> 或 <code>pthread_mutex_trylock()</code> 返回时开始测量，那时调用者已经持有锁，直到 <code>unlock()</code> 被调用。</p>
+<p>这些工具用 uprobes，但 libpthread 也有 USDT 探针，可以改写成使用 USDT 探针。</p>
+<h2 id="2-15-naptime">2.15 naptime</h2>
+<p><code>naptime</code> 跟踪 nanosleep 系统调用，显示调用者和睡眠时长。作者开发这个工具是为了调试一个慢的内部构建程序：该进程可能花费几分钟却似乎没有做任何事情，作者怀疑它包含自愿睡眠。输出如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text"># naptime.bt<br>Attaching 2 probes...<br>Tracing sleeps. Hit Ctrl-C to end.<br>TIME     PPID   PCOMM            PID    COMM             SECONDS<br>19:09:19 1      systemd          1975   iscsid           1.000<br>19:09:20 1      systemd          2274   mysqld           1.000<br>19:09:20 1      systemd          1975   iscsid           1.000<br>19:09:21 2998   build-init       25137  sleep            30.000<br>19:09:21 1      systemd          2274   mysqld           1.000<br>19:09:21 1      systemd          1975   iscsid           1.000<br>19:09:22 1      systemd          2421   irqbalance       9.999<br>[...]<br><br></code></pre></td></tr></table></figure>
+<p>输出捕获了 <code>build-init</code> 发起的 30 秒睡眠。这样就能定位到具体程序并调整睡眠，让构建速度提升 10 倍以上。输出还显示了 mysqld 和 iscsid 线程每秒睡眠 1 秒（前面工具的输出里也看到过 mysqld 睡眠）。有时为了解决其他不相关的问题，应用程序会刻意调用 sleep，这种 hack 会在代码里保留多年，进而导致性能问题。这个工具可以帮助检测。</p>
+<p>工具跟踪 <code>syscalls:sys_enter_nanosleep</code> 跟踪点，开销可以忽略。</p>
+<p><code>naptime</code> 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/time.h&gt;<br>#include &lt;linux/sched.h&gt;<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing sleeps. Hit Ctrl-C to end.\n&quot;);<br>    printf(&quot;%-8s %-6s %-16s %-6s %-16s %s\n&quot;, &quot;TIME&quot;, &quot;PPID&quot;, &quot;PCOMM&quot;,<br>        &quot;PID&quot;, &quot;COMM&quot;, &quot;SECONDS&quot;);<br>&#125;<br><br>tracepoint:syscalls:sys_enter_nanosleep<br>/args-&gt;rqtp-&gt;tv_sec + args-&gt;rqtp-&gt;tv_nsec/<br>&#123;<br>    $task = (struct task_struct *)curtask;<br>    time(&quot;%H:%M:%S &quot;);<br>    printf(&quot;%-6d %-16s %-6d %-16s %d.%03d\n&quot;, $task-&gt;real_parent-&gt;pid,<br>        $task-&gt;real_parent-&gt;comm, pid, comm,<br>        args-&gt;rqtp-&gt;tv_sec, args-&gt;rqtp-&gt;tv_nsec / 1000000);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>父进程信息从 <code>task_struct</code> 里取，但这个方法不可靠；<code>task_struct</code> 改了，代码就要更新。</p>
+<p>工具还可以增强：打印用户态调用栈，显示导致睡眠的代码路径（需要代码路径编译了帧指针，BPF 才能遍历堆栈）。</p>
+<h2 id="2-16-其他工具">2.16 其他工具</h2>
+<p>另一个 BPF 工具是 <code>deadlock</code>，来自 BCC，用互斥量的锁定顺序的倒置形式检测潜在的死锁。它建立一个有向图，表示用于检测死锁的互斥量用法。工具的开销可能很高，但有助于调试难题。</p>
+<h1>三、BPF 单行程序</h1>
+<p>本节是一些 BCC 和 bpftrace 单行程序。在可能的情况下，同一个功能两种实现都给。</p>
+<h2 id="3-1-BCC">3.1 BCC</h2>
+<p>带参数的新创建进程：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">execsnoop<br></code></pre></td></tr></table></figure>
+<p>按进程对系统调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">syscount -P<br></code></pre></td></tr></table></figure>
+<p>按系统调用名称对系统调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">syscount<br></code></pre></td></tr></table></figure>
+<p>对 PID 为 189 的进程，以 49 Hz 进行用户态调用栈采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">profile -U -F 49 -p 189<br></code></pre></td></tr></table></figure>
+<p>对 off-CPU 用户态调用栈计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">stackcount -U t:sched:sched_switch<br></code></pre></td></tr></table></figure>
+<p>对所有调用栈和进程名采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">profile<br></code></pre></td></tr></table></figure>
+<p>对 libpthread 互斥锁方法计数 1 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount -d 1 &#x27;/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_*lock&#x27;<br></code></pre></td></tr></table></figure>
+<p>对 libpthread 条件变量相关函数计数 1 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount -d 1 &#x27;/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_*&#x27;<br></code></pre></td></tr></table></figure>
+<h2 id="3-2-bpftrace">3.2 bpftrace</h2>
+<p>带参数的新创建进程：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:syscalls:sys_enter_execve &#123; join(args-&gt;argv); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程对系统调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:raw_syscalls:sys_enter &#123; @[pid, comm] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按系统调用名称对系统调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:syscalls:sys_enter_* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对 PID 为 189 的进程，以 49 Hz 进行用户态调用栈采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;profile:hz:49 /pid == 189/ &#123; @[ustack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对 mysqld 进程，以 49 Hz 进行用户态调用栈采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;profile:hz:49 /comm == &quot;mysqld&quot;/ &#123; @[ustack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对 off-CPU 用户态调用栈计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:sched:sched_switch &#123; @[ustack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对所有调用栈和进程名采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;profile:hz:49 &#123; @[ustack, stack, comm] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按用户态调用栈计算 malloc() 请求的字节总数（高开销）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;u:/lib/x86_64-linux-gnu/libc-2.27.so:malloc &#123; @[ustack] =<br>    sum(arg0); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪 kill() 信号，显示发送进程名称、目标 PID 和信号号码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;t:syscalls:sys_enter_kill &#123; printf(&quot;%s -&gt; PID %d SIG %d\n&quot;, comm,<br>    args-&gt;pid, args-&gt;sig); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对 libpthread 互斥锁方法计数 1 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;u:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_mutex_*lock &#123;<br>    @[probe] = count(); &#125; interval:s:1 &#123; exit(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对 libpthread 条件变量相关函数计数 1 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;u:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_* &#123;<br>    @[probe] = count(); &#125; interval:s:1 &#123; exit(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按进程对 LLC 缓存未命中计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;hardware:cache-misses: &#123; @[comm] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<h1>四、BPF 单行程序示例</h1>
+<p>像对每种工具所做的一样，一些示例输出对说明单行程序也很有用。这里是一个带输出的单行程序示例。</p>
+<p>对 libpthread 条件变量相关函数计数 1 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;u:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_* &#123;<br>    @[probe] = count(); &#125; interval:s:1 &#123; exit(); &#125;&#x27;<br>Attaching 19 probes...<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_wait@@GLIBC_2.3.2]: 70<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_wait]: 70<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_init@@GLIBC_2.3.2]: 573<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_timedwait@@GLIBC_2.3.2]: 673<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_destroy@@GLIBC_2.3.2]: 939<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_broadcast@@GLIBC_2.3.2]: 1796<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_broadcast]: 1796<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_signal]: 4600<br>@[uprobe:/lib/x86_64-linux-gnu/libpthread.so.0:pthread_cond_signal@@GLIBC_2.3.2]: 4602<br></code></pre></td></tr></table></figure>
+<p>这些 pthread 函数可能经常被调用，为了最小化性能开销只跟踪了 1 秒。计数显示了条件变量是怎么用的：某些线程以定时等待（timedwait）的方式监控这些条件变量，其他线程则发送信号（signal）或者广播（broadcast）来触发。</p>
+<p>可以修改这个单行程序进一步分析：包括进程名称、调用栈、定时等待的时间以及其他详细信息。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>利用BPF分析文件系统</div>
+      <div>http://example.com/2026/09/18/利用BPF分析应用程序/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月18日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/20/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%86%85%E5%AD%98/" title="利用BPF分析内存">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">利用BPF分析内存</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/" title="利用BPF分析文件系统">
+                        <span class="hidden-mobile">利用BPF分析文件系统</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

@@ -1,0 +1,1136 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、背景知识 1.1 内核基础知识 1.1.1 唤醒（wakeup） 线程阻塞并脱离 CPU 等待某个事件时，通常通过唤醒事件触发返回到 CPU。一个例子是磁盘 I&#x2F;O：一个线程阻塞在一个进行磁盘 I&#x2F;O 的文件系统读操作上，随后被处理完成中断的工作线程唤醒。 有些情况下存在唤醒依赖链：一个线程唤醒另外一个线程，被唤醒的线程再唤醒另一个，直到阻塞的应用程序被唤醒。图 14-1 显示了一个应用程序线">
+<meta property="og:type" content="article">
+<meta property="og:title" content="利用BPF分析内核">
+<meta property="og:url" content="http://example.com/2026/09/30/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%86%85%E6%A0%B8/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、背景知识 1.1 内核基础知识 1.1.1 唤醒（wakeup） 线程阻塞并脱离 CPU 等待某个事件时，通常通过唤醒事件触发返回到 CPU。一个例子是磁盘 I&#x2F;O：一个线程阻塞在一个进行磁盘 I&#x2F;O 的文件系统读操作上，随后被处理完成中断的工作线程唤醒。 有些情况下存在唤醒依赖链：一个线程唤醒另外一个线程，被唤醒的线程再唤醒另一个，直到阻塞的应用程序被唤醒。图 14-1 显示了一个应用程序线">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-09-30T13:31:14.000Z">
+<meta property="article:modified_time" content="2026-12-09T13:43:10.438Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>利用BPF分析内核 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="利用BPF分析内核"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-30 21:31" pubdate>
+          星期三, 九月 30日 2026, 9:31 晚上
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          9.9k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          83 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">利用BPF分析内核</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、背景知识</h1>
+<h2 id="1-1-内核基础知识">1.1 内核基础知识</h2>
+<h3 id="1-1-1-唤醒（wakeup）">1.1.1 唤醒（wakeup）</h3>
+<p>线程阻塞并脱离 CPU 等待某个事件时，通常通过唤醒事件触发返回到 CPU。一个例子是磁盘 I/O：一个线程阻塞在一个进行磁盘 I/O 的文件系统读操作上，随后被处理完成中断的工作线程唤醒。</p>
+<p>有些情况下存在唤醒依赖链：一个线程唤醒另外一个线程，被唤醒的线程再唤醒另一个，直到阻塞的应用程序被唤醒。图 14-1 显示了一个应用程序线程因为系统调用阻塞并离开 CPU，随后被一个资源线程唤醒，而这个资源线程自己去执行时可能还要依赖别的线程。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text">应用程序请求<br>┌──────────────────────────────────────────────┐<br>│ 应用程序线程                                  │<br>│   在CPU上执行的用户态程序                      │<br>│   ──系统调用──▶ 在CPU上执行的內核态程序        │<br>│                 脱离CPU（阻塞）……               │<br>│                                 唤醒 ◀── 资源线程<br>│                                          ▲    │<br>│                                          │ 依赖线程<br>└──────────────────────────────────────────────┘<br></code></pre></td></tr></table></figure>
+<p>跟踪唤醒事件可以揭示有关 off-CPU 事件持续时间的更多信息。offcputime 只能看到线程在哪段栈上离开 CPU、离开了多久，看不到是谁把它弄醒的；唤醒一侧的调用栈要靠 wakeuptime、offwaketime 这类工具去补。</p>
+<h3 id="1-1-2-内核内存分配">1.1.2 内核内存分配</h3>
+<p>内核中有两个主要的内存分配器。</p>
+<ul>
+<li><strong>slab 分配器</strong>：针对固定大小对象的通用内存分配器，支持分配请求的缓存和回收，以提高效率。Linux 中目前称为 slub 分配器，基于 Bonwick 的 slab 分配器论文开发，但是有所简化。</li>
+<li><strong>页分配器</strong>：用来分配内存页的。它使用伙伴算法找到相邻的空闲内存，把它们一起分配。该分配器同时支持 NUMA 架构。</li>
+</ul>
+<p>这两个分配器在第 7 章应用程序内存使用分析的背景介绍中提到过，本章关注内核内存的使用分析。用于内核内存分配的 API 包括：小块用 <code>kmalloc()</code>、<code>kzalloc()</code> 和 <code>kmem_cache_alloc()</code>（slab 分配），大块区域用 <code>vmalloc()</code> 和 <code>vzalloc()</code>，分配内存页用 <code>alloc_pages()</code>。</p>
+<p>分配路径的调用栈比分配量更有用。内核里同一个字节数可能来自几十条路径，<code>kmem</code>、<code>kpages</code> 这类工具按调用栈汇总，才能指出是哪个子系统在吃内存。</p>
+<h3 id="1-1-3-内核锁">1.1.3 内核锁</h3>
+<p>内核支持不同类型的锁：自旋锁、互斥锁和读写锁。锁会阻塞线程，因此往往是性能问题的一个来源。</p>
+<p>获取 Linux 内核互斥锁有三条路径，按以下顺序尝试：</p>
+<ol>
+<li><strong>fastpath</strong>：使用“比较并交换”指令（cmpxchg）。</li>
+<li><strong>midpath</strong>：如果锁持有者正在运行，则先乐观自旋，以期待锁很快就会被释放。</li>
+<li><strong>slowpath</strong>：阻塞直到锁可用。</li>
+</ol>
+<p>还有一种“读-复制-更新”（read-copy-update，RCU）同步机制，允许在有多个读操作的同时进行更新，对大部分是读操作的数据提高了性能和可伸缩性。</p>
+<p>midpath 值得留意：它不体现在“阻塞”时间里，而是消耗在 CPU 上，用 off-CPU 工具看不到，只能用 CPU 剖析或锁函数的 kprobe 计时去抓。</p>
+<h3 id="1-1-4-小任务和工作队列">1.1.4 小任务和工作队列</h3>
+<p>Linux 中设备驱动程序被建模为两部分：上半部分快速处理中断，并将工作调度到下半部分，以便稍后处理。快速处理中断很重要，因为上半部分运行在禁止中断的模式下，运行时间过长会导致新中断的传递被延迟。下半部分可以使用小任务（tasklet）或者工作队列；后者是可以被内核调度的线程，并可以在必要时睡眠。图 14-2 展示了这个关系。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text">                    内核<br>        ┌───────────────────────────────┐<br>        │   工作队列 ◀──────▶ 调度器     │<br>设备 ──▶│ 中断处理进程 ──▶ 小任务        │<br>        └───────────────────────────────┘<br></code></pre></td></tr></table></figure>
+<p>中断处理进程把工作分给工作队列或小任务，工作队列再交给调度器安排线程，小任务则在软中断上下文里跑完。两者的延迟特性不同：工作队列的请求要排队等内核线程调度，小任务的执行卡在软中断里，都会反映为设备响应的毛刺。</p>
+<h2 id="1-2-BPF-的分析能力">1.2 BPF 的分析能力</h2>
+<p>BPF 跟踪工具可以提供内核指标之外的其他信息，包括回答以下问题：</p>
+<ul>
+<li>线程为什么离开 CPU，以及它们离开 CPU 多久了？</li>
+<li>off-CPU 的线程在等待什么事件？</li>
+<li>谁正在使用内核的 slab 分配器？</li>
+<li>内核是否正在移动页面来平衡 NUMA？</li>
+<li>正在发生什么工作队列事件？延迟是多少？</li>
+<li>对于内核开发者：哪些函数被调用了？传入和返回的参数是什么？延迟是多少？</li>
+</ul>
+<p>通过插桩跟踪点和内核函数来测量它们的延迟、参数和调用栈，来回答这些问题。调用栈的定时采样也可以提供一个在 CPU 上的代码路径的视图，这通常可行，是因为内核通常会编译对堆栈的支持（帧指针或者 ORC）。</p>
+<p>下表列出了内核事件类型，以及插桩源。</p>
+<p><strong>内核事件类型和插桩源</strong></p>
+<table>
+<thead>
+<tr>
+<th>事件类型</th>
+<th>事件源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>内核函数执行</td>
+<td>kprobes</td>
+</tr>
+<tr>
+<td>调度器事件</td>
+<td>sched 跟踪点</td>
+</tr>
+<tr>
+<td>系统调用</td>
+<td>syscalls 跟踪点和 raw_syscalls 跟踪点</td>
+</tr>
+<tr>
+<td>内核内存分配</td>
+<td>kmem 跟踪点</td>
+</tr>
+<tr>
+<td>页面换出守护进程扫描</td>
+<td>vmscan 跟踪点</td>
+</tr>
+<tr>
+<td>中断</td>
+<td>irq 跟踪点和 irq_vectors 跟踪点</td>
+</tr>
+<tr>
+<td>工作队列执行</td>
+<td>workqueue 跟踪点</td>
+</tr>
+<tr>
+<td>计时器</td>
+<td>timer 跟踪点</td>
+</tr>
+<tr>
+<td>IRQ 和抢占禁用</td>
+<td>preemptirq 跟踪点（需要编译内核时启用 CONFIG_PREEMPTIRQ_EVENTS）</td>
+</tr>
+</tbody>
+</table>
+<p>通过检查内核版本可以查看支持哪些其他的跟踪点，比如使用 bpftrace：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -l &#x27;tracepoint:*&#x27;<br></code></pre></td></tr></table></figure>
+<p>或者使用 perf：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">perf list tracepoint<br></code></pre></td></tr></table></figure>
+<p>前面章节覆盖了资源事件，包括块设备 I/O 和网络 I/O。本章剩下的事件源基本都在上表里，板端缺哪个就少一种视角，这一点后面适配一节还会展开。</p>
+<h1>二、分析策略</h1>
+<ol>
+<li>如果可能，创建一个可以触发相关事件的工作负载，最好知道确定的触发次数。这可能需要写一个简短的 C 程序。</li>
+<li>检查现有的对该事件插桩的跟踪点或者工具（包括本章中介绍的这些工具）。</li>
+<li>如果该事件会被频繁调用，占用较多的 CPU 资源（&gt;5%），那么 CPU 剖析可以快速查看涉及的内核函数。如果不是频繁调用的事件，长时间的剖析可以捕捉足够多的学习样本（比如，使用 perf 或者 BCC profile，配合 CPU 火焰图使用）。CPU 剖析还会展示自旋锁的使用，以及乐观自旋期间的互斥锁。</li>
+<li>另外一个探寻相关内核函数的方法是，对可能会匹配事件的函数进行计数。比如，如果正在分析 ext4 文件系统的事件，可以尝试对所有匹配“ext4_*”的函数进行计数（例如，使用 BCC 版的 funccount）。</li>
+<li>对来自内核函数的调用栈计数，以了解代码路径（例如，使用 BCC 版的 stackcount）。如果进行了 CPU 剖析，那么这些代码路径应该相符。</li>
+<li>通过子事件跟踪函数调用流（使用 perf-tools 中基于 Ftrace 的 funcgraph）。</li>
+<li>检查函数参数（使用 BCC 版的 trace 和 argdist，或者 bpftrace）。</li>
+<li>测量函数延迟（使用 BCC 版的 funclatency 或者 bpftrace）。</li>
+<li>编写一个自定义工具对事件插桩，并打印或总结它们。</li>
+</ol>
+<p>下面的内容将展示如何使用传统工具进行上面列出的一些步骤，可以在使用 BPF 工具之前尝试。这个顺序背后的逻辑是：先用最便宜的静态工具把范围缩小，再决定值不值得上插桩。函数名都还不知道的时候，直接写 BPF 程序是浪费时间。</p>
+<h1>三、传统工具</h1>
+<p>前文中介绍了许多传统工具。下表列举了一些可以用来做内核分析的传统工具。</p>
+<p><strong>传统工具</strong></p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>类型</th>
+<th>描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ftrace</td>
+<td>跟踪</td>
+<td>Linux 内置的跟踪器</td>
+</tr>
+<tr>
+<td>perf sched</td>
+<td>跟踪</td>
+<td>Linux 官方剖析器：调度器分析子命令</td>
+</tr>
+<tr>
+<td>slabtop</td>
+<td>内核统计</td>
+<td>内核 slab 缓存使用情况</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-1-Ftrace">3.1 Ftrace</h2>
+<p>Ftrace 由 Steven Rostedt 开发，2008 年加入 Linux 2.6.27。类似 perf，Ftrace 是一个有很多功能的工具。有至少 4 种方法使用 Ftrace：</p>
+<ul>
+<li>通过 /sys/kernel/debug/tracing 文件，使用 cat 和 echo 或者高级编程语言进行控制。使用方法记录于内核源代码文档中，即 Documentation/trace/ftrace.rst。</li>
+<li>通过 Steven Rostedt 开发的 Ftrace 前端命令 trace-cmd。</li>
+<li>通过 Steven Rostedt 和其他人开发的 KernelShark GUI。</li>
+<li>使用 perf-tools 工具集中的工具。这些工具是 /sys/kernel/debug/tracing 文件的 shell 脚本。</li>
+</ul>
+<p>笔者接下来会使用 perf-tools 来展示 Ftrace 的能力，上面提到的其他方法也可提供同样的能力。Ftrace 常被写成“ftrace”，Steven 希望统一成“Ftrace”，书里也就按他的写法来。</p>
+<h3 id="3-1-1-函数调用统计">3.1.1 函数调用统计</h3>
+<p>假设我们想分析内核中文件系统的 read-ahead。以统计所有包含“readahead”的函数开始，使用 funccount（来自 perf-tools），同时创建一个可以触发 read-ahead 的工作负载：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount &#x27;*readahead*&#x27;<br>Tracing &quot;*readahead*&quot;... Ctrl-C to end.<br>^C<br>FUNC                                    COUNT<br>page_cache_async_readahead                 12<br>__breadahead                               33<br>page_cache_sync_readahead                  69<br>ondemand_readahead                         81<br>__do_page_cache_readahead                  83<br><br>Ending tracing...<br></code></pre></td></tr></table></figure>
+<p>输出显示了调用了 5 个函数，以及它们对应的调用频率。注意 <code>page_cache_async_readahead</code> 的计数最少，说明异步预读只是整个预读活动的一小部分，真正的量在按需预读和同步预读上。</p>
+<h3 id="3-1-2-调用栈">3.1.2 调用栈</h3>
+<p>接下来就是进一步分析这些函数。Ftrace 可以收集事件的调用栈，它可以显示函数为什么被调用——它们的父函数。下面使用 kprobe（perf-tools 里的脚本）分析前面输出中的第一个函数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs text"># kprobe -Hs &#x27;p:page_cache_async_readahead&#x27;<br>Tracing kprobe page_cache_async_readahead. Ctrl-C to end.<br># tracer: nop<br>#<br>#                            _-----=&gt; irqs-off<br>#                           / _----=&gt; need-resched<br>#                          | / _---=&gt; hardirq/softirq<br>#                          || / _--=&gt; preempt-depth<br>#                          ||| /     delay<br>#           TASK-PID     CPU#  ||||   TIMESTAMP  FUNCTION<br>#              | |         |   ||||       |         |<br>            cksum-32372 [006] .... 1952191.125801: page_cache_async_readahead:<br>(page_cache_async_readahead+0x0/0x80)<br>            cksum-32372 [006] .... 1952191.125822: &lt;stack trace&gt;<br>=&gt; page_cache_async_readahead<br>=&gt; ext4_file_read_iter<br>=&gt; new_sync_read<br>=&gt; __vfs_read<br>=&gt; vfs_read<br>=&gt; SyS_read<br>=&gt; do_syscall_64<br>=&gt; entry_SYSCALL_64_after_hwframe<br>            cksum-32372 [006] .... 1952191.126704: page_cache_async_readahead:<br>(page_cache_async_readahead+0x0/0x80)<br>            cksum-32372 [006] .... 1952191.126722: &lt;stack trace&gt;<br>=&gt; page_cache_async_readahead<br>=&gt; ext4_file_read_iter<br>[...]<br></code></pre></td></tr></table></figure>
+<p>上面的输出是为每个事件打印了调用栈，显示了这个函数是在执行 read 系统调用时被触发的。kprobe 还显示了被检查函数的参数和返回值。</p>
+<p>为了更高效，可以在内核上下文中统计这些调用栈的频率，而非一个个地打印出来。这需要一个较新的 Ftrace 功能，hist triggers，直方图触发器的缩写。示例如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs text"># cd /sys/kernel/debug/tracing/<br># echo &#x27;p:kprobes/myprobe page_cache_async_readahead&#x27; &gt; kprobe_events<br># echo &#x27;hist:key=stacktrace&#x27; &gt; events/kprobes/myprobe/trigger<br># cat events/kprobes/myprobe/hist<br># event histogram<br>#<br># trigger info: hist:keys=stacktrace:vals=hitcount:sort=hitcount:size=2048 [active]<br>#<br><br>&#123; stacktrace:<br>        ftrace_ops_assist_func+0x61/0xf0<br>        0xffffffffc0e1b0d5<br>        page_cache_async_readahead+0x5/0x80<br>        generic_file_read_iter+0x784/0xbf0<br>        ext4_file_read_iter+0x56/0x100<br>        new_sync_read+0xe4/0x130<br>        __vfs_read+0x29/0x40<br>        vfs_read+0x8e/0x130<br>        SyS_read+0x55/0xc0<br>        do_syscall_64+0x73/0x130<br>        entry_SYSCALL_64_after_hwframe+0x3d/0xa2<br>&#125; hitcount:        235<br><br>Totals:<br>    Hits: 235<br>    Entries: 1<br>    Dropped: 0<br>[...steps to undo the tracing state...]<br></code></pre></td></tr></table></figure>
+<p>该输出显示，在跟踪期间该调用栈路径被调用了 235 次。hist triggers 把聚合放进内核，避免了用户态逐个读事件的成本，这个思路和 BPF 的 map 聚合完全一样，只是它靠 tracefs 配置，不需要写程序。</p>
+<h3 id="3-1-3-函数调用图">3.1.3 函数调用图</h3>
+<p>最后，funcgraph 可以显示被调用的子函数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs text"># funcgraph page_cache_async_readahead<br>Tracing &quot;page_cache_async_readahead&quot;... Ctrl-C to end.<br> 3)               |  page_cache_async_readahead() &#123;<br> 3)               |    inode_congested() &#123;<br> 3)               |      dm_any_congested() &#123;<br> 3)   0.582 us   |        dm_request_based();<br> 3)               |        dm_table_any_congested() &#123;<br> 3)               |          dm_any_congested() &#123;<br> 3)   0.267 us   |            dm_request_based();<br> 3)   1.824 us   |            dm_table_any_congested();<br> 3)   4.604 us   |          &#125;<br> 3)   7.589 us   |        &#125;<br> 3) + 11.634 us  |      &#125;<br> 3) + 13.127 us  |    &#125;<br> 3)               |    ondemand_readahead() &#123;<br> 3)               |      __do_page_cache_readahead() &#123;<br> 3)               |        __page_cache_alloc() &#123;<br> 3)               |          alloc_pages_current() &#123;<br> 3)   0.234 us   |            get_task_policy.part.30();<br> 3)   0.124 us   |            policy_nodemask();<br>[...]<br></code></pre></td></tr></table></figure>
+<p>上面展示了调用栈和代码路径，这些函数也可以被跟踪，以得到更多关于参数和返回值的信息。funcgraph 的价值在于把“调用了谁”和“每层花多久”放在一张缩进表里，读起来比逐事件栈更直观。</p>
+<h2 id="3-2-perf-sched">3.2 perf sched</h2>
+<p>perf 命令是另外一个多功能工具，之前以及总结过了该工具的 PMC 功能、剖析功能和跟踪功能。它还有一个 sched 子命令可以进行调度器分析。比如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text"># perf sched record<br># perf sched timehist<br></code></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text">Samples do not have callchains.<br>           time    cpu  task name            wait time  sch delay   run time<br>                        [tid/pid]               (msec)     (msec)     (msec)<br>--------------- ------  --------------------  ---------  ---------  ---------<br>  991962.879971 [0005]  perf[16984]                0.000      0.000      0.000<br>  991962.880070 [0007]  :17008[17008]              0.000      0.000      0.000<br>  991962.880070 [0002]  cc1[16880]                 0.000      0.000      0.000<br>  991962.880078 [0000]  cc1[16881]                 0.000      0.000      0.000<br>  991962.880081 [0003]  cc1[16945]                 0.000      0.000      0.000<br>  991962.880093 [0003]  ksoftirqd/3[28]            0.000      0.007      0.012<br>  991962.880108 [0000]  ksoftirqd/0[6]             0.000      0.007      0.030<br>[...]<br></code></pre></td></tr></table></figure>
+<p>该输出显示了每个调度事件的时间指标：阻塞时间、等待唤醒时间（wait time）、调度延迟（也叫运行队列延迟，sch delay）和 on-CPU 运行时间（run time）。编译服务器上 cc1 密集调度、ksoftirqd 在后面排队，这三个数值能直接看出线程是在等 CPU 还是在等事件。</p>
+<h2 id="3-3-slabtop">3.3 slabtop</h2>
+<p>slabtop 工具显示内核 slab 分配缓存的当前大小。比如，下面是在一个大型的生产系统中，按缓存大小排序（-s c）的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># slabtop -s c<br> Active / Total Objects (% used)    : 1232426 / 1290213 (95.5%)<br> Active / Total Slabs (% used)      : 29225 / 29225 (100.0%)<br> Active / Total Caches (% used)     : 85 / 135 (63.0%)<br> Active / Total Size (% used)       : 288336.64K / 306847.48K (94.0%)<br> Minimum / Average / Maximum Object : 0.01K / 0.24K / 16.00K<br><br>  OBJS ACTIVE  USE OBJ SIZE  SLABS OBJ/SLAB CACHE SIZE NAME<br> 76412  69196   0%    0.57K   2729       28     43664K radix_tree_node<br>313599 313599 100%    0.10K   8041       39     32164K buffer_head<br>  3732   3717   0%    7.44K    933        4     29856K task_struct<br> 11776   8795   0%    2.00K    736       16     23552K TCP<br> 33168  32277   0%    0.66K    691       48     22112K proc_inode_cache<br> 86100  79990   0%    0.19K   2050       42     16400K dentry<br> 25864  24679   0%    0.59K    488       53     15616K inode_cache<br>[...]<br></code></pre></td></tr></table></figure>
+<p>该输出显示，radix_tree_node 缓存占用了大约 43MB，TCP 缓存大约为 23MB。对于一个有 180GB 主内存的系统来说，这些内核缓存相对很小。这是一个对定位内存压力问题很有用的工具，可以检测某些内核组件是否意外占用了大量内存。判断标准不是绝对值，而是占比和增长趋势：8GB 的板子上 radix_tree_node 占几十兆就可能值得追。</p>
+<h2 id="3-4-其他工具">3.4 其他工具</h2>
+<p>/proc/lock_stat 可以展示内核锁的各种统计，但是只有当设置了 CONFIG_LOCK_STAT 时才可用。/proc/sched_debug 提供了很多指标可以辅助调度器开发。这两个文件都是静态快照，读一次就少一次猜测，比盲上 kprobe 便宜。</p>
+<h1>四、BPF 工具</h1>
+<p>本节会介绍可用于内核分析和故障排查的其他 BPF 工具。它们如图 14-3 所示。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs text">┌────────────────────────────────────────────┐<br>│ 应用程序                                    │<br>├────────────────────────────────────────────┤<br>│ 系统调用接口                    loads ──────┼──▶ CPU<br>├──────────────┬─────────────────────────────┤<br>│ 其他内核部分  │  调度器   ◀── offcputime    │<br>│              │            wakeuptime       │<br>│   锁 ◀───────┤            offwaketime      │<br>│   mlock      │                             │<br>│   mheld      │  虚拟内存                   │<br>│              │   ┌────────┐  workq ────────┼──▶ 工作队列<br>│              │   │内存slab│◀── kmem memleak│<br>│              │   ├────────┤◀── slabratetop │<br>│              │   │内存页  │◀── kpages      │<br>│              │   └────────┘    numamove    │<br>├──────────────┴─────────────────────────────┤<br>│ 设备驱动                                    │<br>└────────────────────────────────────────────┘<br><br></code></pre></td></tr></table></figure>
+<p>这些工具或者来自本书第 4 章和第 5 章介绍的 BCC 和 bpftrace 仓库，或者专为本书开发。有些工具同时出现在 BCC 和 bpftrace 中。下表列出了工具的来源（BT 是 bpftrace 的缩写）。</p>
+<p><strong>内核相关工具</strong></p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>来源</th>
+<th>目标</th>
+<th>描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>loads</td>
+<td>BT</td>
+<td>CPU</td>
+<td>显示平均负载</td>
+</tr>
+<tr>
+<td>offcputime</td>
+<td>BCC/本书</td>
+<td>调度器</td>
+<td>总结 off-CPU 调用栈和时间</td>
+</tr>
+<tr>
+<td>wakeuptime</td>
+<td>BCC</td>
+<td>调度器</td>
+<td>总结唤醒调用栈和阻塞时间</td>
+</tr>
+<tr>
+<td>offwaketime</td>
+<td>BCC</td>
+<td>调度器</td>
+<td>总结带 off-CPU 调用栈的唤醒</td>
+</tr>
+<tr>
+<td>mlock</td>
+<td>本书</td>
+<td>互斥锁</td>
+<td>显示互斥锁时间和内核堆栈</td>
+</tr>
+<tr>
+<td>mheld</td>
+<td>本书</td>
+<td>互斥锁</td>
+<td>显示互斥保持时间和内核堆栈</td>
+</tr>
+<tr>
+<td>kmem</td>
+<td>本书</td>
+<td>内存</td>
+<td>总结内核内存分配</td>
+</tr>
+<tr>
+<td>kpages</td>
+<td>本书</td>
+<td>内存页面</td>
+<td>总结内核内存页面分配</td>
+</tr>
+<tr>
+<td>memleak</td>
+<td>BCC</td>
+<td>内存</td>
+<td>显示可能的内存泄漏代码路径</td>
+</tr>
+<tr>
+<td>slabratetop</td>
+<td>BCC/本书</td>
+<td>slab</td>
+<td>按缓存显示内核 slab 分配率</td>
+</tr>
+<tr>
+<td>numamove</td>
+<td>本书</td>
+<td>NUMA</td>
+<td>显示 NUMA 页面迁移统计信息</td>
+</tr>
+<tr>
+<td>workq</td>
+<td>本书</td>
+<td>工作队列</td>
+<td>显示工作队列函数的执行时间</td>
+</tr>
+</tbody>
+</table>
+<p>对来自 BCC 和 bpftrace 的工具，请到对应的仓库查看所有更新过的工具选项和分析能力。前面章节介绍了很多用于内核分析的工具，包括分析系统调用、网络 I/O 和块 I/O。以下将介绍的工具包括有关插桩自旋锁和小任务的讨论。</p>
+<h2 id="4-1-loads">4.1 loads</h2>
+<p>loads 是一个 bpftrace 工具，它可以每秒打印系统的平均负载：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs text"># loads.bt<br>Attaching 2 probes...<br>Reading load averages... Hit Ctrl-C to end.<br>18:49:16 load averages: 1.983 1.151 0.931<br>18:49:17 load averages: 1.824 1.132 0.926<br>18:49:18 load averages: 1.824 1.132 0.926<br>[...]<br><br></code></pre></td></tr></table></figure>
+<p>这些平均负载用处有限，应该尽快改为查看更底层的指标。loads 工具更像是一个为获取并打印内核变量的示例，在本例中，读取和打印 avenrun。作者 2005 年为 DTrace 写过一版 loads.d，2018 年补了 bpftrace 版本，这个工具在书里的主要价值是演示 kaddr 的用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Reading load averages... Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>interval:s:1<br>&#123;<br>	/*<br>	 * See fs/proc/loadavg.c and include/linux/sched/loadavg.h for the<br>	 * following calculations.<br>	 */<br>	$avenrun = kaddr(&quot;avenrun&quot;);<br>	$load1 = *$avenrun;<br>	$load5 = *($avenrun + 8);<br>	$load15 = *($avenrun + 16);<br>	time(&quot;%H:%M:%S &quot;);<br>	printf(&quot;load averages: %d.%03d %d.%03d %d.%03d\n&quot;,<br>	    ($load1 &gt;&gt; 11), (($load1 &amp; ((1 &lt;&lt; 11) - 1)) * 1000) &gt;&gt; 11,<br>	    ($load5 &gt;&gt; 11), (($load5 &amp; ((1 &lt;&lt; 11) - 1)) * 1000) &gt;&gt; 11,<br>	    ($load15 &gt;&gt; 11), (($load15 &amp; ((1 &lt;&lt; 11) - 1)) * 1000) &gt;&gt; 11<br>	);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>上面使用了内置的 kaddr() 来获取 avenrun 内核符号的地址，然后对其引用解析。其他内核变量也可用同样方法获取。三个内核值都是 11 位定点小数：整数部分在 <code>&gt;&gt; 11</code>，小数部分用低 11 位乘 1000 再右移，打印出来就是 <code>%d.%03d</code> 的形式。</p>
+<h2 id="4-2-offcputime">4.2 offcputime</h2>
+<p>offcputime 在第 6 章介绍过。在这一节，我们将研究其检查任务状态的能力，并且讨论一个引申出本章包含的其他工具的技术问题。</p>
+<h3 id="4-2-1-不可中断的-I-O">4.2.1 不可中断的 I/O</h3>
+<p>筛选线程的 TASK_UNINTERRUPTIBLE 状态可以展示应用程序阻塞于等待资源的时间。这有助于排除应用程序在工作之间睡眠所花费的时间，否则这些时间可能会掩盖 offcputime 剖析中的实际性能问题。处于 TASK_UNINTERRUPTIBLE 状态的时间也被包含在 Linux 系统的平均负载中，这导致很多误解，因为大部分人都以为平均负载仅包括 CPU 执行时间。</p>
+<p>仅针对用户态进程和内核堆栈测量该线程状态：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs text"># offcputime -uK --state 2<br>Tracing off-CPU time (us) of user threads by kernel stack... Hit Ctrl-C to end.<br>[...]<br><br>finish_task_switch<br>__schedule<br>schedule<br>io_schedule<br>generic_file_read_iter<br>xfs_file_buffered_aio_read<br>xfs_file_read_iter<br>__vfs_read<br>vfs_read<br>ksys_read<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>-                tar (7034)<br>    1088682<br><br></code></pre></td></tr></table></figure>
+<p>输出只包括了最后一个堆栈，显示了一个 tar 进程正在通过 XFS 文件系统等待存储 I/O。这个命令过滤了其他线程状态，包括如下几项。</p>
+<ul>
+<li><strong>TASK_RUNNING (0)</strong>：由于 CPU 处于饱和状态，所以线程会由于被动上下文切换而阻塞。在这种情况下调用栈意义不大，因为它无法显示为什么线程被移出 CPU。</li>
+<li><strong>TASK_INTERRUPTIBLE (1)</strong>：这种状态会输出很多处于等待工作代码路径睡眠的 off-CPU 调用栈，污染输出。</li>
+</ul>
+<p>过滤掉这些，有助于关注那些展示在应用程序请求期间阻塞的调用栈，那些调用栈对性能影响更大。D 状态和 S 状态要分开看：前者通常意味着存储或驱动层出了问题，后者一半以上是应用自己在等事件。</p>
+<h3 id="4-2-2-没有定论的堆栈">4.2.2 没有定论的堆栈</h3>
+<p>offcputime 打印的许多堆栈都是没有定论的，展示了一个阻塞路径但是并不能展示导致阻塞的原因。这里有一个示例，对一个 gzip 进程跟踪 off-CPU 内核堆栈 5 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs text"># offcputime -Kp $(pgrep -n gzip) 5<br>Tracing off-CPU time (us) of PID 5028 by kernel stack for 5 secs.<br><br>finish_task_switch<br>__schedule<br>schedule<br>exit_to_usermode_loop<br>prepare_exit_to_usermode<br>swapgs_restore_regs_and_return_to_usermode<br>-                gzip (5028)<br>    21<br><br>finish_task_switch<br>__schedule<br>schedule<br>pipe_wait<br>pipe_read<br>__vfs_read<br>vfs_read<br>ksys_read<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>-                gzip (5028)<br>    4404219<br><br></code></pre></td></tr></table></figure>
+<p>该输出显示 5 秒中有 4.4 秒发生在 pipe_read() 上，但是从该输出中无法得知 gzip 在等待的管道另一边是什么，或为什么花费这么长时间。这个堆栈只能告诉我们在等待。第一个 21 微秒的堆栈是返回用户态途中的空档，没有分析价值。</p>
+<p>这样没有定论的 off-CPU 调用栈很普遍——不仅与管道有关，还和 I/O 和锁争用有关。你可能会看到线程阻塞等待锁，但是不能看到为什么锁不可用（比如，谁持有这个锁和它们正在做什么）。</p>
+<p>使用 wakeuptime 检查唤醒堆栈通常可以揭示等待的另一边是什么。</p>
+<h2 id="4-3-wakeuptime">4.3 wakeuptime</h2>
+<p>wakeuptime 是一个 BCC 工具，可以展示正在执行调度器唤醒线程的调用栈，以及目标被阻塞的时间。这可以用来进一步探索 off-CPU 时间。继续前面的例子：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># wakeuptime -p $(pgrep -n gzip) 5<br>Tracing blocked time (us) by kernel stack for 5 secs.<br><br>    target:          gzip<br>ffffffff94000088 entry_SYSCALL_64_after_hwframe<br>ffffffff93604175 do_syscall_64<br>ffffffff93874d72 ksys_write<br>ffffffff93874af3 vfs_write<br>ffffffff938748c2 __vfs_write<br>ffffffff9387d50e pipe_write<br>ffffffff936cb1c  __wake_up_common_lock<br>ffffffff936caffc __wake_up_common<br>ffffffff936cb65e autoremove_wake_function<br>    waker:           tar<br>        4551336<br><br></code></pre></td></tr></table></figure>
+<p>该输出显示 gzip 进程被阻塞在正在执行 vfs_write() 的 tar 进程上。现在我们来揭示导致该工作负载的命令：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">tar cf - /mnt/data | gzip - &gt; /mnt/backup.tar.gz<br><br></code></pre></td></tr></table></figure>
+<p>从这个单行程序中很明显地可以看出，gzip 用了大部分时间等待 tar 的数据。tar 用了大部分时间等待磁盘数据，这可以通过 offcputime 看到：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs text"># offcputime -Kp $(pgrep -n tar) 5<br>Tracing off-CPU time (us) of PID 5570 by kernel stack for 5 secs.<br>[...]<br><br>finish_task_switch<br>__schedule<br>schedule<br>io_schedule<br>generic_file_read_iter<br>xfs_file_buffered_aio_read<br>xfs_file_read_iter<br>__vfs_read<br>vfs_read<br>ksys_read<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>-                tar (5570)<br>    4204994<br><br></code></pre></td></tr></table></figure>
+<p>该堆栈显示 tar 阻塞于 io_schedule()：块设备 I/O。根据 offcputime 和 wakeuptime 的输出，可以看到一个应用程序为什么被阻塞（offcputime 的输出）以及应用程序被唤醒的原因（wakeuptime 的输出）。有时唤醒的原因可以比阻塞的原因更能定位问题的来源。</p>
+<p>为了保持一个简短的示例，这里笔者使用了 -p 来匹配一个进程 ID。你可以不指定 -p 来跟踪整个系统。</p>
+<p>该工具通过跟踪调度器函数 schedule() 和 try_to_wake_up() 实现。这些函数在繁忙的系统中可能会非常频繁地被调用，因此额外开销可能很高。命令行的用法说明如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">wakeuptime [options] [duration]<br><br></code></pre></td></tr></table></figure>
+<p>可选选项包括如下两项。</p>
+<ul>
+<li><strong>-f</strong>：以折叠格式输出，用于生成唤醒时间火焰图。</li>
+<li><strong>-p PID</strong>：仅跟踪这个进程。</li>
+</ul>
+<p>类似于 offcputime，如果运行时没有指定 -p，它会跟踪整个系统——很可能会产生数百页的输出。火焰图可以帮你快速浏览这样的输出。</p>
+<h2 id="4-4-offwaketime">4.4 offwaketime</h2>
+<p>offwaketime 是一个结合了 offcputime 和 wakeuptime 的 BCC 工具。继续前面的例子：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><code class="hljs text"># offwaketime -Kp $(pgrep -n gzip) 5<br>Tracing blocked time (us) by kernel off-CPU and waker stack for 5 secs.<br><br>    waker:           tar 5852<br>entry_SYSCALL_64_after_hwframe<br>do_syscall_64<br>ksys_write<br>vfs_write<br>__vfs_write<br>pipe_write<br>__wake_up_common_lock<br>__wake_up_common<br>autoremove_wake_function<br>--<br>finish_task_switch<br>__schedule<br>schedule<br>pipe_wait<br>pipe_read<br>__vfs_read<br>vfs_read<br>ksys_read<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>    target:          gzip 5851<br>        4490207<br><br></code></pre></td></tr></table></figure>
+<p>该输出显示 tar 唤醒了 gzip，gzip 在该路径上被阻塞了 4.49 秒。这两个调用栈用“–”分隔符隔开，并且上面的唤醒者调用栈被反转了。这样，调用栈在中间相遇了，在那里唤醒堆栈（上面的）唤醒了被阻塞的堆栈（下面的）。</p>
+<p>该工具同时跟踪调度器函数 schedule() 和 try_to_wake_up()，使用一个 BPF 调用栈映射表保存了唤醒者调用栈，该映射表由被阻塞线程所查询，这样两个调用栈可以在内核上下文中被统一汇总。这两个函数在繁忙的系统中可能被调用得非常频繁，因此额外开销可能很高。</p>
+<p>命令行用法如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">offwaketime [options] [duration]<br></code></pre></td></tr></table></figure>
+<p>可选选项包括如下几项。</p>
+<ul>
+<li><strong>-f</strong>：以折叠格式输出，用于生成唤醒时间火焰图。</li>
+<li><strong>-p PID</strong>：仅跟踪该进程。</li>
+<li><strong>-K</strong>：仅内核态调用栈。</li>
+<li><strong>-U</strong>：仅用户态调用栈。</li>
+</ul>
+<p>不指定 -p，该工具会跟踪整个系统，可能会产生数百页的输出。使用选项 -p、-K 和 -U 会减少开销。</p>
+<h3 id="4-4-1-Off-Wake-时间火焰图">4.4.1 Off-Wake 时间火焰图</h3>
+<p>折叠的输出（使用 -f 选项）可以被火焰图可视化，且使用同样的方向：唤醒者堆栈在上，阻塞堆栈在下。图 14-4 展示了一个示例。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs text">┌────────────────────────────────────────────────┐<br>│ 唤醒者任务 swapper/0                            │<br>│   唤醒者调用栈                                  │<br>│   blk_mq_complete_request                       │<br>│   blk_mq_end_request                            │<br>│   blk_update_request                            │<br>│   bio_endio                                     │<br>│   mpage_end_io                                  │<br>│   unlock_page                                   │<br>│   __wake_up_common                              │<br>│   wake_bit_function                             │<br>│        ────── 唤醒 ──────▶                      │<br>│   脱离CPU的调用栈                               │<br>│   schedule                                      │<br>│   schedule_timeout                              │<br>│   wait_on_bit_lock                              │<br>│   lock_page_killable                            │<br>│   generic_file_read_iter                        │<br>│   __vfs_read                                    │<br>│   vfs_read                                      │<br>│   sys_read                                      │<br>│   iretq                                          │<br>│ 阻塞的任务 tar                                  │<br>└────────────────────────────────────────────────┘<br><br></code></pre></td></tr></table></figure>
+<p>火焰图两边一合并，阻塞的根因就不用猜了：tar 卡在页锁上，唤醒它的是块设备 I/O 完成路径里的 swapper/0。这张图是本章里信息密度最高的一张。</p>
+<h2 id="4-5-mlock-和-mheld">4.5 mlock 和 mheld</h2>
+<p>mlock 和 mheld 工具以直方图的形式跟踪内核互斥锁的延迟和持有时间，并输出内核态的堆栈。mlock 可以用来定位锁争用问题，mheld 可以显示原因：哪个代码路径导致了长时间持有锁。</p>
+<p>从 mlock 开始：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs text"># mlock.bt<br>Attaching 6 probes...<br>Tracing mutex_lock() latency, Ctrl-C to end.<br>^C<br>[...]<br><br>@lock_latency_ns[0xfffff9d015738c6e0,<br>    kretprobe_trampoline+0<br>    unix_stream_recvmsg+81<br>    sock_recvmsg+67<br>    __sys_recvmsg+245<br>    __sys_recvmsg+81<br>, chrome]:<br>[512, 1K)             5859 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[1K, 2K)              8303 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[2K, 4K)              1689 |@@@@@@@@@@@@@                                  |<br>[4K, 8K)               476 |@@@                                            |<br>[8K, 16K)              101 |@                                              |<br><br></code></pre></td></tr></table></figure>
+<p>该输出包含很多调用栈和锁，这里只展示了一个。输出中显示了锁的地址（0xfffff9d015738c6e0）、mutex_lock() 的调用栈、进程名字（chrome），以及 mutex_lock() 的延迟。在被跟踪期间，该锁被获得了数千次，但是这非常快，比如，直方图显示 8303 次发生在 1024~2048 纳秒之间（大约 1~2 微秒之间）。</p>
+<p>现在运行 mheld：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># mheld.bt<br>Attaching 9 probes...<br>Tracing mutex_lock() held times, Ctrl-C to end.<br>^C<br>[...]<br><br>@held_time_ns[0xfffff9d015738c6e0,<br>    mutex_unlock+1<br>    unix_stream_recvmsg+81<br>    sock_recvmsg+67<br>    __sys_recvmsg+245<br>    __sys_recvmsg+81<br>, chrome]:<br>[512, 1K)            16459 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[1K, 2K)              7427 |@@@@@@@@@@@@@@@@@@@@@@@@@@@                                 |<br><br></code></pre></td></tr></table></figure>
+<p>这展示了这个锁的持有者是同一个进程，并且输出了对应的调用栈。</p>
+<p>因为 mutex 跟踪点还不存在，该工具跟踪的是 mutex_lock()、mutex_lock_interruptible() 和 mutex_trylock() 内核函数。这些函数的调用非常频繁，在繁重的工作负载时进行跟踪的额外开销很高。</p>
+<p>mlock 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing mutex_lock() latency, Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:mutex_lock,<br>kprobe:mutex_lock_interruptible<br>/$1 == 0 || pid == $1/<br>&#123;<br>	@lock_start[tid] = nsecs;<br>	@lock_addr[tid] = arg0;<br>&#125;<br><br>kretprobe:mutex_lock<br>/($1 == 0 || pid == $1) &amp;&amp; @lock_start[tid]/<br>&#123;<br>	@lock_latency_ns[ksym(@lock_addr[tid]), kstack(5), comm] =<br>	    hist(nsecs - @lock_start[tid]);<br>	delete(@lock_start[tid]);<br>	delete(@lock_addr[tid]);<br>&#125;<br><br>kretprobe:mutex_lock_interruptible<br>/retval == 0 &amp;&amp; ($1 == 0 || pid == $1) &amp;&amp; @lock_start[tid]/<br>&#123;<br>	@lock_latency_ns[ksym(@lock_addr[tid]), kstack(5), comm] =<br>	    hist(nsecs - @lock_start[tid]);<br>	delete(@lock_start[tid]);<br>	delete(@lock_addr[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@lock_start);<br>	clear(@lock_addr);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>该程序统计了 mutex_lock() 以及返回成功的 mutex_lock_interruptible() 的持续时间。没有跟踪 mutex_trylock()，因为假设这个调用没有延迟。mlock 支持一个可选的参数，用于指定跟踪的进程 ID；如果不指定的话，会跟踪整个系统。</p>
+<p>mheld 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing mutex_lock() held times, Ctrl-C to end.\n&quot;);<br>&#125;<br><br>kprobe:mutex_lock,<br>kprobe:mutex_trylock,<br>kprobe:mutex_lock_interruptible<br>/$1 == 0 || pid == $1/<br>&#123;<br>	@lock_addr[tid] = arg0;<br>&#125;<br><br>kretprobe:mutex_lock<br>/($1 == 0 || pid == $1) &amp;&amp; @lock_addr[tid]/<br>&#123;<br>	@held_start[@lock_addr[tid]] = nsecs;<br>	delete(@lock_addr[tid]);<br>&#125;<br><br>kretprobe:mutex_trylock,<br>kretprobe:mutex_lock_interruptible<br>/retval == 0 &amp;&amp; ($1 == 0 || pid == $1) &amp;&amp; @lock_addr[tid]/<br>&#123;<br>	@held_start[@lock_addr[tid]] = nsecs;<br>	delete(@lock_addr[tid]);<br>&#125;<br><br>kprobe:mutex_unlock<br>/($1 == 0 || pid == $1) &amp;&amp; @held_start[arg0]/<br>&#123;<br>	@held_time_ns[ksym(arg0), kstack(5), comm] =<br>	    hist(nsecs - @held_start[arg0]);<br>	delete(@held_start[arg0]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@lock_addr);<br>	clear(@held_start);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>输出显示跟踪了来自不同互斥函数的持有时间。与 mlock 一样，它支持一个可选的进程 ID 参数。两个工具的键里都带锁地址和调用栈，同一个进程里不同的锁不会混在一起，锁争用的责任才能落到具体代码路径上。</p>
+<h2 id="4-6-自旋锁">4.6 自旋锁</h2>
+<p>与前文跟踪互斥锁一样，目前还没有跟踪点可以跟踪自旋锁。目前有几种不同的自旋锁，包括 spin_lock_bh()、spin_lock()、spin_lock_irq() 和 spin_lock_irqsave()。它们在 include/linux/spinlock.h 中定义：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text">#define spin_lock_irqsave(lock, flags)				\<br>do &#123;								\<br>	raw_spin_lock_irqsave(spinlock_check(lock), flags);	\<br>&#125; while (0)<br>[...]<br>#define raw_spin_lock_irqsave(lock, flags)			\<br>	do &#123;							\<br>		typecheck(unsigned long, flags);		\<br>		flags = _raw_spin_lock_irqsave(lock);		\<br>	&#125; while (0)<br><br></code></pre></td></tr></table></figure>
+<p>可以使用 funccount 查看它们：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount &#x27;*spin_lock*&#x27;<br>Tracing 16 functions for &quot;*spin_lock*&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                    COUNT<br>_raw_spin_lock_bh                        7092<br>native_queued_spin_lock_slowpath         7227<br>_raw_spin_lock_irq                     261538<br>_raw_spin_lock                        1215218<br>_raw_spin_lock_irqsave                1582755<br>Detaching...<br><br></code></pre></td></tr></table></figure>
+<p>funccount 使用 kprobes 对这些函数的入口插桩。这些函数的返回不能用 kretprobes 跟踪，所以不可能直接用这些函数来统计它们的持续时间。研究发现，对这类函数用 kretprobe 插桩可能导致系统死锁，BCC 文档里专门有一节讨论被禁止的 kretprobes；内核里还有用 NOKPROBE_SYMBOL 标记的禁止插桩函数。在堆栈上可以查看上一层可以被跟踪的函数，比如使用 stackcount 在 kprobes 查看调用栈。</p>
+<p>笔者通常使用 CPU 剖析和火焰图来调试自旋锁的性能问题，因为它们以消耗 CPU 的函数显示。自旋锁的特殊之处就在这：它不睡觉，只烧 CPU，off-CPU 工具对它无能为力。</p>
+<h2 id="4-7-kmem">4.7 kmem</h2>
+<p>kmem 是一个 bpftrace 工具，可以按调用栈内核内存分配，并打印内存分配次数、平均分配大小和总分配字节数的统计信息。比如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs text"># kmem.bt<br>Attaching 3 probes...<br>Tracing kmem allocation stacks (kmalloc, kmem_cache_alloc). Hit Ctrl-C to end.<br>^C<br>[...]<br>@bytes[<br>    kmem_cache_alloc+288<br>    getname_flags+79<br>    getname+18<br>    do_sys_open+285<br>    SyS_openat+20<br>, Xorg]: count 44, average 4096, total 180224<br>@bytes[<br>    __kmalloc_track_caller+368<br>    kmemdup+27<br>    intel_crtc_duplicate_state+37<br>    drm_atomic_get_crtc_state+119<br>    page_flip_common+51<br>, Xorg]: count 120, average 2048, total 245760<br><br></code></pre></td></tr></table></figure>
+<p>该输出被截断到只显示最后两个堆栈。第一个显示 open 系统调用，该调用导致在 Xorg 进程执行 getname_flags() 期间进行了一个 slab 分配（kmem_cache_alloc()）。在跟踪期间此分配发生了 44 次，平均分配了 4096 字节，总计分配了 180224 字节。</p>
+<p>该程序跟踪 kmem 跟踪点。因为内存分配非常频繁，在繁忙系统中的额外开销较高。</p>
+<p>kmem 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing kmem allocation stacks (kmalloc, kmem_cache_alloc). &quot;);<br>	printf(&quot;Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>tracepoint:kmem:kmalloc,<br>tracepoint:kmem:kmem_cache_alloc<br>&#123;<br>	@bytes[kstack(5), comm] = stats(args-&gt;bytes_alloc);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>该程序使用内置的 stats() 函数打印三元组：分配次数、平均字节和总字节。可以通过换成 hist() 函数来打印直方图形式的统计。</p>
+<h2 id="4-8-kpages">4.8 kpages</h2>
+<p>kpages 是一个 bpftrace 工具，它使用 kmem:mm_page_alloc 跟踪点可以跟踪其他类型的内核内存分配与 alloc_pages()。示例输出如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text"># kpages.bt<br>Attaching 2 probes...<br>Tracing page allocation stacks. Hit Ctrl-C to end.<br>^C<br>[...]<br>@pages[<br>    __alloc_pages_nodemask+521<br>    alloc_pages_vma+136<br>    handle_pte_fault+959<br>    __handle_mm_fault+1144<br>    handle_mm_fault+177<br>, chrome]: 11733<br><br></code></pre></td></tr></table></figure>
+<p>该输出被截断到只显示一个调用栈，这个调用栈显示了 Chrome 进程在跟踪期间，由于缺页错误分配了 11733 个内存页。该工具跟踪 kmem 跟踪点。因为内存分配很频繁，因此在繁忙系统中的额外开销会较高。</p>
+<p>kpages 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing page allocation stacks. Hit Ctrl-C to end.\n&quot;);<br>&#125;<br><br>tracepoint:kmem:mm_page_alloc<br>&#123;<br>	@pages[kstack(5), comm] = count();<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>该程序其实可以实现为一个单行程序，但是为了确保不被忽略，笔者特意将其创建成 kpages 工具。</p>
+<h2 id="4-9-memleak">4.9 memleak</h2>
+<p>memleak 在第 7 章中有过介绍：它是一个 BCC 工具，用于显示在跟踪期间未被释放的内存分配，该工具可以用来定位内存增长或泄漏。该工具默认跟踪的是内核内存分配，比如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs text"># memleak<br>Attaching to kernel allocators, Ctrl+C to quit.<br><br>[13:46:02] Top 10 stacks with outstanding allocations:<br>[...]<br>    6922240 bytes in 1690 allocations from stack<br>        __alloc_pages_nodemask+0x209 [kernel]<br>        alloc_pages_current+0x6a [kernel]<br>        __page_cache_alloc+0x81 [kernel]<br>        pagecache_get_page+0x9b [kernel]<br>        grab_cache_page_write_begin+0x26 [kernel]<br>        ext4_da_write_begin+0xcb [kernel]<br>        generic_perform_write+0xb3 [kernel]<br>        __generic_file_write_iter+0x1aa [kernel]<br>        ext4_file_write_iter+0x203 [kernel]<br>        new_sync_write+0xe7 [kernel]<br>        __vfs_write+0x29 [kernel]<br>        vfs_write+0xb1 [kernel]<br>        sys_pwrite64+0x95 [kernel]<br>        do_syscall_64+0x73 [kernel]<br>        entry_SYSCALL_64_after_hwframe+0x3d [kernel]<br><br></code></pre></td></tr></table></figure>
+<p>这里只显示了一个调用栈，显示了通过 ext4 写操作导致的分配。有关 memleak 的更多信息请查看第 7 章。</p>
+<h2 id="4-10-slabratetop">4.10 slabratetop</h2>
+<p>slabratetop 是一个 BCC 和 bpftrace 工具，通过直接跟踪 kmem_cache_alloc() 并按 slab 缓存名字显示内核 slab 分配率。这是 slabtop 的一个补充，slabtop 可以显示 slab 缓存的大小（通过 /proc/slabinfo）。比如，在一个 48-CPU 的生产实例上的输出如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text"># slabratetop<br><br>09:48:29 loadavg: 6.30 5.45 5.46 4/3377 29884<br><br>CACHE                            ALLOCS      BYTES<br>kmalloc-4096                        654    2678784<br>kmalloc-256                        2637     674816<br>filp                                392     100352<br>sock_inode_cache                     94      66176<br>TCP                                  31      63488<br>kmalloc-1024                         58      59392<br>proc_inode_cache                     69      46920<br>eventpoll_epi                       354      45312<br>sigqueue                            227      36320<br>dentry                              165      31680<br>[...]<br><br></code></pre></td></tr></table></figure>
+<p>该输出显示，在输出时间段内，kmalloc-4096 缓存分配了最多的字节。像 slabtop 一样，该工具可以用来诊断意外的内存压力。</p>
+<p>该工具通过使用 kprobes 跟踪 kmem_cache_alloc() 内核函数实现。因为该函数被调用得相对频繁，在非常繁忙的系统中，该工具的额外开销会比较明显。</p>
+<p>BCC 版本的命令行用法如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">slabratetop [options] [interval [count]]<br><br></code></pre></td></tr></table></figure>
+<p>选项有如下项目。</p>
+<ul>
+<li><strong>-c</strong>：不清空屏幕。</li>
+</ul>
+<p>bpftrace 版本仅按缓存名字计数分配，每秒打印一次带时间戳的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &lt;linux/mm.h&gt;<br>#include &lt;linux/slab.h&gt;<br>#ifdef CONFIG_SLUB<br>#include &lt;linux/slub_def.h&gt;<br>#else<br>#include &lt;linux/slab_def.h&gt;<br>#endif<br><br>kprobe:kmem_cache_alloc<br>&#123;<br>	$cachep = (struct kmem_cache *)arg0;<br>	@[str($cachep-&gt;name)] = count();<br>&#125;<br><br>interval:s:1<br>&#123;<br>	time();<br>	print(@);<br>	clear(@);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>这里需要检查内核编译选项 CONFIG_SLUB，以确保引用正确版本的 slab 分配器头文件。这段程序是本章里对内核头文件依赖最重的一个，板端能不能跑基本取决于此。</p>
+<h2 id="4-11-numamove">4.11 numamove</h2>
+<p>numamove 跟踪类型为“NUMA misplaced”的内存页面迁移。这些页面被移动到另外一个 NUMA 节点上以改进内存局部性和整体系统性能。笔者曾经在生产系统中遇到过高达 40% 的 CPU 时间都在做这种 NUMA 页面迁移的问题；这样的性能损失超过了 NUMA 页面均衡带来的好处。此工具可帮助笔者密切关注 NUMA 页面迁移，以防问题再次出现。示例输出如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># numamove.bt<br>Attaching 4 probes...<br>TIME           NUMA_migrations NUMA_migrations_ms<br>22:48:45                     0                    0<br>22:48:46                     0                    0<br>22:48:47                   308                   29<br>22:48:48                     2                    0<br>22:48:49                     0                    0<br>22:48:50                     1                    0<br>22:48:51                     1                    0<br>[...]<br></code></pre></td></tr></table></figure>
+<p>此输出在 22:48:47 捕获了 NUMA 页面迁移的爆发：308 个迁移操作，共花费了 29 毫秒。这些列显示每秒的迁移速度以及迁移所花费的时间（以毫秒为单位）。请注意，必须启用 NUMA 平衡（sysctl kernel.numa_balancing=1），此活动才能发生。</p>
+<p>numamove 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>kprobe:migrate_misplaced_page &#123; @start[tid] = nsecs; &#125;<br><br>kretprobe:migrate_misplaced_page /@start[tid]/<br>&#123;<br>	$dur = nsecs - @start[tid];<br>	@ns += $dur;<br>	@num++;<br>	delete(@start[tid]);<br>&#125;<br><br>BEGIN<br>&#123;<br>	printf(&quot;%-10s %18s %18s\n&quot;, &quot;TIME&quot;,<br>	    &quot;NUMA_migrations&quot;, &quot;NUMA_migrations_ms&quot;);<br>&#125;<br><br>interval:s:1<br>&#123;<br>	time(&quot;%H:%M:%S&quot;);<br>	printf(&quot;   %18d %18d\n&quot;, @num, @ns / 1000000);<br>	delete(@num);<br>	delete(@ns);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>该工具使用 kprobes 和 kretprobes 跟踪内核函数 migrate_misplaced_page() 的开始和结束，并使用间隔探针打印出统计信息。</p>
+<h2 id="4-12-workq">4.12 workq</h2>
+<p>workq 跟踪工作队列请求并统计延迟信息。比如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text"># workq.bt<br>Attaching 4 probes...<br>Tracing workqueue request latencies. Ctrl-C to end.<br>^C<br>[...]<br><br>@us[intel_atomic_commit_work]:<br>[1K, 2K)                 7 |<br>[2K, 4K)                 9 |<br>[4K, 8K)               132 |@@@@@<br>[8K, 16K)             1524 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[16K, 32K)            1019 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[32K, 64K)               2 |<br><br>@us[kcryptd_crypt]:<br>[2, 4)                   2 |<br>[4, 8)                4864 |@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[8, 16)              10746 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br>[16, 32)              2887 |@@@@@@@@@@@@@@@@|<br>[32, 64)               456 |@@<br>[64, 128)              250 |@<br>[128, 256)             190 |<br>[256, 512)              29 |<br>[512, 1K)               14 |<br>[1K, 2K)                 2 |<br><br></code></pre></td></tr></table></figure>
+<p>该输出显示，kcryptd_crypt() 工作队列函数被频繁调用，通常延迟在 4 到 32 微秒之间。</p>
+<p>该工具通过跟踪 workqueue:workqueue_execute_start 和 workqueue:workqueue_execute_end 跟踪点实现。</p>
+<p>workq 的源代码如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>	printf(&quot;Tracing workqueue request latencies. Ctrl-C to end.\n&quot;);<br>&#125;<br><br>tracepoint:workqueue:workqueue_execute_start<br>&#123;<br>	@start[tid] = nsecs;<br>	@wqfunc[tid] = args-&gt;function;<br>&#125;<br><br>tracepoint:workqueue:workqueue_execute_end<br>/@start[tid]/<br>&#123;<br>	$dur = (nsecs - @start[tid]) / 1000;<br>	@us[ksym(@wqfunc[tid])] = hist($dur);<br>	delete(@start[tid]);<br>	delete(@wqfunc[tid]);<br>&#125;<br><br>END<br>&#123;<br>	clear(@start);<br>	clear(@wqfunc);<br>&#125;<br><br></code></pre></td></tr></table></figure>
+<p>该工具测量从执行开始到结束的时间，并将其存为以函数名为键的直方图。</p>
+<h2 id="4-13-小任务">4.13 小任务</h2>
+<p>2009 年，Anton Blanchard 提出了添加小任务（tasklet）跟踪点的补丁，但截至目前，这些都不在内核中。小任务函数在 tasklet_init() 中初始化，可以用 kprobes 跟踪。比如，在 net/ipv4/tcp_output.c 中：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text">[...]<br>		tasklet_init(&amp;tsq-&gt;tasklet,<br>			     tcp_tasklet_func,<br>			     (unsigned long)tsq);<br>[...]<br><br></code></pre></td></tr></table></figure>
+<p>这创建了一个小任务调用 tcp_tasklet_func() 函数。可使用 BCC 版的 funclatency 跟踪它的延迟：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text"># funclatency -u tcp_tasklet_func<br>Tracing 1 functions for &quot;tcp_tasklet_func&quot;... Hit Ctrl-C to end.<br>^C<br>     usecs               : count     distribution<br>         0 -&gt; 1          : 0        |                                        |<br>         2 -&gt; 3          : 0        |                                        |<br>         4 -&gt; 7          : 3        |*                                       |<br>         8 -&gt; 15         : 10       |*****                                   |<br>        16 -&gt; 31         : 22       |***********                             |<br>        32 -&gt; 63         : 100      |**************************************************|<br>        64 -&gt; 127        : 61       |*******************************         |<br>Detaching...<br><br></code></pre></td></tr></table></figure>
+<p>可以根据需要使用 bpftrace 和 kprobes 为 tasklet 函数创建自定义工具。跟踪点缺席时，kprobe 加函数名是唯一入口，所以板端遇到没有跟踪点的子系统，套路都是同一个。</p>
+<h2 id="4-14-其他工具">4.14 其他工具</h2>
+<p>其他值得一提的内核分析工具有如下一些。</p>
+<ul>
+<li><strong>runqlat</strong>：总结 CPU 运行队列延迟。</li>
+<li><strong>syscount</strong>：按类型和过程总结系统调用。</li>
+<li><strong>hardirq</strong>：总结硬中断时间。</li>
+<li><strong>softirq</strong>：总结软中断时间。</li>
+<li><strong>xcalls</strong>：CPU 交叉调用次数。</li>
+<li><strong>vmscan</strong>：测量 VM 扫描器的缩小和回收时间。</li>
+<li><strong>vfsstat</strong>：统计常见的 VFS 操作信息。</li>
+<li><strong>cachestat</strong>：显示页面缓存统计信息。</li>
+<li><strong>biostacks</strong>：显示具有延迟的块 I/O 初始化堆栈。</li>
+<li><strong>skblife</strong>：测量 sk_buff 的寿命。</li>
+<li><strong>inject</strong>：使用 bpf_override_return() 修改内核函数以返回错误，以测试错误路径。它是一个 BCC 工具。</li>
+<li><strong>criticalstat</strong>：测量内核中的原子性临界区，显示持续时间和调用栈。默认情况下，它显示禁用 IRQ 的、持续时间超过 100 微秒的路径。这是一个 BCC 工具，由 Joel Fernandes 开发，内核编译时启用 CONFIG_DEBUG_PREEMPT 和 CONFIG_PREEMPTIRQ_EVENTS。</li>
+</ul>
+<p>内核分析通常涉及工具之外的自定义插桩，而单行程序是开始开发自定义程序的一种方式。</p>
+<h1>五、BPF 单行程序</h1>
+<p>该部分展示了 BCC 和 bpftrace 单行程序。在可能的情况下，会使用 BCC 和 bpftrace 实现相同的单行程序。</p>
+<h2 id="5-1-BCC">5.1 BCC</h2>
+<p>按进程对系统调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">syscount -P<br></code></pre></td></tr></table></figure>
+<p>按系统调用名称对系统调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">syscount<br></code></pre></td></tr></table></figure>
+<p>对以“attach”开始的内核函数调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;attach*&#x27;<br></code></pre></td></tr></table></figure>
+<p>为内核函数 vfs_read() 计时并将其总结为直方图：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funclatency vfs_read<br></code></pre></td></tr></table></figure>
+<p>对内核函数“func1”的第一个整数参数出现的频率进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">argdist -C &#x27;p::func1(int a):int:a&#x27;<br></code></pre></td></tr></table></figure>
+<p>对内核函数“func1”的返回值出现的频率进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">argdist -C &#x27;r::func1():int:$retval&#x27;<br></code></pre></td></tr></table></figure>
+<p>将第一个参数强制转换为 sk_buff，并对 len 成员出现的频率进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">argdist -C &#x27;p::func1(struct sk_buff *skb):unsigned int:skb-&gt;len&#x27;<br></code></pre></td></tr></table></figure>
+<p>以 99 Hz 对内核态调用栈采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">profile -K -F99<br></code></pre></td></tr></table></figure>
+<p>对上下文切换调用栈计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">stackcount -p 123 t:sched:sched_switch<br></code></pre></td></tr></table></figure>
+<p>BCC 这一组里，funccount、funclatency、argdist 都是建立在 kprobe 上的通用前端，换函数名就能问出“调了多少次、每次多久、参数分布如何”三个问题，写自定义工具之前先用它们过一遍。</p>
+<h2 id="5-2-bpftrace">5.2 bpftrace</h2>
+<p>按进程对系统调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:raw_syscalls:sys_enter &#123; @[pid, comm] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按系统调用探针名称对系统调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:syscalls:sys_enter_* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按系统调用函数对系统调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;tracepoint:raw_syscalls:sys_enter &#123;<br>    @[ksym(*(kaddr(&quot;sys_call_table&quot;) + args-&gt;id * 8))] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对以“attach”开始的内核函数调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:attach* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>为内核函数 vfs_read() 计时并将其总结为直方图：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;k:vfs_read &#123; @ts[tid] = nsecs; &#125; kr:vfs_read /@ts[tid]/ &#123;<br>    @ = hist(nsecs - @ts[tid]); delete(@ts[tid]); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对内核函数“func1”的第一个整数参数出现的频率进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:func1 &#123; @[arg0] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对内核函数“func1”的返回值出现的频率进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kretprobe:func1 &#123; @[retval] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>以 99 Hz 对内核态调用栈采样，不包含 idle：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;profile:hz:99 /pid/ &#123; @[kstack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>以 99Hz 对 on-CPU 内核函数采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;profile:hz:99 &#123; @[kstack(1)] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对上下文切换调用栈计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;t:sched:sched_switch &#123; @[kstack, ustack, comm] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>按内核函数对工作队列请求进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;t:workqueue:workqueue_execute_start &#123; @[ksym(args-&gt;function)] = count() &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对内核函数开始的 hrtimer 进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;t:timer:hrtimer_start &#123; @[ksym(args-&gt;function)] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<h1>六、BPF 单行程序示例</h1>
+<p>与对每个工具所做的一样，展示一些示例输出对说明单行程序很有帮助。</p>
+<h2 id="6-1-按系统调用函数对系统调用进行计数">6.1 按系统调用函数对系统调用进行计数</h2>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;tracepoint:raw_syscalls:sys_enter &#123;<br>    @[ksym(*(kaddr(&quot;sys_call_table&quot;) + args-&gt;id * 8))] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br>[...]<br>@[sys_writev]: 5214<br>@[sys_sendto]: 5515<br>@[SyS_read]: 6047<br>@[sys_epoll_wait]: 13232<br>@[sys_poll]: 15275<br>@[SyS_ioctl]: 19010<br>@[sys_futex]: 20383<br>@[SyS_write]: 26907<br>@[sys_gettid]: 27254<br>@[sys_recvmsg]: 51683<br></code></pre></td></tr></table></figure>
+<p>该输出显示，像 recvmsg 系统调用那样，sys_recvmsg() 函数在跟踪期间被调用得最多：51683 次。</p>
+<p>这个单行程序使用单个 raw_syscalls:sys_enter 跟踪点，而不是匹配所有 syscalls:sys_enter_* 跟踪点，这样初始化和终止更快。但是，raw_syscall 跟踪点仅提供系统调用的 ID 号；这个单行程序通过在内核 sys_call_table 中查找其条目将其转换为系统调用函数。表项是指针数组，所以偏移量是 ID 乘 8，解引用后得到函数地址，再用 ksym() 翻译成符号名。</p>
+<h2 id="6-2-对内核函数开始的-hrtimer-进行计数">6.2 对内核函数开始的 hrtimer 进行计数</h2>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;t:timer:hrtimer_start &#123; @[ksym(args-&gt;function)] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br><br>@[timerfd_tmrproc]: 2<br>@[sched_rt_period_timer]: 2<br>@[watchdog_timer_fn]: 8<br>@[intel_uncore_fw_release_timer]: 63<br>@[it_real_fn]: 78<br>@[perf_swevent_hrtimer]: 3521<br>@[hrtimer_wakeup]: 6156<br>@[tick_sched_timer]: 13514<br></code></pre></td></tr></table></figure>
+<p>这显示了正在使用的计时器功能；由于 perf 正在执行基于软件的 CPU 剖析，因此输出捕获到 perf_swevent_hrtimer()。笔者开发了这个单行程序，用来检查使用了哪种 CPU 剖析模式（CPU 时钟与周期事件），因为软件版本使用计时器。tick_sched_timer 的计数对应每个 tick，it_real_fn 是 setitimer 的底层实现，这两个数一出来，采样模式和进程定时器的使用情况就清楚了。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>利用BPF分析内核</div>
+      <div>http://example.com/2026/09/30/利用BPF分析内核/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月30日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/10/01/%E5%A4%9A%E7%9B%AE%E6%A0%87%E8%B7%9F%E8%B8%AA%E7%AE%97%E6%B3%95%E2%80%94%E2%80%94SORT/" title="多目标跟踪算法——SORT">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">多目标跟踪算法——SORT</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/26/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E4%B8%8D%E5%90%8C%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/" title="利用BPF分析不同编程语言">
+                        <span class="hidden-mobile">利用BPF分析不同编程语言</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

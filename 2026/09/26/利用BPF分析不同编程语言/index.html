@@ -1,0 +1,1440 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、背景知识 要理解如何对一种语言插桩，先要检查它在执行时如何转换为机器码。这通常不是语言本身的属性，而是语言具体实现的属性。Java 就是最好的例子：不能说 Java 是一门 JIT 语言，Java 只是一门编程语言；广泛使用的 OracleJDK 或 OpenJDK 提供的 JVM，运行时采用流水线方式，从解释执行再到 JIT 编译执行 Java 方法，但这是 JVM 的属性。JVM 本身还是">
+<meta property="og:type" content="article">
+<meta property="og:title" content="利用BPF分析不同编程语言">
+<meta property="og:url" content="http://example.com/2026/09/26/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E4%B8%8D%E5%90%8C%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、背景知识 要理解如何对一种语言插桩，先要检查它在执行时如何转换为机器码。这通常不是语言本身的属性，而是语言具体实现的属性。Java 就是最好的例子：不能说 Java 是一门 JIT 语言，Java 只是一门编程语言；广泛使用的 OracleJDK 或 OpenJDK 提供的 JVM，运行时采用流水线方式，从解释执行再到 JIT 编译执行 Java 方法，但这是 JVM 的属性。JVM 本身还是">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/2026/09/26/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E4%B8%8D%E5%90%8C%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/1.png">
+<meta property="article:published_time" content="2026-09-26T11:52:28.000Z">
+<meta property="article:modified_time" content="2026-12-07T01:55:57.054Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="性能优化&#x2F;调试">
+<meta property="article:tag" content="BPF">
+<meta property="article:tag" content="文件系统">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="http://example.com/2026/09/26/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E4%B8%8D%E5%90%8C%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80/1.png">
+  
+  
+  
+  <title>利用BPF分析不同编程语言 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="利用BPF分析不同编程语言"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-26 19:52" pubdate>
+          星期六, 九月 26日 2026, 7:52 晚上
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          20k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          166 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">利用BPF分析不同编程语言</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、背景知识</h1>
+<p>要理解如何对一种语言插桩，先要检查它在执行时如何转换为机器码。这通常不是语言本身的属性，而是语言具体实现的属性。Java 就是最好的例子：不能说 Java 是一门 JIT 语言，Java 只是一门编程语言；广泛使用的 OracleJDK 或 OpenJDK 提供的 JVM，运行时采用流水线方式，从解释执行再到 JIT 编译执行 Java 方法，但这是 <strong>JVM 的属性</strong>。JVM 本身还是编译过的 C++ 代码，运行着类加载、垃圾回收这些函数。在一个完全插桩的 Java 应用里，可能同时遇到三类代码：</p>
+<ul>
+<li>编译部分：C++ 写的 JVM 函数；</li>
+<li>解释执行部分：Java 方法，由解释器逐条执行字节码；</li>
+<li>JIT 编译后的部分：Java 方法，已经被编译成本地机器码。</li>
+</ul>
+<p>这三类代码的插桩方式互不相同。另外一些语言同时有编译器和解释器两套实现，用哪个实现运行，决定了该用哪套跟踪方法。</p>
+<h2 id="1-1-编译型语言">1.1 编译型语言</h2>
+<p>通常采用编译方式运行的语言有：C、C++、Golang 、Rust、Pascal、Fortran 以及 COBOL。</p>
+<p>对于编译型语言，函数被编译为机器码，保存在二进制可执行文件中，格式通常是 ELF，具备以下属性：</p>
+<ul>
+<li>对于用户态软件，符号表包含在 ELF 二进制文件中，可以把函数名、对象名与地址映射起来。这些地址在执行过程中不会变化，所以符号表可以随时从映射中读取。内核态软件不太一样，它在 <code>/proc/kallsyms</code> 中有自己的动态符号表，该表会随内核模块的加载而增长。</li>
+<li>函数的参数和返回值保存在寄存器和栈的特定偏移位置。位置通常遵循每个处理器的标准调用规范（ABI）；不过有些编译语言（比如 Golang）用了不同的调用规范，另一些（比如 V8 的内置函数）根本不用调用规范。</li>
+<li>帧指针寄存器（x86_64 架构中的 RBP）可以用来遍历调用栈，前提是编译器在函数序言（prolog）中对其做了初始化。编译器通常会把帧指针寄存器复用为通用寄存器（这在寄存器数目少的处理器上是一种性能优化手段），副作用是破坏基于帧指针的调用栈回溯。</li>
+</ul>
+<p>编译型语言一般是最容易跟踪的：用户态软件用 uprobes，内核态软件用 kprobes。书里给了一套排查顺序：</p>
+<ol>
+<li>检查是否存在符号表，用 <code>nm</code>、<code>objdump</code> 或 <code>readelf</code>。</li>
+<li>没有符号表，检查有没有调试信息包，有的话可以提供符号信息。</li>
+<li>还是没有，检查编译器和构建脚本，看符号为什么在编译过程中丢失，多半是被 <code>strip</code> 剥离了。</li>
+<li>修复方法是重新编译，不调用 <code>strip</code>。</li>
+</ol>
+<p>再检查基于帧指针的调用栈是否有效，这是目前 BPF 对用户态调用栈回溯的默认方法。如果无效，需要用开启帧指针的编译选项（比如 <code>gcc -fno-omit-frame-pointer</code>）重新编译。做不到这一点，就看其他方法：最后分支记录（LBR）、DWARF、用户态 ORC，以及 BTF。这些方法在 BPF 工具层面还需要做工作才能支持，第 2 章讨论过。</p>
+<h2 id="1-2-即时编译型语言">1.2 即时编译型语言</h2>
+<p>即时编译型（JIT）语言的例子有 Java、JavaScript、Julia、.NET 及 SmallTalk。</p>
+<p>JIT 语言把代码编译为字节码，然后在运行时阶段再编译为机器码，通常会从运行时的操作中接收反馈来指导编译器优化。它们有如下特性（只讨论用户态）</p>
+<ul>
+<li>因为函数是运行时现场编译的，所以没有提前构造的符号表。符号映射关系通常存储在 JIT 运行时的内存中，一般用于打印异常发生时的调用栈。这些映射会变化，因为运行时会重新编译，函数也会被移动位置。</li>
+<li>函数的参数和返回值可能会，也可能不会遵循标准调用规范。</li>
+<li>JIT 运行时可能会，也可能不会尊重帧指针寄存器，所以基于帧指针寄存器的调用栈回溯可能正常工作，也可能失败（这种情况下会看到调用栈结束在错误的地址上）。运行时在出错后做异常处理时，通常用自己的方式来遍历调用栈并打印。</li>
+</ul>
+<p>跟踪 JIT 方式的语言很困难：二进制可执行文件中没有符号表，符号是动态生成并放在内存里的。一些应用可以为 JIT 提供额外的符号映射（<code>/tmp/perf-PID.map</code>），然而 <strong>uprobes 不能使用这些信息</strong>，书里给了两点原因：</p>
+<ol>
+<li>编译器可能会在内存中直接移动被 uprobes 插桩过的函数，但不会通知内核。当不再需要这个插桩点时，内核需要把指令恢复为插桩前的指令，但此时会写入错误的内存地址，导致用户空间的内存破坏。</li>
+<li>uprobes 基于 inode，需要对应到一个文件位置上才能工作，而 JIT 映射可能存在于匿名的私有映射中。</li>
+</ol>
+<p>如果运行时对每个函数都提供 USDT 探针，那么对编译型函数进行跟踪是可能的，但这种方法不管探针实际启用与否，通常都会带来高额开销：它给全部函数调用都插了桩，再按函数名过滤感兴趣的函数。更有效的方式是对经过选择的动态 USDT 探针进行插桩。USDT 探针还提供了对函数参数和返回值插桩的解决方案：把它们作为探针参数。</p>
+<p>如果 BPF 的调用栈已经正常工作了，那么可以用额外提供的符号文件把函数地址转换为函数名字。对于不支持 USDT 的运行时来说，可以用这个办法获取正在运行的 JIT 函数的可见性：通过系统调用、内核事件或基于定时采样获得调用栈，观察当前正在运行的 JIT 函数。这是最容易获得 JIT 函数可见性的方式，能帮助解决许多类型的问题。</p>
+<p>当调用栈不可用时，检查运行时是否有开启帧指针的选项，或者是否可以使用 LBR。都不行的话，还有一些修复调用栈的方式，但可能需要显著的工程开发量：</p>
+<ul>
+<li>修改运行时编译器来保留帧指针；</li>
+<li>添加可以让语言自身获取调用栈的 USDT，以字符串参数的形式提供；</li>
+<li>从 BPF 向进程发送信号，让用户态的辅助函数向 BPF 可读的内存中写入调用栈。Facebook 在它的 hhvm 项目中采用了这种方式[133]。</li>
+</ul>
+<p>本章后面用 Java 做例子，讨论这些技术在实际中如何运用。</p>
+<h2 id="1-3-解释型语言">1.3 解释型语言</h2>
+<p>通常采用解释方式执行的语言包括 bash shell、Perl、Python 和 Ruby。还有一些语言把解释执行作为 JIT 编译执行之前的一个阶段，比如 Java 和 JavaScript。对这些语言分阶段分析，和只使用解释型语言的分析方式类似。</p>
+<p>解释型语言的运行时不会将程序函数编译为机器码，而是使用自身内置的子函数进行语法分析和执行。它们有如下属性：</p>
+<ul>
+<li>二进制符号表展示了解释器的内部符号，但不包含用户程序中的函数。用户函数很可能存储在一个负责对解释对象进行映射的内存表中，该表和特定的解释器实现相关。</li>
+<li>函数参数和返回值由解释器进行处理。它们通常由解释器的函数调用进行传递，并且可能和解释器的对象进行绑定，不是简单的整数类型和字符串。</li>
+</ul>
+<p>如果解释器编译时启用了帧指针，那么基于帧指针的调用栈回溯可以工作，不过它只能显示解释器的内部运作，不能体现用户程序提供的函数名上下文。解释器通常可以知晓用户程序的调用栈，这样在出现异常时能够打印调用栈，不过存储调用栈的数据结构因解释器而异。</p>
+<p>可能会有 USDT 探针来显示函数的起止位置，这时函数的名字和参数会以探针参数的形式存在。举个例子，Ruby 运行时在解释器中会内置 USDT 探针。它在提供跟踪函数调用的一种方式的同时，可能带来较大的开销：这通常意味着会对全部函数调用进行插桩，然后再通过函数名字过滤感兴趣的函数。如果该语言运行时有动态 USDT 库，可以用它来插入定制化的探针，只对感兴趣的函数插桩，而不是跟踪全部函数后再过滤。比如 <code>ruby-static-tracing</code> 包提供了对 Ruby 这个能力的支持。</p>
+<p>如果运行时没有内置的 USDT 探针，而且没有包能提供运行时 USDT 支持（比如 libstapsdt/libusdt），那么可以使用 uprobes 对解释器的函数进行跟踪，这样就能得到函数名和参数这样的细节。它们可能被以解释器对象的形式存储，并且需要对 struct 结构成员进行分析。</p>
+<p>在解释器内存中读取调用栈信息是极其困难的。一种成本较高但可以操作的方式是：使用 BPF 跟踪每个函数调用的入口和出口，然后在 BPF 内存中为每个线程构建一个人工的栈，这样在需要时可以读取。和 JIT 方式编译的语言类似，有其他方式可以添加调用栈支持，包括通过定制化的 USDT 探针以及运行时自己的方法来获取一个调用栈（就像 Ruby 的内置 <code>caller</code> 变量，或者一个 exception 方法等），或者通过 BPF 发信号到用户空间辅助函数。</p>
+<h2 id="1-4-BPF-的分析能力">1.4 BPF 的分析能力</h2>
+<p>使用 BPF 对一种语言进行跟踪所需要的能力，包括可回答以下问题：</p>
+<ul>
+<li>什么函数被调用？</li>
+<li>函数的参数是什么？</li>
+<li>函数的返回值是什么？有错误吗？</li>
+<li>引发了某个事件的什么代码路径（调用栈）？</li>
+<li>函数运行的时长是多久？可以用直方图表示吗？</li>
+</ul>
+<p>这些问题中哪些可以用 BPF 回答，取决于语言的具体实现。许多语言实现有定制的调试器，可以很容易地回答前 4 个问题，所以可能会想为什么还需要 BPF。一个主要原因是，<strong>我们可以用一个工具对软件栈的多重层次同时进行跟踪</strong>。不是单单在内核上下文中检查磁盘 I/O 或者缺页中断，而是可以和用户态的代码栈一起跟踪，而且带着应用的上下文：哪些用户请求导致了多少磁盘 I/O 或多少缺页中断，如此种种。在很多场景中，内核事件可以确认和量化一个问题，但如何修复要靠用户态的代码。</p>
+<p>对一些语言（比如 Java），展示哪些调用栈导致了一个事件发生，比跟踪它的函数/方法调用要容易。和 BPF 可以进行插桩的众多内核事件一起，调用栈可以做很多事情：</p>
+<ul>
+<li>看到哪些应用程序代码路径导致了磁盘 I/O、缺页中断，以及其他资源使用情况；</li>
+<li>看到哪些代码路径导致线程阻塞进而被调度离开 CPU；</li>
+<li>使用基于时间的采样对 CPU 进行剖析，生成 CPU 火焰图。</li>
+</ul>
+<h2 id="1-5-分析策略">1.5 分析策略</h2>
+<ol>
+<li>了解语言是如何执行的。对于使用该语言运行的软件，它是编译为二进制文件，还是在运行时即时编译，还是解释执行，还是混合了以上方式？这会指导下面要走的路径。</li>
+<li>浏览本章提供的工具和单行程序，理解对于每种语言类型可以做的事情。</li>
+<li>在互联网上搜索 “[e]BPF language”、“BCC language”、“bpftrace language”，看是否存在已知的工具和如何使用 BPF 对语言进行分析。</li>
+<li>检查该语言是否有 USDT 探针，看它们是否在发行的二进制版本中被激活（或者需要重新编译以激活）。这些是稳定的接口，应更多地使用它们。如果该语言尚不存在 USDT 探针，可考虑添加一些，大多数语言都是开源的。</li>
+<li>写一个样例程序来进行插桩。调用一个有确定名字和确定延迟的函数一定次数（使用 <code>sleep</code>），这样就可以通过检查这些工具是否能识别这些已知的量，来检查它们是否能正常工作。</li>
+<li>对于用户态的软件，使用 uprobes 对语言的执行过程进行监控；对于内核态软件，使用 kprobes。</li>
+</ol>
+<p>后面以三种语言为例讨论：编译方式的 C、JIT 编译方式的 Java，还有解释方式的 bash。</p>
+<h2 id="1-6-BPF-工具">1.6 BPF 工具</h2>
+<p><img src="1.png" srcset="/img/loading.gif" lazyload alt></p>
+<p>这些工具覆盖了 C、Java 和 bash。左列是跨语言通用的：<code>trace</code>、<code>argdist</code>、<code>funccount</code>、<code>stackcount</code>、<code>profile</code> 和 <code>bpftrace</code>；右列是挂在不同层上的语言专用工具：bash 的两个脚本挂在应用程序层，Java 的统计、调用、代码流、GC、对象分配工具挂在运行时/系统库层，<code>javathreads</code> 挂在系统调用接口，<code>jnistacks</code> 读内核上下文中的用户栈，<code>offcputime</code> 挂在调度器上统计阻塞时间。</p>
+<h1>二、C</h1>
+<p>C 语言是最容易进行跟踪的语言。</p>
+<p>对于内核态的 C 程序，内核有自己的符号表，而且大部分发行版都会在编译内核时开启帧指针（<code>CONFIG_FRAME_POINTER=y</code>）。这使得用 kprobes 跟踪内核函数很直接：函数能够被看到和跟踪，参数遵循处理器 ABI 规范，可以顺利得到调用栈。至少大多数函数可以被看到和跟踪，例外包括内联函数，以及那些在内核中被标记为插桩不安全的函数（<code>notrace</code>、<code>__always_inline</code> 等）。</p>
+<p>对于用户态的 C 程序，如果在编译时没有清除符号表，而且保留了帧指针，那么采用 uprobes 进行跟踪也是很直接的：函数能够被看到和跟踪，参数遵循处理器 ABI 规范，可以顺利得到调用栈。但不幸的是，多数二进制文件会清除符号表，而且编译器也不使用帧指针，这意味着需要对它们重新编译，或者找到其他方式来读取符号和调用栈。</p>
+<p>USDT 探针可以用在 C 程序中做静态插桩。有些 C 库，包括 libc，默认会提供 USDT 探针。</p>
+<p>本节讨论 C 语言的函数符号、调用栈、函数跟踪、函数偏移量跟踪、USDT 探针以及单行程序。下表列出了用来对 C 代码进行插桩的工具，它们已经在其他章节介绍过。</p>
+<p><strong>C 相关工具</strong></p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>来源</th>
+<th>目标</th>
+<th>描述</th>
+<th>章节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>funccount</td>
+<td>BCC</td>
+<td>函数</td>
+<td>对函数调用计数</td>
+<td>4</td>
+</tr>
+<tr>
+<td>stackcount</td>
+<td>BCC</td>
+<td>调用栈</td>
+<td>对导致某个事件发生的本地调用栈进行计数</td>
+<td>4</td>
+</tr>
+<tr>
+<td>trace</td>
+<td>BCC</td>
+<td>函数</td>
+<td>打印详细的函数调用和返回值</td>
+<td>4</td>
+</tr>
+<tr>
+<td>argdist</td>
+<td>BCC</td>
+<td>函数</td>
+<td>摘要统计函数参数和返回值</td>
+<td>4</td>
+</tr>
+<tr>
+<td>bpftrace</td>
+<td>BT</td>
+<td>All</td>
+<td>自定义函数和调用栈插桩</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>C++ 跟踪和 C 类似，后面会简要介绍。</p>
+<h2 id="2-1-C-函数符号">2.1 C 函数符号</h2>
+<p>可以从 ELF 符号表中得到函数符号。<code>readelf</code> 可以检查符号是否存在。举例来说，下面是微基准测试程序的符号：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs text">$ readelf -s bench1<br><br>Symbol table &#x27;.dynsym&#x27; contains 10 entries:<br>   Num:    Value          Size Type    Bind   Vis      Ndx Name<br>     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND<br>     1: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_deregisterTMCloneTab<br>     2: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND puts@GLIBC_2.2.5 <br>     3: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __libc_start_main@GLIBC...<br>     4: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __gmon_start__<br>     5: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND malloc@GLIBC_2.2.5 <br>     6: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND atoi@GLIBC_2.2.5 <br>     7: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND exit@GLIBC_2.2.5 <br>     8: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_registerTMCloneTable<br>     9: 0000000000000000     0 FUNC    WEAK   DEFAULT  UND __cxa_finalize@GLIBC_2....<br><br>Symbol table &#x27;.symtab&#x27; contains 66 entries:<br>   Num:    Value          Size Type    Bind   Vis      Ndx Name<br>     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND<br>     1: 0000000000000238     0 SECTION LOCAL  DEFAULT    1<br>     2: 0000000000000254     0 SECTION LOCAL  DEFAULT    2<br>     3: 0000000000000274     0 SECTION LOCAL  DEFAULT    3<br>     4: 0000000000000298     0 SECTION LOCAL  DEFAULT    4<br>  [...]<br>    61: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND exit@GLIBC_2.2.5<br>    62: 0000000000201010     0 OBJECT  GLOBAL HIDDEN    23 __TMC_END__<br>    63: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_registerTMCloneTable<br>    64: 0000000000000000     0 FUNC    WEAK   DEFAULT  UND __cxa_finalize@GLIBC_2.2<br>    65: 0000000000000590     0 FUNC    GLOBAL DEFAULT   11 _init<br></code></pre></td></tr></table></figure>
+<p>符号表 <code>.symtab</code> 中有几十项内容（这里截取了部分）。还有一个额外的符号表用于动态链接：<code>.dynsym</code>，这里面有 6 个符号函数（<code>puts</code>、<code>__libc_start_main</code>、<code>malloc</code>、<code>atoi</code>、<code>exit</code>、<code>__cxa_finalize</code>）。</p>
+<p>现在看看二进制文件在使用 <code>strip</code> 清除符号表之后会变成什么样，很多软件包都会经过类似处理：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs text">$ readelf -s bench1<br><br>Symbol table &#x27;.dynsym&#x27; contains 10 entries:<br>   Num:    Value          Size Type    Bind   Vis      Ndx Name<br>     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND<br>     1: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_deregisterTMCloneTab<br>     2: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND puts@GLIBC_2.2.5 <br>     3: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __libc_start_main@GLIBC...<br>     4: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __gmon_start__<br>     5: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND malloc@GLIBC_2.2.5 <br>     6: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND atoi@GLIBC_2.2.5 <br>     7: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND exit@GLIBC_2.2.5 <br>     8: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_registerTMCloneTable<br>     9: 0000000000000000     0 FUNC    WEAK   DEFAULT  UND __cxa_finalize@GLIBC_2....<br></code></pre></td></tr></table></figure>
+<p><code>strip</code> 移除了 <code>.symtab</code> 符号表，但保留了 <code>.dynsym</code> 符号表。<code>.dynsym</code> 包含了调用到的外部符号，而 <code>.symtab</code> 包含了相同的内容，以及应用的本地符号。不使用 <code>.symtab</code> 的话，二进制文件中仍然会有一些库函数调用的符号，但可能大部分受人感兴趣的函数符号都会丢失。</p>
+<p>静态编译的程序，进行 strip 操作后可能会丢失全部符号信息，因为它们所在的 <code>.symtab</code> 表整个被清除了。</p>
+<p>至少有两种办法可以修复这个问题：</p>
+<ul>
+<li>在软件构建过程中移除与 <code>strip</code> 相关的动作，并且重新编译。</li>
+<li>使用其他的符号源：如 DWARF 调试信息或者 BTF。</li>
+</ul>
+<p>软件包的调试信息有时会以带着 <code>-dbg</code>、<code>-dbgsym</code> 或者 <code>-debuginfo</code> 扩展名的包的形式存在。perf、BCC 和 bpftrace 都支持它们。</p>
+<h3 id="2-1-1-调试信息">2.1.1 调试信息</h3>
+<p>调试信息（Debuginfo）文件可能和二进制文件的名字一样，只是带有 <code>.debuginfo</code> 扩展名，或者以 build ID 校验和作为文件名，存放在 <code>/usr/lib/debug/.build-id</code> 或者一个用户自定义的位置。对于后者，build ID 存放在二进制文件的 ELF notes 区中，可以使用 <code>readelf -n</code> 进行查看。</p>
+<p>举个例子，下面的系统安装了 <code>openjdk-11-jre</code> 和 <code>openjdk-11-dbg</code> 包，分别提供了 <code>libjvm.so</code> 和 <code>libjvm.debuginfo</code>。下面分别统计了每个包中符号的个数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">$ readelf -s /usr/lib/jvm/.../libjvm.so | wc -l<br>456<br>$ readelf -s /usr/lib/jvm/.../libjvm.debuginfo | wc -l<br>52299<br></code></pre></td></tr></table></figure>
+<p>清除过符号的版本有 456 个符号，而调试信息版本有 52 299 个符号。</p>
+<h3 id="2-1-2-轻量级调试信息">2.1.2 轻量级调试信息</h3>
+<p>看起来安装调试信息文件很值得做，但这里有一个文件大小开销的问题：debuginfo 文件有 222 MB，而 <code>libjvm.so</code> 只有 17 MB。其中大部分内容并非符号信息，而是其他的调试信息段。符号信息段的大小可以使用 <code>readelf</code> 查看：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text">$ readelf -S libjvm.debuginfo<br>There are 39 section headers, starting at offset 0xdd40468:<br><br>Section Headers:<br>  [Nr] Name              Type            Address          Off<br>       Size              EntSize         Flags  Link  Info  Align<br>  [...]<br>  [36] .symtab           SYMTAB          0000000000000000 0da07530<br>       00000000001326c0  0000000000000018          37  51845     8<br>  [...]<br></code></pre></td></tr></table></figure>
+<p>这里显示 <code>.symtab</code> 的大小只有 1.2 MB。作为对比，提供 <code>libjvm.so</code> 的 openjdk 包大小为 175 MB。</p>
+<p>如果完整调试信息的大小是一个问题，可以尝试对 debuginfo 文件进行剥离。下面的命令使用 <code>objcopy</code> 对调试信息文件的其他区域（从 <code>.debug</code> 开始）进行剥离，以制作一个轻量级的调试信息文件。它可以用来替换包含符号的调试信息，或者可以通过 <code>eu-unstrip</code> 将它重新合并到二进制文件中：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">$ objcopy -R .debug_\* libjvm.debuginfo libjvm.symtab<br>$ eu-unstrip -o libjvm.new.so libjvm.so libjvm.symtab<br>$ ls -lh libjvm.orig.so libjvm.debuginfo libjvm.symtab libjvm.new.so<br>-rwxr-xr-x 1 root root 222M Nov 13 04:53 libjvm.debuginfo*<br>-rwxr-xr-x 1 root root  20M Feb 16 19:02 libjvm.new.so*<br>-rw-r--r-- 1 root root  17M Nov 13 04:53 libjvm.so<br>-rwxr-xr-x 1 root root 3.3M Feb 16 19:00 libjvm.symtab*<br>$ readelf -s libjvm.new.so | wc -l<br>52748<br></code></pre></td></tr></table></figure>
+<p>新生成的 <code>libjvm.new.so</code> 只有 20 MB 大小，而且包含了全部的符号。不过注意这属于作者为本书所做的一个概念验证，尚未经过生产环境的验证。</p>
+<h3 id="2-1-3-BTF">2.1.3 BTF</h3>
+<p>未来，BPF Type Format（BTF）可以提供另外一种轻量级的调试信息来源，而且它是专门设计供 BPF 使用的。就目前来说，BTF 还只支持内核，开发用户态版本的工作尚未开始。</p>
+<h3 id="2-1-4-使用-bpftrace">2.1.4 使用 bpftrace</h3>
+<p>除了使用 <code>readelf</code>，bpftrace 还可以从二进制程序中列举符号，来显示哪些符号可以通过 uprobes 进行插桩：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -l &#x27;uprobe:/bin/bash&#x27;<br>uprobe:/bin/bash:rl_old_menu_complete<br>uprobe:/bin/bash:maybe_make_export_env<br>uprobe:/bin/bash:initialize_shell_builtins<br>uprobe:/bin/bash:extglob_pattern_p<br>uprobe:/bin/bash:dispose_cond_node<br>[...]<br></code></pre></td></tr></table></figure>
+<p>这里也支持使用通配符：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -l &#x27;uprobe:/bin/bash:read*&#x27;<br>uprobe:/bin/bash:reader_loop<br>uprobe:/bin/bash:read_octal<br>uprobe:/bin/bash:readline_internal_char<br>uprobe:/bin/bash:readonly_builtin<br>uprobe:/bin/bash:read_tty_modified<br>[...]<br></code></pre></td></tr></table></figure>
+<p>12.2.3 节会举一个例子，对其中一个函数进行插桩。</p>
+<h2 id="2-2-C-调用栈">2.2 C 调用栈</h2>
+<p>BPF 目前支持基于帧指针的调用栈。为了使用这项技术，需要在编译时开启使用帧指针。对于 gcc 编译器，这个选项是 <code>-fno-omit-frame-pointer</code>。未来 BPF 可能也会支持其他形式的调用栈技术。</p>
+<p>因为 BPF 是可编程的，所以在原生的支持被添加之前，作者已经可以使用纯 BPF 来写一个帧指针的调用栈跟踪器[134]。Alexei Starovoitov 为此增加了一个新的映射表类型 <code>BPF_MAP_TYPE_STACK_TRACE</code> 和一个辅助函数 <code>bpf_get_stackid()</code>。辅助函数返回一个调用栈的唯一 ID，而映射表中则存放了调用栈的具体内容。这可以减少存储调用栈所需的空间，因为重复的调用栈可以复用 ID 和存储空间。</p>
+<p>对于 bpftrace 来说，用户态和内核态的调用栈可以分别通过内置变量 <code>ustack</code> 和 <code>kstack</code> 得到。这里有一个跟踪 bash shell 的例子，它是一个比较大的 C 程序，会打印出对文件描述符 0（STDIN）进行读取的调用栈：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;t:syscalls:sys_enter_read /comm == &quot;bash&quot; &amp;&amp;<br>    args-&gt;fd == 0/ &#123; @[ustack] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br><br>@[<br>    read+16<br>    0x6c63004344006d<br>]: 7<br></code></pre></td></tr></table></figure>
+<p>这个调用栈实际上是残缺的：在 <code>read()</code> 函数之后是一个十六进制数，看起来它不像是一个地址。（可以使用 <code>pmap</code> 来检查一个 PID 的地址空间映射，看它是否在区间中；在本例中，它并没有在其中。）</p>
+<p>现在看一下经过 <code>-fno-omit-frame-pointer</code> 进行重新编译的 bash：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;t:syscalls:sys_enter_read /comm == &quot;bash&quot; &amp;&amp;<br>    args-&gt;fd == 0/ &#123; @[ustack] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br><br>@[<br>    read+16<br>    rl_read_key+307<br>    readline_internal_char+155<br>    readline_internal_charloop+22<br>    readline_internal+23<br>    readline+91<br>    yy_readline_get+142<br>    yy_readline_get+412<br>    yy_getc+13<br>    shell_getc+464<br>    read_token+250<br>    yylex+184<br>    yyparse+776<br>    parse_command+122<br>    read_command+203<br>    reader_loop+377<br>    main+2355<br>    __libc_start_main+240<br>    0x9ade258d4c544155<br>]: 30<br></code></pre></td></tr></table></figure>
+<p>此时调用栈可见了。它以从根到叶子的自顶向下的方式打印，换一种说法，自顶向下也是子进程→父进程→祖父进程的顺序。</p>
+<p>这个例子显示了 shell 使用 <code>readline()</code> 函数从 STDIN 中读取输入，<code>readline()</code> 函数在调用栈中的 <code>read_command()</code> 代码路径下。这就是 bash 读取输入的过程。</p>
+<p>调用栈的底部是另外一个有问题的地址，它在 <code>__libc_start_main</code> 之后。这里的问题是，调用栈目前回溯到了系统库 libc，而 libc 没有使用帧指针编译。第 2 章中有关于 BPF 调用栈回溯和未来工作的相关内容。</p>
+<h2 id="2-3-C-函数跟踪">2.3 C 函数跟踪</h2>
+<p>对于内核态/用户态的函数可以分别使用 kprobes/kretprobes 和 uprobes/uretprobes 来进行跟踪。</p>
+<p>作为本节的一个例子，下面对 <code>readline()</code> 函数进行跟踪，该函数通常会被包含在 bash shell 中。由于这是一个用户态软件，可以使用 uprobes 对它进行跟踪。函数的原型如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">char</span> * <span class="hljs-title function_">readline</span><span class="hljs-params">(<span class="hljs-type">char</span> *prompt)</span><br></code></pre></td></tr></table></figure>
+<p>它有一个字符串类型的参数 <code>prompt</code>，返回值也是字符串。使用 uprobe 对参数 <code>prompt</code> 进行跟踪，这可以通过内置的 <code>arg0</code> 变量实现：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;uprobe:/bin/bash:readline &#123; printf(&quot;readline: %s\n&quot;, str(arg0)); &#125;&#x27;<br>Attaching 1 probe...<br>readline: bgregg:~/Build/bpftrace/tools&gt;<br>readline: bgregg:~/Build/bpftrace/tools&gt;<br></code></pre></td></tr></table></figure>
+<p>这显示了 shell 在另一个窗口中打印出的输入提示：<code>prompt($PS1)</code>。</p>
+<p>现在使用 uretprobe 对返回值进行跟踪，以字符串形式进行展示：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;uretprobe:/bin/bash:readline &#123; printf(&quot;readline: %s\n&quot;,<br>    str(retval)); &#125;&#x27;<br>Attaching 1 probe...<br>readline: date<br>readline: echo hello reader<br></code></pre></td></tr></table></figure>
+<p>这显示了作者在另一个窗口中的输入内容。</p>
+<p>除了主程序二进制文件外，共享库也可以通过将探针中的 <code>/bin/bash</code> 路径替换为库所在路径来进行跟踪。一些 Linux 发行版[^5]在编译 bash 时调用了 libreadline 中的 <code>readline()</code> 函数，上面的单行程序就会失败，原因是 <code>readline()</code> 的符号没有在 <code>/bin/bash</code> 下。可以使用 libreadline 的路径来对其进行跟踪：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;uretprobe:/usr/lib/libreadline.so.8:readline &#123;<br>    printf(&quot;readline: %s\n&quot;, str(retval)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<h2 id="2-4-C-函数偏移量跟踪">2.4 C 函数偏移量跟踪</h2>
+<p>有时可能需要对一个函数内部的某个偏移地址进行跟踪，而非仅跟踪函数的起止位置。一方面可以对函数的代码流有更高的可见性，另外可以查看寄存器的值，这样就能跟踪到本地变量的内容。</p>
+<p>uprobes 和 kprobes 支持对函数的任意偏移量进行跟踪，BCC 的 Python API 中的 <code>attach_uprobe()</code> 和 <code>attach_kprobe()</code> 也支持这种跟踪。然而，这项能力还没有在 BCC 的 <code>trace</code> 和 <code>funccount</code> 等工具中展示出来，bpftrace 也还不支持。添加这些工具应该不难，难点在于如何确保其安全。uprobes 不对指令的边界对齐进行检查，所以一旦跟踪了错的地址（比如多个字节指令的中间位置）就会损坏目标程序的指令，导致它以无法预料的方式失败。其他的跟踪器，如 perf，使用调试信息来对指令边界对齐进行检查。</p>
+<h2 id="2-5-C-USDT">2.5 C USDT</h2>
+<p>可以在 C 程序中添加 USDT 探针来提供静态插桩，这是跟踪工具可以使用的稳定的 API。有些程序和库已经提供了 USDT 探针，比如，使用 bpftrace 列出 libc USDT 探针：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -l &#x27;usdt:/lib/x86_64-linux-gnu/libc-2.27.so&#x27;<br>usdt:/lib/x86_64-linux-gnu/libc-2.27.so:libc:setjmp<br>usdt:/lib/x86_64-linux-gnu/libc-2.27.so:libc:longjmp<br>usdt:/lib/x86_64-linux-gnu/libc-2.27.so:libc:longjmp_target<br>usdt:/lib/x86_64-linux-gnu/libc-2.27.so:libc:memory_mallopt_arena_max<br>usdt:/lib/x86_64-linux-gnu/libc-2.27.so:libc:memory_mallopt_arena_test<br>usdt:/lib/x86_64-linux-gnu/libc-2.27.so:libc:memory_tunable_tcache_max_bytes<br>[...]<br></code></pre></td></tr></table></figure>
+<p>有几个不同的库提供了 USDT 插桩支持，包括 <code>systemtap-sdt-dev</code> 和 Facebook 的 Folly。在第 2 章中可以找到如何对 C 程序添加 USDT 支持的例子。</p>
+<h2 id="2-6-C-单行程序">2.6 C 单行程序</h2>
+<p>本节展示了一些 BCC 和 bpftrace 单行程序。通常情况下，同一个单行程序会分别用 BCC 和 bpftrace 实现。</p>
+<h3 id="2-6-1-BCC">2.6.1 BCC</h3>
+<p>对以 “attach” 开头的内核函数调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;attach*&#x27;<br></code></pre></td></tr></table></figure>
+<p>对某个二进制（如 <code>/bin/bash</code>）文件中以 a 开头的函数调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;/bin/bash:a*&#x27;<br></code></pre></td></tr></table></figure>
+<p>对某个库（如 <code>libc.so.6</code>）文件中以 a 开头的函数调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;/lib/x86_64-linux-gnu/libc.so.6:a*&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪某个函数和它的参数（比如 bash 的 <code>readline()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">trace &#x27;/bin/bash:readline &quot;%s&quot;, arg1&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪某个库函数和它的参数（比如 libc 的 <code>fopen()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">trace &#x27;/lib/x86_64-linux-gnu/libc.so.6:fopen &quot;%s&quot;, arg1&#x27;<br></code></pre></td></tr></table></figure>
+<p>对某个库函数的返回值进行统计（比如 libc 的 <code>fopen()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">argdist -C &#x27;r:/lib/x86_64-linux-gnu/libc.so.6:fopen():int:$retval&#x27;<br></code></pre></td></tr></table></figure>
+<p>对某个用户态函数调用栈进行计数（比如 bash 的 <code>readline()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">stackcount -U &#x27;/bin/bash:readline&#x27;<br></code></pre></td></tr></table></figure>
+<p>以 49 Hz 的频率对用户态调用栈进行采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">profile -U -F 49<br></code></pre></td></tr></table></figure>
+<h3 id="2-6-2-bpftrace">2.6.2 bpftrace</h3>
+<p>对以 “attach” 开头的内核函数调用进行计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;kprobe:attach* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对某个二进制（如 <code>/bin/bash</code>）文件中以 a 开头的函数调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;uprobe:/bin/bash:a* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对某个库（如 <code>libc.so.6</code>）文件中以 a 开头的函数调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;u:/lib/x86_64-linux-gnu/libc.so.6:a* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪某个函数和它的参数（比如 bash 的 <code>readline()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;u:/bin/bash:readline &#123; printf(&quot;prompt: %s\n&quot;, str(arg0)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪某个函数和它的返回值（比如 bash 的 <code>readline()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;ur:/bin/bash:readline &#123; printf(&quot;read: %s\n&quot;, str(retval)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪某个库函数和它的参数（比如 libc 的 <code>fopen()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;u:/lib/x86_64-linux-gnu/libc.so.6:fopen &#123; printf(&quot;opening:<br>    %s\n&quot;,str(arg0)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对某个库函数的返回值进行统计（比如 libc 的 <code>fopen()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;ur:/lib/x86_64-linux-gnu/libc.so.6:fopen &#123; @[retval] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对某个用户态函数调用栈进行计数（比如 bash 的 <code>readline()</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;u:/bin/bash:readline &#123; @[ustack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>以 49 Hz 的频率对用户态调用栈进行采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;profile:hz:49 &#123; @[ustack] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<h1>三、Java</h1>
+<p>Java 是本章里最难跟踪的一类目标。JVM 先把 Java 方法编译成字节码，由解释器逐条执行；某个方法的执行频率超过阈值（<code>-XX:CompileThreshold</code>）后，字节码被即时编译（JIT）成本地指令。JVM 还会根据运行时的剖析结果重新编译方法，<strong>重新编译会把方法在内存中挪位置</strong>。JVM 自身是 C++ 写的库，负责编译、线程管理、垃圾回收，HotSpot 是最广为人知的实现，最早由 Sun 开发。</p>
+<p>libjvm 这个 C++ 组件可以像 C 程序一样插桩，JVM 里还内置了大量 USDT 探针，跟踪 JVM 核心相对容易。真正麻烦的是 Java 方法：符号在运行时生成、地址会变、参数不是简单的 C 类型。本节先讲 libjvm 的 C++ 跟踪，再依次处理线程名字、方法符号、调用栈、USDT 探针，最后是单行程序。</p>
+<p>本章的例子用开源 Java 游戏 freecol，不用 Netflix 生产服务器的输出：生产代码要打大量马赛克，例子没法看。freecol 足够复杂，对性能也敏感，和 Netflix 的生产代码有一定相似性。作者在 SCaLe 2019 会议上还用它分析过 Minecraft，复杂度和 freecol、Netflix 产品接近，但闭源，不适合放进书里。</p>
+<h2 id="3-1-跟踪-libjvm">3.1 跟踪 libjvm</h2>
+<p>libjvm 里有数以千计的函数，运行 Java 线程、加载类、编译方法、分配内存、垃圾回收都靠它们。先用 BCC 的 <code>funccount</code> 统计所有 JNI（Java Native Interface）函数的调用次数，bpftrace 也能做同样的事：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount &#x27;/usr/lib/jvm/java-11-openjdk-amd64/lib/server/libjvm.so:jni_*&#x27;<br>Tracing 235 functions for &quot;/usr/lib/jvm/java-11-openjdk-amd64/lib/server/libjvm.so:jni_*&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                 COUNT<br>jni_GetObjectClass                       1<br>jni_SetLongArrayRegion                   2<br>jni_GetEnv                              15<br>jni_SetLongField                        42<br>jni_NewWeakGlobalRef                    84<br>jni_FindClass                          168<br>jni_GetMethodID                        168<br>jni_NewObject                          168<br>jni_GetObjectField                     168<br>jni_ExceptionOccurred                  719<br>jni_CallStaticVoidMethod              1144<br>jni_ExceptionCheck                    1186<br>jni_ReleasePrimitiveArrayCritical     3787<br>jni_GetPrimitiveArrayCritical         3787<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>匹配到 235 个函数，调用最频繁的是 <code>jni_GetPrimitiveArrayCritical()</code> 和 <code>jni_ReleasePrimitiveArrayCritical()</code>，各 3787 次。这一对函数通常成对出现，拿住数组的临界区再释放。输出里的 libjvm 路径做了换行，不然一行放不下。</p>
+<h3 id="3-1-1-libjvm-符号">3.1.1 libjvm 符号</h3>
+<p>JDK 自带的 <a target="_blank" rel="noopener" href="http://libjvm.so">libjvm.so</a> 一般已经被 strip 过，本地符号表不在，直接挂 <code>jni_*</code> 探针会失败。用 <code>file</code> 看：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">$ file /usr/lib/jvm/java-11-openjdk-amd64/lib/server/libjvm.orig.so<br>/usr/lib/jvm/java-11-openjdk-amd64/lib/server/libjvm.orig.so: ELF 64-bit LSB shared object, x86-64, version 1 (GNU/Linux), dynamically linked, BuildID[sha1]=f304ff36e44ce8a68a377cb07ed045f97aee4c2f, stripped<br></code></pre></td></tr></table></figure>
+<p>结尾的 <code>stripped</code> 说明符号没了。四条路：</p>
+<ul>
+<li>从源码编译 libjvm，不跑 <code>strip</code>；</li>
+<li>装 JDK 的调试信息包（debuginfo），BCC 和 bpftrace 都能读；</li>
+<li>装调试信息包后用 <code>eu-unstrip</code> 把符号加回 <a target="_blank" rel="noopener" href="http://libjvm.so">libjvm.so</a>，做法和 12.2.1 节“调试信息”一样；</li>
+<li>有 BTF 就用 BTF。</li>
+</ul>
+<h2 id="3-2-jnistacks">3.2 jnistacks</h2>
+<p><code>jnistacks</code> 是本书附带的 libjvm 示例工具，跟踪 <code>jni_NewObject()</code> 及所有以 <code>jni_NewObject</code> 开头的函数，对用户态调用栈计数，用来看是哪些 Java 代码路径在创建 JNI 对象。输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace --unsafe jnistacks.bt<br>Tracing jni_NewObject* calls... Ctrl-C to end.<br>^C<br>Running /usr/local/bin/jmaps to create Java symbol files in /tmp...<br>Fetching maps for all java processes...<br>Mapping PID 25522 (user bgreg):<br>wc:   8350  26012 518729 /tmp/perf-25522.map<br>[...]<br>@[<br>    jni_NewObject+0<br>    Lsun/awt/X11GraphicsConfig;::pGetBounds+171<br>    Ljava/awt/MouseInfo;::getPointerInfo+2048<br>    Lnet/sf/freecol/client/gui/plaf/FreeColButtonUI;::paint+1648<br>    Ljavax/swing/plaf/metal/MetalButtonUI;::update+232<br>    Ljavax/swing/JComponent;::paintComponent+672<br>    Ljavax/swing/JComponent;::paint+2208<br>    Ljavax/swing/JComponent;::paintChildren+1196<br>    Ljavax/swing/JComponent;::paint+2256<br>    Ljavax/swing/JComponent;::paintChildren+1196<br>    Ljavax/swing/JComponent;::paint+2256<br>    Ljavax/swing/JLayeredPane;::paint+2356<br>    Ljavax/swing/JComponent;::paintChildren+1196<br>    Ljavax/swing/JComponent;::paint+2256<br>    Ljavax/swing/JComponent;::paintToOffscreen+836<br>    Ljavax/swing/BufferStrategyPaintManager;::paint+3244<br>    Ljavax/swing/RepaintManager;::paint+1260<br>    Interpreter+5955<br>    Ljavax/swing/JComponent;::paintImmediately+3564<br>    Ljavax/swing/RepaintManager$4;::run+1684<br>    Ljavax/swing/RepaintManager$4;::run+132<br>    call_stub+138<br>    JavaCalls::call_helper(JavaValue*, methodHandle const&amp;, JavaCallArguments*, Th...<br>    JVM_DoPrivileged+1600<br>]: 232<br></code></pre></td></tr></table></figure>
+<p>栈从下往上是调用路径，从上往下是函数的族谱。这个栈起源于事件队列（<code>EventQueue</code>），一路调到 <code>paint</code>，最后 <code>sun.awt.X11GraphicsConfig::pGetBounds()</code> 发起 JNI 调用——它要调 X11 图形库。</p>
+<p>栈里能看到 <code>Interpreter()</code> 帧，说明有些方法执行次数还没到编译阈值，仍在解释器里跑。读这个栈有点费劲，因为 Java 符号全是类名，bpftrace 不做翻译，<code>c++filt</code> 也不认这个版本的 Java 类。比如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">Ljavax/swing/RepaintManager;::prePaintDirtyRegions+1556<br></code></pre></td></tr></table></figure>
+<p>实际应该是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">javax.swing.RepaintManager::prePaintDirtyRegions()+1556<br></code></pre></td></tr></table></figure>
+<p><code>L</code> 是类型前缀，<code>;</code> 是名字结束符，斜杠应该换成点。BPF 工具暂时没做这层翻译，只能自己脑内转换。</p>
+<p><a target="_blank" rel="noopener" href="http://jnistacks.bt">jnistacks.bt</a> 的源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing jni_NewObject* calls... Ctrl-C to end.\n&quot;);<br>&#125;<br><br>uprobe:/usr/lib/jvm/java-11-openjdk-amd64/lib/server/libjvm.so:jni_NewObject*<br>&#123;<br>    @[ustack] = count();<br>&#125;<br><br>END<br>&#123;<br>    $jmaps = &quot;/usr/local/bin/jmaps&quot;;<br>    printf(&quot;\nRunning %s to create Java symbol files in /tmp...\n&quot;, $jmaps);<br>    system(&quot;%s&quot;, $jmaps);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>uprobe 挂在 <a target="_blank" rel="noopener" href="http://libjvm.so">libjvm.so</a> 里所有以 <code>jni_NewObject*</code> 开头的函数上，对用户态调用栈计数。END 段调外部程序 jmaps 生成 <code>/tmp</code> 下的 Java 符号文件。这里用了 <code>system()</code>，命令行必须带 <code>--unsafe</code>，因为 <code>system()</code> 执行的命令 BPF 验证器没法验证。</p>
+<p>jmaps 也可以放在 bpftrace 外面跑，END 段删掉照样能用。但 jmaps 运行时刻和符号转储时刻隔得越远，地址失效、翻译错误的概率越大。把 jmaps 塞进 END，它会在调用栈打印之前执行，把“采集到使用”的时间差压到最小。</p>
+<h2 id="3-3-Java-线程名字">3.3 Java 线程名字</h2>
+<p>JVM 允许给每个线程起名字。用 <code>&quot;java&quot;</code> 去匹配进程名经常一无所获，因为线程名不是 <code>java</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;profile:hz:99 /comm == &quot;java&quot;/ &#123; @ = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br>#<br></code></pre></td></tr></table></figure>
+<p>换成匹配 PID，同时打印线程 ID 和内置变量 <code>comm</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;profile:hz:99 /pid == 16914/ &#123; @[tid, comm] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br>@[16936, VM Periodic Tas]: 1<br>[...]<br>@[16931, Sweeper thread]: 4<br>@[16989, FreeColClient:b]: 4<br>@[21751, FreeColServer:A]: 7<br>@[21779, FreeColClient:b]: 18<br>@[21780, C2 CompilerThre]: 20<br>@[16944, AWT-XAWT]: 22<br>@[16930, C1 CompilerThre]: 24<br>@[16946, AWT-EventQueue-]: 51<br>@[16929, C2 CompilerThre]: 241<br></code></pre></td></tr></table></figure>
+<p><code>comm</code> 返回的是<strong>线程</strong>（task）名字，不是父进程的名字。这给线程级分析提供了更多上下文：上面的剖析文件显示 C2 CompilerThread 在采样期间消耗的 CPU 最多。但也会造成困惑，<code>top</code> 之类的工具显示的是父进程名 <code>java</code>。线程名可以到 <code>/proc/PID/task/TID/comm</code> 里核对：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># grep . /proc/16914/task/*/comm<br>/proc/16914/task/16914/comm:java<br>[...]<br>/proc/16914/task/16959/comm:GC Thread#7<br>/proc/16914/task/16963/comm:G1 Conc#1<br>/proc/16914/task/16964/comm:FreeColClient:W<br>/proc/16914/task/16981/comm:FreeColClient:S<br>/proc/16914/task/16982/comm:TimerQueue<br>/proc/16914/task/16983/comm:Java Sound Even<br>/proc/16914/task/16985/comm:FreeColServer:S<br>/proc/16914/task/16989/comm:FreeColClient:b<br>/proc/16914/task/16990/comm:FreeColServer:-<br></code></pre></td></tr></table></figure>
+<p>后面小节都用 PID 匹配，不用 <code>&quot;java&quot;</code>。除了线程名的问题，还有一层原因：基于信号的 USDT 探针也要 PID，bpftrace 得知道往哪个进程发信号（2.10 节）。</p>
+<h2 id="3-4-Java-方法的符号">3.4 Java 方法的符号</h2>
+<p>开源的 perf-map-agent 能生成额外的符号文件，把编译后的 Java 方法地址写进去。要打印包含 Java 方法的调用栈，或者要翻译这些地址，这一步是前提，否则全是未知地址。格式沿用 Linux <code>perf</code> 的惯例，文件放在 <code>/tmp/perf-PID.map</code>，每行三列：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">START SIZE symbolname<br></code></pre></td></tr></table></figure>
+<p>某个 Java 应用里带 <code>sun</code> 的符号样本：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text">$ grep sun /tmp/perf-3752.map<br>[...]<br>7f9cela04f60  80 Lsun/misc/FormattedFloatingDecimal;::getMantissa<br>7f9cela06d60 7e0 Lsun/reflect/GeneratedMethodAccessor579;::invoke<br>7f9cela08de0  80 Lsun/misc/FloatingDecimal$BinaryToASCIIBuffer;::isExceptional<br>7f9cela23fc0 140 Lsun/security/util/Cache;::newSoftMemoryCache<br>7f9cela243c0 120 Lsun/security/util/Cache;::&lt;init&gt;<br>7f9cela2a040 1e80 Lsun/security/util/DerInputBuffer;::getBigInteger<br>7f9cela2ccc0 980 Lsun/security/util/DisabledAlgorithmConstraints;::permits<br>7f9cela36c20 200 Lcom/sun/jersey/core/reflection/ReflectionHelper;::findMethodOnCl...<br>7f9cela3a360 6e0 Lsun/security/util/MemoryCache;::&lt;init&gt;<br>7f9cela523c0 760 Lcom/sun/jersey/core/reflection/AnnotatedMethod;::hasMethodAnnota...<br>7f9cela60b60 860 Lsun/reflect/GeneratedMethodAccessor682;::invoke<br>7f9cela68f20 320 Lsun/nio/ch/EPollSelectorImpl;::wakeup<br>[...]<br></code></pre></td></tr></table></figure>
+<p>perf-map-agent 按需启动，挂到 Java 进程上抓符号表。转储本身有开销，大型 Java 应用可能烧掉 1 秒以上的 CPU。而且这是<strong>快照</strong>：JIT 一重新编译，方法地址就变，快照立刻开始失效；即使业务稳定，重新编译也一直在发生。快照和使用之间的间隔越长，翻译错的概率越大。繁忙的生产环境里，超过 60 秒的 Java 符号表基本不能信。</p>
+<h3 id="3-4-1-自动化">3.4.1 自动化</h3>
+<p>把“生成符号”到“BPF 工具使用符号”之间的窗口压到最小，需要一个自动化脚本。perf-map-agent 项目自带一个，作者也写了自己的 jmaps：按进程名找到所有 Java 进程，逐个转储。下面是 48 CPU 生产服务器上的输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs text"># time ./jmaps<br>Fetching maps for all java processes...<br>Mapping PID 3495 (user www):<br>wc: 116736 351865 9829226 /tmp/perf-3495.map<br><br>real 0m10.495s<br>user 0m0.397s<br>sys 0m0.134s<br></code></pre></td></tr></table></figure>
+<p>jmaps 最后跑了一次 <code>wc</code>，116736 行（也就是 116736 个符号），文件 9 829 226 字节。<code>time</code> 显示 10.5 秒，其中 user 和 sys 加起来不到 0.6 秒——大部分 CPU 花在 JVM 里，<code>time</code> 统计不到。这个 Java 应用占了约 174GB 内存，转储符号的开销和它成正比。</p>
+<p>配合 BCC 时，jmaps 放在工具前面：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">./jmaps; trace -U &#x27;...&#x27;<br></code></pre></td></tr></table></figure>
+<p>这样 jmaps 一结束就立刻执行 trace，符号失效的时间被压到最短。对于要打印摘要的调用栈工具（比如 <code>stackcount</code>），得改工具本身，让它在打印摘要之前调 jmaps。</p>
+<p>用 bpftrace 时，带 <code>printf()</code> 的工具把 jmaps 放进 BEGIN；打印摘要的工具放进 END，前面的 jnistacks 就属于后一种。</p>
+<h3 id="3-4-2-其他技术和未来的工作">3.4.2 其他技术和未来的工作</h3>
+<p>perf-map-agent 这套减少符号失效的办法在多数环境里够用，但符号缺失的问题还有别的解法，BCC 以后可能会支持：</p>
+<ul>
+<li><strong>基于时间采样记录符号日志</strong>：<code>perf</code> 已经支持，代码在 Linux 源码树的 <code>tools/perf/jvmti</code>。目前它一直在线记录，有持续开销。理想状态是按需在跟踪开始时激活，结束时留一张全量快照，之后可以拿跟踪文件和快照重建符号状态，不必承担一直开着的成本。作者和给 perf 增加 jvmti 支持的开发者 Stephane Eranian 讨论过，两人都没时间写。</li>
+<li><strong>让失效符号可见</strong>：跟踪前后各转储一次符号表，找出哪些地址变了，新表里把变动的地址标成不可靠。</li>
+<li><strong>async-profile</strong>：把 <code>perf_events</code> 的调用栈和 Java 的 <code>AsyncGetCallTrace</code> 得到的栈混在一起，不需要开帧指针。</li>
+<li><strong>内核层面支持</strong>：BPF 社区讨论过，让内核自己做符号翻译来改进调用栈采集，第 2 章提过。</li>
+<li><strong>JVM 内置符号转储</strong>：perf-map-agent 是单线程模块，走受限的 JVMTI 接口。如果 JVM 能直接往 <code>/tmp/perf-PID</code> 写符号，由外部信号或 JVMTI 触发，效率会高得多。</li>
+</ul>
+<p>这个领域还在发展。</p>
+<h2 id="3-5-Java-调用栈">3.5 Java 调用栈</h2>
+<p>Java 默认不遵守帧指针约定，基于 RBP 的栈回溯在 Java 方法里会断。用 bpftrace 对某个 Java 进程采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;profile:hz:99 /pid == 3671/ &#123; @[ustack] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br>@[<br>    0x7efcff88a7bd<br>    0x12f023020020fd4<br>]: 1<br>@[<br>    0x7efcff88a736<br>    0x12f023020020fd4<br>]: 1<br>@[<br>    IndexSet::alloc_block_containing(unsigned int)+75<br>    PhaseChaitin::interfere_with_live(unsigned int, IndexSet*)+628<br>    PhaseChaitin::build_ifg_physical(ResourceArea*)+1812<br>    PhaseChaitin::Register_Allocate()+1834<br>    Compile::Code_Gen()+628<br>    Compile::Compile(ciEnv*, C2Compiler*, ciMethod*, int, bool, bool, bool, Direct...<br>    C2Compiler::compile_method(ciEnv*, ciMethod*, int, DirectiveSet*)+177<br>    CompileBroker::invoke_compiler_on_method(CompileTask*)+931<br>    CompileBroker::compiler_thread_loop()+1224<br>    JavaThread::thread_main_inner()+259<br>    thread_native_entry(Thread*)+240<br>    start_thread+219<br>]: 1<br>@[<br>    0x7efcff72fc9e<br>    0x620000cc4<br>]: 1<br>@[<br>    0x7efcff969ba8<br>]: 1<br>[...]<br></code></pre></td></tr></table></figure>
+<p>只有一两行十六进制地址的是<strong>残缺的栈</strong>。Java 编译器把帧指针寄存器拿去存局部变量，这在寄存器少的处理器上能换来一点速度，代价是调试器和跟踪器没法基于帧指针回溯。碰到这种代码，栈回溯通常拿到第一个地址就失败。输出里也有成功的 C++ 栈：那段代码没有进任何 Java 方法，帧指针没被动过。</p>
+<h3 id="3-5-1-PreserveFramePointer">3.5.1 PreserveFramePointer</h3>
+<p>Java 8 update 60 起，JVM 提供 <code>-XX:+PreserveFramePointer</code> 开启帧指针，基于帧指针的回溯就能恢复。用同样的 bpftrace 单行程序，这次给 Java 加上选项（在启动脚本 <code>/usr/games/freecol</code> 的 <code>run_java</code> 那一行加）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;profile:hz:99 /pid == 3671/ &#123; @[ustack] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br>[...]<br>@[<br>    0x7fdbdf74ba04<br>    0x7fdbd8be8814<br>    0x7fdbd8bed0a4<br>    0x7fdbd8beb874<br>    0x7fdbd8ca336c<br>    0x7fdbdf96306c<br>    0x7fdbdf962504<br>    0x7fdbdf62fef8<br>    0x7fdbd8cd85b4<br>    0x7fdbd8c8e7c4<br>    0x7fdbdf9e9688<br>    0x7fdbd8c83114<br>    0x7fdbd8817184<br>    0x7fdbdf9e96b8<br>    0x7fdbd8ce57a4<br>    0x7fdbd8cbcecac<br>    0x7fdbd8cb232c<br>    0x7fdbd8cc715c<br>    0x7fdbd8c846ec<br>    0x7fdbd8cbb154<br>    0x7fdbd8c7fdc4<br>    0x7fdbd7b25849<br>    JavaCalls::call_helper(JavaValue*, methodHandle const&amp;, JavaCallArguments*, Th...<br>    JVM_DoPrivileged+1600<br>    0x7fdbdf77fe18<br>    0x7fdbd8ccd37c<br>    0x7fdbd8cd1674<br>    0x7fdbd8cd0c74<br>    0x7fdbd8c8783c<br>    0x7fdbd8bd8fac<br>    0x7fdbd8b8a7b4<br>    0x7fdbd8b8c514<br>]: 1<br>[...]<br></code></pre></td></tr></table></figure>
+<p>栈已经完整了，缺的只是符号翻译。</p>
+<h3 id="3-5-2-调用栈与符号">3.5.2 调用栈与符号</h3>
+<p>perf-map-agent 能生成额外符号文件，jmaps 负责自动化。在 END 里跑 jmaps，输出变成：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace --unsafe -e &#x27;profile:hz:99 /pid == 4663/ &#123; @[ustack] = count(); &#125;<br>    END &#123; system(&quot;jmaps&quot;); &#125;&#x27;<br>Attaching 2 probes...<br>^CFetching maps for all java processes...<br>Mapping PID 4663 (user bgreg):<br>wc:   6555  20559 388964 /tmp/perf-4663.map<br>@[<br>    Lsun/awt/X11/XlibWrapper;::RootWindow+31<br>    Lsun/awt/X11/XDecoratedPeer;::getLocationOnScreen+3764<br>    Lsun/awt/X11/XComponentPeer;::getLocationOnScreen_NoTreeLock+2260<br>    Ljavax/swing/SwingUtilities;::convertPointFromScreen+1820<br>    Lnet/sf/freecol/client/gui/plaf/FreeColButtonUI;::paint+1068<br>    Ljavax/swing/plaf/ComponentUI;::update+1804<br>    Ljavax/swing/plaf/metal/MetalButtonUI;::update+4276<br>    Ljavax/swing/JComponent;::paintComponent+612<br>    Ljavax/swing/JComponent;::paint+2120<br>    Ljavax/swing/JComponent;::paintChildren+13924<br>    Ljavax/swing/JComponent;::paint+2168<br>    Ljavax/swing/JLayeredPane;::paint+2356<br>    Ljavax/swing/JComponent;::paintChildren+13924<br>    Ljavax/swing/JComponent;::paint+2168<br>    Ljavax/swing/JComponent;::paintToOffscreen+836<br>    Ljavax/swing/BufferStrategyPaintManager;::paint+3244<br>    Ljavax/swing/RepaintManager;::paint+1260<br>    Ljavax/swing/JComponent;::_paintImmediately+12636<br>    Ljavax/swing/JComponent;::paintImmediately+3564<br>    Ljavax/swing/RepaintManager$4;::run+1684<br>    Ljavax/swing/RepaintManager$4;::run+132<br>    call_stub+138<br>    JavaCalls::call_helper(JavaValue*, methodHandle const&amp;, JavaCallArguments*, Th...<br>    JVM_DoPrivileged+1600<br>    Ljavax/swing/JComponent;::paintImmediately+3564<br>    Ljavax/swing/RepaintManager;::paintDirtyRegions+4572<br>    Ljavax/swing/RepaintManager;::paintDirtyRegions+660<br>    Ljavax/swing/RepaintManager;::prePaintDirtyRegions+1556<br>    Ljavax/swing/RepaintManager$ProcessingRunnable;::run+572<br>    Ljava/awt/event/InvocationEvent;::dispatch+524<br>    Ljava/awt/EventQueue;::dispatchEventImpl+6260<br>    Ljava/awt/EventQueue$4;::run+372<br>]: 1<br></code></pre></td></tr></table></figure>
+<p>现在既完整又翻译好了。整个栈在 UI 上画一个按钮（<code>FreeColButtonUI::paint()</code>）。</p>
+<h3 id="3-5-3-库函数的栈">3.5.3 库函数的栈</h3>
+<p>最后一个例子，跟踪 <code>read</code> 系统调用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;t:syscalls:sys_enter_read /pid == 4663/ &#123; @[ustack] = count(); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br>@[<br>    read+68<br>    0xc528280f383da96d<br>]: 11<br>@[<br>    read+68<br>]: 25<br></code></pre></td></tr></table></figure>
+<p>栈还是断的，就算 Java 运行时带了 <code>-XX:+PreserveFramePointer</code> 也没用。问题出在 libc：系统调用进的是 libc 的 <code>read()</code>，这个库编译时没开帧指针。修复要么重编 libc，要么等 BPF 工具支持别的栈回溯方式（DWARF、LBR）。修复调用栈麻烦，但值得：火焰图、任意事件的调用栈上下文都靠它。</p>
+<h2 id="3-6-Java-USDT-探针">3.6 Java USDT 探针</h2>
+<p>USDT：给事件提供稳定接口。JVM 里的事件都有对应的 USDT 探针：</p>
+<ul>
+<li>虚拟机生命周期</li>
+<li>线程生命周期</li>
+<li>类加载</li>
+<li>垃圾回收</li>
+<li>方法编译</li>
+<li>监视器</li>
+<li>应用跟踪</li>
+<li>方法调用</li>
+<li>对象分配</li>
+<li>监视器事件</li>
+</ul>
+<p>这些探针只有在 JDK 用 <code>--enable-dtrace</code> 编译时才存在。Linux 发行版自带的 JDK 很多没开这个选项，要么用 <code>--enable-dtrace</code> 重编 JDK，要么请打包维护者开。探针的说明在《Java Virtual Machine Guide》的“DTrace Probes in HotSpot VM”一节，下表列出其中一部分。</p>
+<p><strong>USDT 探针</strong></p>
+<table>
+<thead>
+<tr>
+<th>USDT 分组</th>
+<th>USDT 探针</th>
+<th>参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hotspot</td>
+<td>thread_start、thread_stop</td>
+<td>char *thread_name、u64 thread_name_len、u64 thread_id、u64 os_thread_id、bool is_daemon</td>
+</tr>
+<tr>
+<td>hotspot</td>
+<td>class_loaded</td>
+<td>char *class_name、u64 class_name_len、u64 loader_id、bool is_shared</td>
+</tr>
+<tr>
+<td>hotspot</td>
+<td>gc_begin</td>
+<td>bool is_full_gc</td>
+</tr>
+<tr>
+<td>hotspot</td>
+<td>gc_end</td>
+<td>—</td>
+</tr>
+<tr>
+<td>hotspot</td>
+<td>object_alloc</td>
+<td>int thread_id、char *class_name、u64 class_name_len、u64 size</td>
+</tr>
+<tr>
+<td>hotspot</td>
+<td>method_entry、method_return</td>
+<td>int thread_id、char *class_name、int class_name_len、char *method_name、int method_name_len、char *signature、int signature_len</td>
+</tr>
+<tr>
+<td>hotspot_jni</td>
+<td>AllocObject__entry</td>
+<td>void *env、void *clazz</td>
+</tr>
+</tbody>
+</table>
+<p>完整列表在《Java Virtual Machine Guide》里。</p>
+<h3 id="3-6-1-Java-USDT-的实现">3.6.1 Java USDT 的实现</h3>
+<p>看一个探针是怎么插进 JDK 的，以 <code>hotspot:gc_begin</code> 后面的代码为例。多数人不需要掌握这些细节，列出来是为了理解探针的工作方式。</p>
+<p>探针定义在 <code>src/hotspot/os/posix/dtrace/hotspot.d</code>，这个文件包含全部 USDT 定义：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">provider hotspot &#123;<br>[...]<br>  probe gc_begin(uintptr_t);<br></code></pre></td></tr></table></figure>
+<p>编译时它被转成一个 <code>hotspot.h</code> 头文件，里面有 <code>HOTSPOT_GC_BEGIN</code> 宏：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">#define HOTSPOT_GC_BEGIN(arg1) \<br>DTRACE_PROBE1 (hotspot, gc_begin, arg1)<br></code></pre></td></tr></table></figure>
+<p>宏插在 JVM 代码需要的位置。<code>gc_begin</code> 放在 <code>notify_gc_begin()</code> 里，函数一被调用就触发探针。<code>src/hotspot/share/gc/shared/gcVMOperations.cpp</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text">void VM_GC_Operation::notify_gc_begin(bool full) &#123;<br>  HOTSPOT_GC_BEGIN(<br>                   full);<br>  HS_DTRACE_WORKAROUND_TAIL_CALL_BUG();<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>中间那个宏是绕 DTrace bug 的临时补丁，定义在某个 <code>.hpp</code> 里，注释写着“Work around dtrace tail call bug 6672627 until it is fixed in solaris 10”。</p>
+<p>JDK 编译时没加 <code>--enable-dtrace</code> 的话，用的是 <code>dtrace_disabled.hpp</code>，这些宏展开成空。</p>
+<p>探针旁边还有一个 <code>HOTSPOT_GC_BEGIN_ENABLED</code> 宏，探针被跟踪器激活时返回真。代码用它决定要不要计算那些开销大的探针参数；没人用探针时直接跳过。</p>
+<h3 id="3-6-2-列出全部-Java-USDT-探针">3.6.2 列出全部 Java USDT 探针</h3>
+<p>BCC 的 <code>tplist</code> 能列出某个进程当前可用的 USDT 探针。JVM 有 500 多个，下面截断显示，<a target="_blank" rel="noopener" href="http://libjvm.so">libjvm.so</a> 的完整路径省略成 <code>...</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><code class="hljs text"># tplist -p 6820<br>/.../libjvm.so hotspot:class_loaded<br>/.../libjvm.so hotspot:class_unloaded<br>/.../libjvm.so hs_private:cms_initmark_begin<br>/.../libjvm.so hs_private:cms_initmark_end<br>/.../libjvm.so hs_private:cms_remark_begin<br>/.../libjvm.so hs_private:cms_remark_end<br>/.../libjvm.so hotspot:method_compile_begin<br>/.../libjvm.so hotspot:method_compile_end<br>/.../libjvm.so hotspot:gc_begin<br>/.../libjvm.so hotspot:gc_end<br>[...]<br>/.../libjvm.so hotspot_jni:NewObjectArray__entry<br>/.../libjvm.so hotspot_jni:NewObjectArray__return<br>/.../libjvm.so hotspot_jni:NewDirectByteBuffer__entry<br>/.../libjvm.so hotspot_jni:NewDirectByteBuffer__return<br>[...]<br>/.../libjvm.so hs_private:safepoint_begin<br>/.../libjvm.so hs_private:safepoint_end<br>/.../libjvm.so hotspot:object_alloc<br>/.../libjvm.so hotspot:method_entry<br>/.../libjvm.so hotspot:method_return<br>/.../libjvm.so hotspot:monitor_waited<br></code></pre></td></tr></table></figure>
+<p>探针分组有三类：<code>hotspot</code>、<code>hotspot_jni</code>、<code>hs_private</code>。<code>hs_private</code> 是 JVM 内部用的，不保证稳定。</p>
+<h3 id="3-6-3-trace-与探针参数">3.6.3 trace 与探针参数</h3>
+<p>BCC 的 <code>trace</code> 可以带格式串打印参数。跟踪 GC 开始：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text"># trace -T -p $(pidof java) &#x27;u:/.../libjvm.so:gc_begin &quot;%d&quot;, arg1&#x27;<br>TIME     PID    TID    COMM         FUNC             -<br>09:30:34 11889  11900  VM Thread    gc_begin         0<br>09:30:34 11889  11900  VM Thread    gc_begin         0<br>09:30:34 11889  11900  VM Thread    gc_begin         0<br>09:30:38 11889  11900  VM Thread    gc_begin         1<br></code></pre></td></tr></table></figure>
+<p>09:30:34 发生了三次部分 GC（partial GC），09:30:38 发生一次完整 GC（full GC）。JVM 指南里这个参数写作 <code>args[0]</code>，但 <code>trace</code> 的参数从 1 开始数，所以是 <code>arg1</code>。</p>
+<p>带字符串参数的例子：<code>method_compile_begin</code> 的参数依次是编译器名、类名、方法名，分别对应第 1、3、5 个参数。打印方法名：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs text"># trace -p $(pidof java) &#x27;u:/.../libjvm.so:method_compile_begin &quot;%s&quot;, arg5&#x27;<br>PID    TID    COMM         FUNC             -<br>12600  12617  C1 CompilerThre method_compile_begin getLocationOnScreen<br>12600  12617  C1 CompilerThre method_compile_begin getAbsoluteX<br>12600  12617  C1 CompilerThre method_compile_begin getAbsoluteY<br>12600  12617  C1 CompilerThre method_compile_begin currentSegmentD<br>12600  12617  C1 CompilerThre method_compile_begin next<br>12600  12617  C1 CompilerThre method_compile_begin drawJoin<br>12600  12616  C2 CompilerThre method_compile_begin needsSyncData<br>12600  12617  C1 CompilerThre method_compile_begin getMouseInfoPeer<br>12600  12617  C1 CompilerThre method_compile_begin fillPointWithCoords<br>12600  12616  C2 CompilerThre method_compile_begin isHeldExclusively<br>12600  12617  C1 CompilerThre method_compile_begin updateChildGraphicsData<br>Traceback (most recent call last):<br>  File &quot;_ctypes/callbacks.c&quot;, line 315, in &#x27;calling callback function&#x27;<br>  File &quot;/usr/local/lib/python2.7/dist-packages/bcc/table&quot;, line 572, in raw_cb_<br>    callback(cpu, data, size)<br>  File &quot;/home/bgreg/Build/bcc/tools/trace&quot;, line 567, in print_event<br>    self.display_function(), msg())<br>UnicodeDecodeError: &#x27;ascii&#x27; codec can&#x27;t decode byte 0xff in position 10: ordinal not in range(128)<br>12600  12616  C2 CompilerThre method_compile_begin getShowingSubPanel%<br>[...]<br></code></pre></td></tr></table></figure>
+<p>前 11 行打出了方法名，然后蹦出一个 Python 错误：BCC 把字节当 ASCII 显示。《Java Virtual Machine Guide》解释过原因：这些字符串<strong>不以 NULL 结尾</strong>，长度是额外的一个参数。BPF 程序得用长度参数来读。</p>
+<p>切到 bpftrace，用内置的 <code>str()</code> 带长度：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -p $(pgrep -n java) -e &#x27;U:/.../libjvm.so:method_compile_begin<br>&#123; printf(&quot;compiling: %s\n&quot;, str(arg4, arg5)); &#125;&#x27;<br>Attaching 1 probe...<br>compiling: getDisplayedMnemonicIndex<br>compiling: getMinimumSize<br>compiling: getBaseline<br>compiling: fillParallelogram<br>compiling: preConcatenate<br>compiling: last<br>compiling: nextTile<br>compiling: next<br>[...]<br></code></pre></td></tr></table></figure>
+<p>没有错误了。任何 BCC 或 bpftrace 程序用到这些探针，字符串参数都得这么按长度读。</p>
+<p>再统计所有以 <code>method</code> 开头的 USDT 探针：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount -p $(pidof java) &#x27;u:/.../libjvm.so:method*&#x27;<br>Tracing 4 functions for &quot;u:/.../libjvm.so:method*&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                 COUNT<br>method_compile_begin                  2056<br>method_compile_end                    2056<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p><code>method_compile_begin</code> 和 <code>method_compile_end</code> 各 2056 次，<code>method_entry</code> 和 <code>method_return</code> 一次都没有。后两个属于<strong>扩展探针集合</strong>，默认关着，下一节讲。</p>
+<h3 id="3-6-4-扩展的-Java-USDT-探针">3.6.4 扩展的 Java USDT 探针</h3>
+<p>JVM 有几类 USDT 探针默认不使用：方法进入和返回、对象分配、Java 监视器。这些事件频率极高，光是<strong>启用</strong>就带来超过 10% 的开销；真挂上探针使用，开销更夸张，Java 运行速度可能掉到原来的十分之一以下。</p>
+<p>为了让 Java 用户不为不用的东西付费，这些探针默认禁用，除非运行时加上 <code>-XX:+ExtendedDtraceProbes</code>。</p>
+<p>下面是 freecol 加上 <code>ExtendedDtraceProbes</code> 后，再次统计 <code>method*</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount -p $(pidof java) &#x27;u:/.../libjvm.so:method*&#x27;<br>Tracing 4 functions for &quot;u:/.../libjvm.so:method*&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                 COUNT<br>method_compile_begin                  357<br>method_compile_end                    357<br>method_return                     26762077<br>method_entry                      26762245<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>跟踪期间 <code>method_entry</code> 和 <code>method_return</code> 各有 2600 多万次调用。游戏卡得厉害，每次输入卡顿大约 3 秒。作为对比，freecol 从启动到首页默认 2 秒，挂上这些方法探针后要 22 秒。</p>
+<p>这种高频探针在生产环境做负载分析基本不可用，但在实验室里诊断软件问题很有价值。</p>
+<p>到这里，Java 跟踪需要的背景知识已经齐了：libjvm、Java 符号、Java 调用栈、Java USDT 探针。下面看具体的工具。</p>
+<h2 id="3-7-profile">3.7 profile</h2>
+<p>第 6 章介绍过 BCC 的 <code>profile</code>。Java 的性能剖析工具很多，profile 的优势是高效：在内核上下文里对调用栈计数，用户态和内核态的 CPU 消费者都能看到；花在本地库（libc）、libjvm、Java 方法以及内核里的时间，都在这张图上。</p>
+<h3 id="3-7-1-Java-前置条件">3.7.1 Java 前置条件</h3>
+<p>要让 profile 拿到完整调用栈，Java 必须带 <code>-XX:+PreserveFramePointer</code> 运行，还要用 perf-map-agent 生成额外的符号文件，profile 靠这个文件翻译 <a target="_blank" rel="noopener" href="http://libjvm.so">libjvm.so</a> 里的栈帧。这些要求前面都讲过。</p>
+<h3 id="3-7-2-CPU-火焰图">3.7.2 CPU 火焰图</h3>
+<p>下面用 profile 给 Java 生成混合模式 CPU 火焰图。freecol 带 <code>-XX:+PreserveFramePointer</code>，libjvm 有对应的 ELF 符号表，jmaps 在 profile 之前跑，把符号匹配问题压到最小。以 99Hz 采样 10 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># jmaps; profile -afp 16914 10 &gt; out.profile01.txt<br>Fetching maps for all java processes...<br>Mapping PID 16914 (user bgreg):<br>wc:   9078  28222 572219 /tmp/perf-16914.map<br># wc out.profile01.txt<br>    215    3347  153742 out.profile01.txt<br># cat out.profile01.txt<br>AWT-EventQueue-;start_thread;thread_native_entry(Thread*);Thread::call... 1<br>[...]<br></code></pre></td></tr></table></figure>
+<p>jmaps 顺手用 <code>wc</code> 显示符号文件大小：9078 行，也就是 9078 个符号。profile 的输出用 <code>wc</code> 看是 215 行，每行一个调用栈，所以一共采集到 215 个独立栈。折叠格式是每行一个栈，分号分隔栈帧，最后跟一个数字表示该栈被观察到的次数。</p>
+<p>用开源的 FlameGraph 生成 SVG：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">flamegraph.pl --color=java --hash &lt; out.profile01.txt &gt; out.profile02.svg<br></code></pre></td></tr></table></figure>
+<p><code>--color=java</code> 用一套按代码类型分色的调色板：Java 绿色，用户态原生代码红色，内核态原生代码橘黄色。<code>--hash</code> 让同一函数的颜色稳定，不随机变。</p>
+<p>这张图给了两个优化方向：调 JVM 参数，让 C2 编译器少占 CPU（可调项包括 <code>-XX:CompileThreshold</code>、<code>-XX:MaxInlineSize</code>、<code>-XX:InlineSmallCode</code>、<code>-XX:FreqInlineSize</code>，用 <code>-Xcomp</code> 预编译方法也可以做个实验）；或者深入 <code>paint</code> 的源码，找更高效的计数方式。</p>
+<h3 id="3-7-3-长时间剖析与内联">3.7.3 长时间剖析与内联</h3>
+<p>剖析超过 2 分钟，符号转储和栈采集的时间差可能太大，C2 在这期间挪过一些方法，符号表就不准了。表现是出现无意义的代码路径，一些栈帧翻译错了。另一个更常见的“非预期路径”是代码内联。</p>
+<p>火焰图展示的是 CPU 上实际执行的栈，所以看到的是内联处理<strong>之后</strong>的 Java 方法。JVM 的内联很激进，比例可以超过三分之二，浏览火焰图时会发现 Java 方法好像在调用源码里看不到的其他方法。</p>
+<p>perf-map-agent 支持把内联符号也转储出来，<code>jmaps -u</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text"># jmaps -u; profile -afp 16914 10 &gt; out.profile03.txt<br>Fetching maps for all java processes...<br>Mapping PID 16914 (user bgreg):<br>wc:  75467 227393 11443144 /tmp/perf-16914.map<br></code></pre></td></tr></table></figure>
+<p>符号从 9078 个涨到 75000 多个。作者又用 <code>-u</code> 跑了一次 jmaps，数量仍在 9000 左右——不同 JVM 状态下的结果会变。</p>
+<h3 id="3-7-4-bpftrace">3.7.4 bpftrace</h3>
+<p>profile 的功能用 bpftrace 也能做，还多一个好处：jmaps 可以塞进 END 从句，用 <code>system()</code> 执行。下面这个单行程序前面出现过：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace --unsafe -e &#x27;profile:hz:99 /pid == 4663/ &#123; @[ustack] = count(); &#125; END<br>&#123; system(&quot;jmaps&quot;); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>它对 PID 4663 以 99Hz 在进程运行的每个 CPU 上采样。要带内核栈和进程名，把映射改成 <code>@[kstack, ustack, comm]</code>。</p>
+<h2 id="3-8-offcputime">3.8 offcputime</h2>
+<p>BCC 的 <code>offcputime</code> 在第 6 章介绍过：在 CPU 阻塞事件（调度上下文切换）发生时采集调用栈，按栈累计阻塞时间。</p>
+<p>对 freecol 跑 10 秒：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br></pre></td><td class="code"><pre><code class="hljs text"># jmaps; offcputime -p 16914 10<br>Fetching maps for all java processes...<br>Mapping PID 16914 (user bgreg):<br>wc:   9863  30589 623898 /tmp/perf-16914.map<br>Tracing off-CPU time (us) of PID 16914 by user + kernel stack for 10 secs.<br>^C<br><br>[...]<br><br>    finish_task_switch<br>    schedule<br>    futex_wait_queue_me<br>    futex_wait<br>    do_futex<br>    Sys_futex<br>    do_syscall_64<br>    entry_SYSCALL_64_after_hwframe<br>    __lll_lock_wait<br>    SafepointSynchronize::block(JavaThread*, bool)<br>    SafepointMechanism::block_if_requested_slow(JavaThread*)<br>    JavaThread::check_safepoint_and_suspend_for_native_trans(JavaThread*)<br>    JavaThread::check_special_condition_for_native_trans(JavaThread*)<br>    Lsun/awt/X11/XlibWrapper;::XEventsQueued<br>    Lsun/awt/X11/XToolkit;::run<br>    Interpreter<br>    Interpreter<br>    call_stub<br>    JavaCalls::call_helper(JavaValue*, methodHandle const&amp;, JavaCallArguments*, Th...<br>    JavaCalls::call_virtual(JavaValue*, Handle, Klass*, Symbol*, Symbol*, Thread*)<br>    thread_entry(JavaThread*, Thread*)<br>    JavaThread::thread_main_inner()<br>    Thread::call_run()<br>    thread_native_entry(Thread*)<br>    start_thread<br>    -                    AWT-XAWT (16944)<br>        5171<br><br>[...]<br><br>    finish_task_switch<br>    schedule<br>    io_schedule<br>    bit_wait_io<br>    __wait_on_bit<br>    out_of_line_wait_on_bit<br>    __wait_on_buffer<br>    ext4_find_entry<br>    ext4_unlink<br>    vfs_unlink<br>    do_unlinkat<br>    sys_unlink<br>    do_syscall_64<br>    entry_SYSCALL_64_after_hwframe<br>    __GI_unlink<br>    Ljava/io/UnixFileSystem;::delete0<br>    Ljava/io/File;::delete<br>    Interpreter<br>    Interpreter<br>    Interpreter<br>    Lnet/sf/freecol/client/control/InGameInputHandler;::handle<br>    Interpreter<br>    Lnet/sf/freecol/client/control/InGameInputHandler;::handle<br>    Lnet/sf/freecol/common/networking/Connection;::handle<br>    Interpreter<br>    call_stub<br>    JavaCalls::call_helper(JavaValue*, methodHandle const&amp;, JavaCallArguments*, Th...<br>    JavaCalls::call_virtual(JavaValue*, Handle, Klass*, Symbol*, Symbol*, Thread*)<br>    thread_entry(JavaThread*, Thread*)<br>    JavaThread::thread_main_inner()<br>    Thread::call_run()<br>    thread_native_entry(Thread*)<br>    start_thread<br>    -                    FreeColClient:b (8168)<br>        7679<br><br>[...]<br><br>    finish_task_switch<br>    schedule<br>    futex_wait_queue_me<br>    futex_wait<br>    do_futex<br>    Sys_futex<br>    do_syscall_64<br>    entry_SYSCALL_64_after_hwframe<br>    pthread_cond_timedwait@@GLIBC_2.3.2<br>    __pthread_cond_timedwait<br>    os::PlatformEvent::park(long) [clone .part.12]<br>    Monitor::IWait(Thread*, long)<br>    Monitor::wait(bool, long, bool)<br>    WatcherThread::sleep() const<br>    WatcherThread::run()<br>    thread_native_entry(Thread*)<br>    start_thread<br>    __clone<br>    -                    VM Periodic Tas (22029)<br>        9970501<br></code></pre></td></tr></table></figure>
+<p>输出有好几页，这里只留了几个有意思的栈。</p>
+<p>第一个栈显示 Java 在一个安全点阻塞了 5.1 毫秒（5171 微秒），由内核的 futex 锁处理。这些时间是<strong>总时间</strong>，5.1 毫秒里可能包含多次阻塞事件。</p>
+<p>最后一个栈显示 Java 阻塞在 <code>pthread_cond_timedwait()</code>，持续约 10 秒：一个等待工作的 WatcherThread，线程名“VM Periodic Tas”（被截断，结尾应该是 k）。对于线程很多但大多在等待的应用，offcputime 的输出会被这类等待栈占满，得跳过它们才能找到关键的请求等待栈。</p>
+<p>第二个栈有点意外：Java 在删文件时阻塞在 <code>unlink</code>，卡在磁盘 I/O（<code>io_schedule()</code>）。freecol 玩游戏时删什么文件？用 bpftrace 看 <code>unlink</code> 的文件名：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;t:syscalls:sys_enter_unlink /pid == 16914/ &#123; printf(&quot;%s\n&quot;,<br>    str(args-&gt;pathname)); &#125;&#x27;<br>Attaching 1 probe...<br>/home/bgreg/.local/share/freecol/save/autosave/Autosave-before<br>/home/bgreg/.local/share/freecol/save/autosave/Autosave-before<br>[...]<br></code></pre></td></tr></table></figure>
+<p>它在删自动保存的游戏存档。</p>
+<h3 id="3-8-1-libpthread-调用栈">3.8.1 libpthread 调用栈</h3>
+<p>这个问题很常见，默认 libpthread 安装下最后一个栈是这样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text">finish_task_switch<br>schedule<br>futex_wait_queue_me<br>futex_wait<br>do_futex<br>Sys_futex<br>do_syscall_64<br>entry_SYSCALL_64_after_hwframe<br>pthread_cond_timedwait<br>-                    VM Periodic Tas (16936)<br>    9934452<br></code></pre></td></tr></table></figure>
+<p>栈到 <code>pthread_cond_timedwait()</code> 就结束了。很多发行版默认的 libpthread 带 <code>-fomit-frame-pointer</code> 编译，直接破坏基于帧指针的回溯。作者前面的例子用的是自己用 <code>-fno-omit-frame-pointer</code> 编的 libpthread，所以能看到完整栈。2.4 节讲过怎么处理。</p>
+<h3 id="3-8-2-off-CPU-时间火焰图">3.8.2 off-CPU 时间火焰图</h3>
+<p>offcputime 的输出有几百页，用火焰图快速浏览。生成命令：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text"># jmaps; offcputime -fp 16914 10 &gt; out.offcpu01.txt<br>Fetching maps for all java processes...<br>Mapping PID 16914 (user bgreg):<br>wc:  12015 37080 768710 /tmp/perf-16914.map<br># flamegraph.pl --color=java --bgcolor=blue --hash --countname=us --width=800 \<br>    --title=&quot;Off-CPU Time Flame Graph&quot; &lt; out.offcpu01.txt &gt; out.offcpu01.svg<br></code></pre></td></tr></table></figure>
+<p>图 12-5 是结果，顶部做了裁剪。栈帧宽度和 CPU 被阻塞的时长成正比；offcputime 输出的是微秒单位的累计阻塞时间，所以 <code>--countname=us</code>，鼠标移上去显示微秒。背景改成蓝色，和 CPU 火焰图的黄色区分，一眼能看出这是阻塞时间。</p>
+<p>这张图被等待的线程占满。线程名作为调用栈的第一帧，同名的线程会被聚成一座塔，每座塔就是一个等待中的线程。</p>
+<p>作者关心的不是等事件的线程，而是<strong>应用请求期间</strong>在等的线程。freecol 是应用名，用火焰图的搜索功能搜 <code>freecol</code>，匹配的栈帧会高亮，显示匹配 14.6%。</p>
+<p>在比较窄的第 3 个塔上单击放大，得到游戏运行期间的代码路径。其中许多帧仍是 <code>Interpreter</code>，因为 JVM 执行该方法的次数还不够，没到编译阈值。</p>
+<p>应用代码路径有时很短，因为其他等待线程被移除了。解决办法之一是用 <code>grep</code> 只保留感兴趣的栈，比如匹配包含应用名 <code>freecol</code> 的：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text"># grep freecol out.offcpu01.txt | flamegraph.pl ... &gt; out.offcpu01.svg<br></code></pre></td></tr></table></figure>
+<p>折叠格式的好处就在这里：生成火焰图之前可以先按需过滤。</p>
+<h2 id="3-9-stackcount">3.9 stackcount</h2>
+<p>BCC 的 <code>stackcount</code>，它能收集任意事件的调用栈，包括 libjvm 和引发事件的 Java 方法代码路径。</p>
+<p>用它统计用户级缺页中断，作为主存增长的一个度量：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br></pre></td><td class="code"><pre><code class="hljs text"># stackcount -p 16914 t:exceptions:page_fault_user<br>Tracing 1 functions for &quot;t:exceptions:page_fault_user&quot;... Hit Ctrl-C to end.<br>^C<br><br>[...]<br><br>    do_page_fault<br>    page_fault<br>    Interpreter<br>    Lnet/sf/freecol/server/control/ChangeSet$MoveChange;::consequences<br>    [unknown]<br>    [unknown]<br>    Lnet/sf/freecol/server/control/InGameController;::move<br>    Lnet/sf/freecol/common/networking/MoveMessage;::handle<br>    Lnet/sf/freecol/server/control/InGameInputHandler$37;::handle<br>    Lnet/sf/freecol/common/networking/CurrentPlayerNetworkRequestHandler;::handle<br>    [unknown]<br>    Lnet/sf/freecol/server/ai/AIMessage;::ask<br>    Lnet/sf/freecol/server/ai/AIMessage;::askHandling<br>    Lnet/sf/freecol/server/ai/AIUnit;::move<br>    Lnet/sf/freecol/server/ai/mission/Mission;::moveRandomly<br>    Lnet/sf/freecol/server/ai/mission/UnitWanderHostileMission;::doMission<br>    Ljava/awt/Container;::isParentOf<br>    [unknown]<br>    Lcom/sun/org/apache/xerces/internal/impl/XMLEntityScanner;::reset<br>    call_stub<br>    JavaCalls::call_helper(JavaValue*, methodHandle const&amp;, JavaCallArguments*, Thre...<br>    JavaCalls::call_virtual(JavaValue*, Handle, Klass*, Symbol*, Symbol*, Thread*)<br>    thread_entry(JavaThread*, Thread*)<br>    JavaThread::thread_main_inner()<br>    Thread::call_run()<br>    thread_native_entry(Thread*)<br>    start_thread<br>        4<br><br>[...]<br><br>    do_page_fault<br>    page_fault<br>    __memset_avx2_erms<br>    PhaseChaitin::Register_Allocate()<br>    Compile::Code_Gen()<br>    Compile::Compile(ciEnv*, C2Compiler*, ciMethod*, int, bool, bool, bool, Directiv...<br>    C2Compiler::compile_method(ciEnv*, ciMethod*, int, DirectiveSet*)<br>    CompileBroker::invoke_compiler_on_method(CompileTask*)<br>    CompileBroker::compiler_thread_loop()<br>    JavaThread::thread_main_inner()<br>    Thread::call_run()<br>    thread_native_entry(Thread*)<br>    start_thread<br>        414<br></code></pre></td></tr></table></figure>
+<p>栈很多，这里只留两个。第一个是 freecol AI 代码的缺页中断；第二个来自 JVM C2 编译器生成的代码，编译器在给寄存器分配的结果落内存时触发缺页。</p>
+<h3 id="3-9-1-缺页中断火焰图">3.9.1 缺页中断火焰图</h3>
+<p>stackcount 的输出也能画火焰图：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># jmaps; stackcount -p 16914 t:exceptions:page_fault_user &gt; out.faults01.txt<br>Fetching maps for all java processes...<br>Mapping PID 16914 (user bgreg):<br>wc:  12015 37080 768710 /tmp/perf-16914.map<br># stackcollapse.pl &lt; out.faults01.txt | flamegraph.pl --width=800 \<br>    --color=java --bgcolor=green --title=&quot;Page Fault Flame Graph&quot; \<br>    --countname=pages &gt; out.faults01.svg<br></code></pre></td></tr></table></figure>
+<h3 id="3-9-2-bpftrace">3.9.2 bpftrace</h3>
+<p>stackcount 的功能用 bpftrace 单行程序也能实现：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace --unsafe -e &#x27;t:exceptions:page_fault_user /pid == 16914/ &#123;<br>    @[kstack, ustack, comm] = count(); &#125; END &#123; system(&quot;jmaps&quot;); &#125;&#x27;<br>Attaching 1 probe...<br>^C<br>[...]<br><br>@[<br>    do_page_fault+204<br>    page_fault+69<br>    0x7fa369bbef2d<br>    PhaseChaitin::Register_Allocate()+930<br>    Compile::Code_Gen()+650<br>    Compile::Compile(ciEnv*, C2Compiler*, ciMethod*, int, bool, bool, bool, Direct...<br>    C2Compiler::compile_method(ciEnv*, ciMethod*, int, DirectiveSet*)+188<br>    CompileBroker::invoke_compiler_on_method(CompileTask*)+1016<br>    CompileBroker::compiler_thread_loop()+1352<br>    JavaThread::thread_main_inner()+446<br>    Thread::call_run()+376<br>    thread_native_entry(Thread*)+238<br>    start_thread+219<br>, C2 CompilerThre]: 3<br></code></pre></td></tr></table></figure>
+<p>jmaps 放在 END 里，在栈打印之前执行，符号失效窗口最小。</p>
+<h2 id="3-10-javastat">3.10 javastat</h2>
+<p><code>javastat</code> 是 BCC 工具，给出高层的 Java 和 JVM 统计。默认像 <code>top</code> 一样刷新屏幕，加 <code>-C</code> 不清屏。对 freecol 运行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs text"># javastat -C<br>Tracing... Output every 1 secs. Hit Ctrl-C to end<br><br>14:16:56 loadavg: 0.57 3.66 3.93 2/3152 32738<br><br>PID    CMDLINE                  METHOD/s   GC/s   OBJNEW/s   CLOAD/s  EXC/s  THR/s<br>32447  /home/bgreg/Build/o 0            0      0          0        169    0<br><br>14:16:58 loadavg: 0.57 3.66 3.93 8/3157 32744<br><br>PID    CMDLINE                  METHOD/s   GC/s   OBJNEW/s   CLOAD/s  EXC/s  THR/s<br>32447  /home/bgreg/Build/o 0            1      0          730      522    6<br><br>14:16:59 loadavg: 0.69 3.64 3.92 2/3155 32747<br><br>PID    CMDLINE                  METHOD/s   GC/s   OBJNEW/s   CLOAD/s  EXC/s  THR/s<br>32447  /home/bgreg/Build/o 0            2      0          8        484    1<br>[...]<br></code></pre></td></tr></table></figure>
+<p>字段含义：</p>
+<ul>
+<li><strong>PID</strong>：进程 ID。</li>
+<li><strong>CMDLINE</strong>：进程命令行，例子里截断了机器上的 JDK 路径。</li>
+<li><strong>METHOD/s</strong>：每秒调用的方法次数。</li>
+<li><strong>GC/s</strong>：每秒垃圾回收事件次数。</li>
+<li><strong>OBJNEW/s</strong>：每秒新建对象次数。</li>
+<li><strong>CLOAD/s</strong>：每秒加载类次数。</li>
+<li><strong>EXC/s</strong>：每秒异常次数。</li>
+<li><strong>THR/s</strong>：每秒创建线程次数。</li>
+</ul>
+<p>底层用的是 Java USDT 探针。<code>METHOD/s</code> 和 <code>OBJNEW/s</code> 可能一直是 0，除非加了 <code>-XX:+ExtendedDtraceProbes</code> 激活对应探针，而激活要付很大开销：按前面的数据，探针激活并挂上之后，应用速度会掉到原来的十分之一以下。</p>
+<p>用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">javastat [options] [interval [count]]<br></code></pre></td></tr></table></figure>
+<p>选项：</p>
+<ul>
+<li><code>-C</code>：不清屏。</li>
+</ul>
+<p>javastat 实际上是 BCC <code>tools/lib</code> 下 <code>ustat</code> 的封装，ustat 支持多种语言。</p>
+<h2 id="3-11-javathreads">3.11 javathreads</h2>
+<p><code>javathreads</code> 是 bpftrace 工具，展示线程的开始和结束事件。freecol 启动时的样例输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs text"># javathreads.bt<br>Attaching 3 probes...<br>TIME               PID/TID  -- THREAD<br>14:15:00     3892/3904  =&gt; Reference Handler<br>14:15:00     3892/3905  =&gt; Finalizer<br>14:15:00     3892/3906  =&gt; Signal Dispatcher<br>14:15:00     3892/3907  =&gt; C2 CompilerThread0<br>14:15:00     3892/3908  =&gt; C1 CompilerThread0<br>14:15:00     3892/3909  =&gt; Sweeper thread<br>14:15:00     3892/3910  =&gt; Common-Cleaner<br>14:15:01     3892/3911  =&gt; C2 CompilerThread1<br>14:15:01     3892/3912  =&gt; Service Thread<br>14:15:01     3892/3911  &lt;= C2 CompilerThread1<br>14:15:01     3892/3917  =&gt; Java2D Disposer<br>14:15:01     3892/3918  =&gt; AWT-XAWT<br>14:15:02     3892/3925  =&gt; AWT-Shutdown<br>14:15:02     3892/3926  =&gt; AWT-EventQueue-0<br>14:15:02     3892/3934  =&gt; C2 CompilerThread1<br>14:15:02     3892/3935  =&gt; FreeColClient:-Resource loader<br>14:15:02     3892/3937  =&gt; FreeColClient:Worker<br>14:15:02     3892/3935  &lt;= FreeColClient:-Resource loader<br>14:15:02     3892/3938  =&gt; FreeColClient:-Resource loader<br>14:15:02     3892/3939  =&gt; Image Fetcher 0<br>14:15:03     3892/3952  =&gt; FreeColClient:-Resource loader<br>[...]<br></code></pre></td></tr></table></figure>
+<p><code>=&gt;</code> 是创建，<code>&lt;=</code> 是结束。有些线程存活时间很短，跟踪期间就结束了。线程创建频率低，这个工具的额外开销可以忽略。</p>
+<p>源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;%-20s- %6s/%-5s -- %s\n&quot;, &quot;TIME&quot;, &quot;PID&quot;, &quot;TID&quot;, &quot;THREAD&quot;);<br>&#125;<br><br>usdt:/.../libjvm.so:hotspot:thread_start<br>&#123;<br>    time(&quot;%H:%M:%S &quot;);<br>    printf(&quot;%6d/%-5d =&gt; %s\n&quot;, pid, tid, str(arg0, arg1));<br>&#125;<br><br>usdt:/.../libjvm.so:hotspot:thread_stop<br>&#123;<br>    time(&quot;%H:%M:%S &quot;);<br>    printf(&quot;%6d/%-5d &lt;= %s\n&quot;, pid, tid, str(arg0, arg1));<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><a target="_blank" rel="noopener" href="http://libjvm.so">libjvm.so</a> 的路径做了截断，用的时候换成自己的。字符串参数同样按长度读：<code>str(arg0, arg1)</code>，<code>arg0</code> 是线程名指针，<code>arg1</code> 是长度。未来 bpftrace 应该能只写库名 <code>libjvm.so</code>，不用全路径。</p>
+<h2 id="3-12-javacalls">3.12 javacalls</h2>
+<p><code>javacalls</code> 有 BCC 和 bpftrace 两个版本，对 Java 方法调用计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs text"># javacalls 16914<br>Tracing calls in process 16914 (language: java)... Ctrl-C to quit.<br>If you do not see any results, make sure you ran java with option -XX:<br>+ExtendedDtraceProbes<br>^C<br>METHOD                                                              # CALLS<br>net/sf/freecol/client/control/InGameInputHandler$$Lambda$443.get$Lambda      1<br>sun/awt/X11/XWindowPeer.getLocalHostname                                    1<br>net/sf/freecol/common/model/UnitType.getSpace                               1<br>[...]<br>java/awt/image/Raster.getHeight                                        129668<br>java/lang/Math.min                                                     177085<br>jdk/internal/misc/Unsafe.getByte                                       201047<br>java/lang/AbstractStringBuilder.putStringAt                            252367<br>java/lang/AbstractStringBuilder.getCoder                              252367<br>java/lang/String.getBytes                                             253184<br>java/lang/AbstractStringBuilder.append                                258491<br>java/lang/Object.&lt;init&gt;                                               258601<br>java/lang/AbstractStringBuilder.ensureCapacityInternal                258611<br>java/lang/String.isLatin1                                             265540<br>java/lang/StringBuilder.append                                        286637<br>jdk/internal/misc/Unsafe.putInt                                       361628<br>java/lang/System.arraycopy                                            399118<br>java/lang/String.length                                               427242<br>jdk/internal/misc/Unsafe.getInt                                       700137<br>java/lang/String.coder                                               1268791<br></code></pre></td></tr></table></figure>
+<p>最频繁的是 <code>java/lang/String.code()</code>，1 268 791 次。这个工具必须配 <code>-XX:+ExtendedDtraceProbes</code>，开销巨大，应用速度掉到十分之一以下。</p>
+<h3 id="3-12-1-BCC">3.12.1 BCC</h3>
+<p>用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">javacalls [options] pid [interval]<br></code></pre></td></tr></table></figure>
+<p>选项：</p>
+<ul>
+<li><code>-L</code>：显示方法延迟，而不是调用计数。</li>
+<li><code>-m</code>：延迟单位改成毫秒。</li>
+</ul>
+<p>javacalls 是 BCC <code>tools/lib</code> 下 <code>ucalls</code> 的封装，ucalls 支持多种语言。</p>
+<h3 id="3-12-2-bpftrace">3.12.2 bpftrace</h3>
+<p>bpftrace 版本源码：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing Java method calls. Ctrl-C to end.\n&quot;);<br>&#125;<br><br>usdt:/.../libjvm.so:hotspot:method_entry<br>&#123;<br>    @[str(arg1, arg2), str(arg3, arg4)] = count();<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>映射的键是两个字符串：类名和方法名，分别由 <code>arg1/arg2</code> 和 <code>arg3/arg4</code> 给出（指针加长度）。和 BCC 版一样，只配 <code>-XX:+ExtendedDtraceProbes</code> 使用，性能损失很大。<a target="_blank" rel="noopener" href="http://libjvm.so">libjvm.so</a> 的完整路径要换成真实的。</p>
+<h2 id="3-13-javaflow">3.13 javaflow</h2>
+<p><code>javaflow</code> 是 BCC 工具，展示 Java 方法的调用路径：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs text"># javaflow 16914<br>Tracing method calls in java process 16914... Ctrl-C to quit.<br>CPU PID  TID  TIME(us) METHOD<br>  5  622  652  0.135    -&gt; sun/awt/SunToolkit-.awtUnlock<br>  5  622  652  0.135        -&gt; java/util/concurrent/locks/ReentrantLock.unlock<br>  5  622  652  0.135            -&gt; java/util/concurrent/locks/AbstractQueuedSynchronize...<br>  5  622  652  0.135                -&gt; java/util/concurrent/locks/ReentrantLock$Sync.tryR...<br>  5  622  652  0.135                    -&gt; java/util/concurrent/locks/AbstractQueuedSynchron...<br>  5  622  652  0.135                    &lt;- java/util/concurrent/locks/AbstractQueuedSynchron...<br>  5  622  652  0.135            &lt;- java/util/concurrent/locks/ReentrantLock.unlock<br>  5  622  652  0.135        &lt;- java/lang/Thread.currentThread<br>  5  622  652  0.135    &lt;- sun/awt/SunToolkit-.awtUnlock<br>  5  622  652  0.135    -&gt; sun/awt/X11/XToolkit.getNextTaskTime<br>  5  622  652  0.135        -&gt; sun/awt/X11/XToolkit.waitForEvents<br>  5  622  652  0.135            -&gt; sun/awt/SunToolkit-.awtUnlock<br>[...]<br>  1  622  654  4.159                        &lt;- sun/java2d/SunGraphics2D.drawI...<br>Possibly lost 9 samples<br>  1  622  654  4.159                        &lt;- net/sf/freecol/common/model/Ti...<br>Possibly lost 9 samples<br>  1  622  654  4.159                        &lt;- java/util/AbstractList.&lt;init&gt;<br>[...]<br></code></pre></td></tr></table></figure>
+<p><code>-&gt;</code> 是方法进入，<code>&lt;-</code> 是返回，每进一层缩进加深，代码流一目了然。这里也用了 <code>-XX:+ExtendedDtraceProbes</code>，开销很高，应用可能慢到十分之一以下。输出里的“Possibly lost 9 samples”是 BPF 工具跟不上事件频率：作为安全措施，事件被丢弃而不是阻塞应用，同时告知用户丢了。</p>
+<p>用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">javaflow [option] pid<br></code></pre></td></tr></table></figure>
+<p>选项：</p>
+<ul>
+<li><code>-M METHOD</code>：只跟踪有这个前缀的调用。</li>
+</ul>
+<p>javaflow 是 BCC <code>tools/lib</code> 下 <code>uflow</code> 的封装，uflow 支持多种语言。</p>
+<h2 id="3-14-javagc">3.14 javagc</h2>
+<p><code>javagc</code> 是 BCC 工具，展示 JVM 的垃圾回收事件：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># javagc 16914<br>Tracing garbage collections in java process 16914... Ctrl-C to quit.<br>START    TIME(us) DESCRIPTION<br>5.586     1330.00 None<br>5.586     1339.00 None<br>5.586     1340.00 None<br>5.586     1342.00 None<br>5.586     1344.00 None<br>[...]<br></code></pre></td></tr></table></figure>
+<p><code>START</code> 是 GC 事件相对工具启动时刻的偏移，单位秒；<code>TIME</code> 是 GC 持续时间，单位微秒。这个工具用的是标准 Java USDT 探针，不需要 <code>ExtendedDtraceProbes</code>。</p>
+<p>用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">javac [options] pid<br></code></pre></td></tr></table></figure>
+<p>选项：</p>
+<ul>
+<li><code>-m</code>：时间单位改成毫秒。</li>
+</ul>
+<p>javagc 是 BCC <code>ugc</code> 的封装，ugc 支持多种语言。</p>
+<h2 id="3-15-javaobjnew">3.15 javaobjnew</h2>
+<p><code>javaobjnew</code> 是 BCC 工具，对 Java 的对象分配计数。用 <code>-C 10</code> 显示分配次数最多的前 10 个：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs text"># javaobjnew 25102<br>Tracing allocations in process 25102 (language: java)... Ctrl-C to quit.<br>^C<br>NAME/TYPE                                       # ALLOCS      # BYTES<br>java/util/ArrayList                               429837            0<br>[Ljava/lang/Object;                               434980            0<br>java/util/ArrayList$Itr                           458430            0<br>java/util/HashMap$KeySet                          545194            0<br>[B                                                550624            0<br>java/util/HashMap$Node                            572089            0<br>net/sf/freecol/common/model/Map$Position          663721            0<br>java/util/HashSet                                 696829            0<br>java/util/HashMap                                 714633            0<br>java/util/HashMap$KeyIterator                     904244            0<br></code></pre></td></tr></table></figure>
+<p>最多的是 <code>java/util/HashMap$KeyIterator</code>，904 244 次。<code>BYTES</code> 列全是 0，因为这个工具还不支持 Java 的对象大小。</p>
+<p>同样要 <code>-XX:+ExtendedDtraceProbes</code>，开销很大。</p>
+<p>用法：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">javaobjnew [options] pid [interval]<br></code></pre></td></tr></table></figure>
+<p>选项：</p>
+<ul>
+<li><code>-C TOP_COUNT</code>：按分配数量排序，只显示前 TOP_COUNT 个对象。</li>
+<li><code>-S TOP_SIZE</code>：按总字节数排序，只显示前 TOP_SIZE 个对象。</li>
+</ul>
+<p>javaobjnew 是 BCC <code>tools/lib</code> 下 <code>uobjnew</code> 的封装，uobjnew 支持多种语言，有些语言能填 <code>BYTES</code>。</p>
+<h2 id="3-16-Java-单行程序">3.16 Java 单行程序</h2>
+<p>同一个功能用 BCC 和 bpftrace 各写一遍。</p>
+<h3 id="3-16-1-BCC">3.16.1 BCC</h3>
+<p>对以 <code>jni_Call</code> 开头的 JNI 事件计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;/.../libjvm.so:jni_Call*&#x27;<br></code></pre></td></tr></table></figure>
+<p>对 Java 方法事件计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount -p $(pidof java) &#x27;u:/.../libjvm.so:method*&#x27;<br></code></pre></td></tr></table></figure>
+<p>对 Java 调用栈以 49Hz 采样，带线程名：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">profile -p $(pidof java) -UF 49<br></code></pre></td></tr></table></figure>
+<h3 id="3-16-2-bpftrace">3.16.2 bpftrace</h3>
+<p>JNI 事件计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;u:/.../libjvm.so:jni_Call* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>Java 方法事件计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;usdt:/.../libjvm.so:method* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>带线程名的 49Hz 用户态栈采样：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;profile:hz:49 /execcname == &quot;java&quot;/ &#123; @[ustack, comm] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>这一行要表达的是按进程名过滤 Java。</p>
+<p>跟踪方法的编译：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -p $(pgrep -n java) -e &#x27;U:/.../libjvm.so:method_compile_begin<br>&#123; printf(&quot;compiling: %s\n&quot;, str(arg4, arg5)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪类的加载：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -p $(pgrep -n java) -e &#x27;U:/.../libjvm.so:class_loaded &#123;<br>printf(&quot;loaded: %s\n&quot;, str(arg0, arg1)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>对对象分配计数（需要 <code>ExtendedDtraceProbes</code>）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -p $(pgrep -n java) -e &#x27;U:/.../libjvm.so:object_alloc &#123;<br>@[str(arg1, arg2)] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<h1>四、bash shell</h1>
+<p>最后一个语言例子是解释型：bash shell。解释型语言比编译型慢很多，因为它执行目标程序每一步时都在跑自己的函数，所以一般不会拿来做性能分析——追求性能的场景根本不会选它。对解释器做 BPF 跟踪，真实需求往往是<strong>定位错误</strong>，不是调优。</p>
+<p>跟踪解释型语言的方式因语言而异，反映的是解释器内部怎么运作。这一节展示作者如何对一个不熟悉的语言下手，进而确定怎么跟踪；这套方法可以搬到别的解释器上。</p>
+<p>前面跟踪过 bash 的 <code>readline()</code>，但没有深入。本节跟踪 bash 函数和内置命令，再写工具把过程自动化。bash 相关的工具很少，表就两个。</p>
+<p><strong>bash shell 相关工具</strong></p>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>来源</th>
+<th>目标</th>
+<th>描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bashfunc</td>
+<td>本书</td>
+<td>bash</td>
+<td>跟踪 bash 函数调用</td>
+</tr>
+<tr>
+<td>bashfunclat</td>
+<td>本书</td>
+<td>bash</td>
+<td>跟踪 bash 函数调用时长</td>
+</tr>
+</tbody>
+</table>
+<p>bash 怎么编译，直接决定符号在哪。先看 Ubuntu 上的 bash 链接了哪些库：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text">$ ldd /bin/bash<br>        linux-vdso.so.1 (0x00007ffe7197b000)<br>        libtinfo.so.5 =&gt; /lib/x86_64-linux-gnu/libtinfo.so.5 (0x00007f08aeb86000)<br>        libdl.so.2 =&gt; /lib/x86_64-linux-gnu/libdl.so.2 (0x00007f08ae982000)<br>        libc.so.6 =&gt; /lib/x86_64-linux-gnu/libc.so.6 (0x00007f08ae591000)<br>        /lib64/ld-linux-x86-64.so.2 (0x00007f08af0ca000)<br></code></pre></td></tr></table></figure>
+<p>跟踪目标是 <code>/bin/bash</code> 和上面这些动态库。为什么要看这个？有些发行版把 <code>readline()</code> 编进 <code>/bin/bash</code>，另一些链接 <code>libreadline</code>，从库里调用。函数在哪个模块，uprobe 就得挂哪个路径，猜错了挂不上。</p>
+<blockquote>
+<p>准备工作</p>
+</blockquote>
+<p>作者重新编译了一份 bash：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">CFLAGS=-fno-omit-frame-pointer ./configure<br>make<br></code></pre></td></tr></table></figure>
+<p>开了帧指针，回溯能用；编出来的二进制带本地符号表，不像 <code>/bin/bash</code> 那样被剥掉。</p>
+<blockquote>
+<p>示例程序</p>
+</blockquote>
+<p>分析用的 <code>welcome.sh</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/home/bgreg/Build/bash-4.4.18/bash<br><br>function welcome &#123;<br>    echo &quot;Hello, World!&quot;<br>    echo &quot;Hello, World!&quot;<br>    echo &quot;Hello, World!&quot;<br>&#125;<br><br>welcome<br>welcome<br>welcome<br>welcome<br>welcome<br>welcome<br>welcome<br>sleep 60<br></code></pre></td></tr></table></figure>
+<p>程序调用 <code>welcome</code> 函数 7 次，每次调用三次 <code>echo</code>（bash 内置动作），一共 21 次。7 和 3 是作者挑的，方便在跟踪输出里一眼数出来。他平时爱用 23 这个素数，但那样例子太长。</p>
+<h2 id="4-1-函数计数">4.1 函数计数</h2>
+<p>用 BCC 的 <code>funccount</code>，先猜函数调用由名字里带 <code>func</code> 的内部函数执行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount &#x27;p:/home/bgreg/Build/bash-4.4.18/bash:*func*&#x27;<br>Tracing 55 functions for &quot;p:/home/bgreg/Build/bash-4.4.18/bash:*func*&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                 COUNT<br>copy_function_def                         1<br>sv_funcnest                               1<br>dispose_function_def                       1<br>bind_function                              1<br>make_function_def                          1<br>execute_intern_function                    1<br>init_funcname_var                          1<br>bind_function_def                          2<br>dispose_function_def_contents              2<br>map_over_funcs                             2<br>copy_function_def_contents                 2<br>make_func_export_array                     2<br>restore_funcarray_state                    7<br>execute_function                           7<br>find_function_def                          9<br>make_funcname_visible                     14<br>execute_builtin_or_function               28<br>get_funcname                              29<br>find_function                              31<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>期间跑了 <code>welcome.sh</code>。猜测基本对：<code>restore_funcarray_state()</code> 和 <code>execute_function()</code> 各 7 次，正好等于函数调用次数。看名字，<code>execute_function</code> 更像真正干活的。</p>
+<p>那其他 <code>execute_</code> 开头的函数呢？再统计：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount &#x27;p:/home/bgreg/Build/bash-4.4.18/bash:execute_*&#x27;<br>Tracing 29 functions for &quot;p:/home/bgreg/Build/bash-4.4.18/bash:execute_*&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                 COUNT<br>execute_env_file                          1<br>execute_intern_function                   1<br>execute_disk_command                      1<br>execute_function                          7<br>execute_connection                       14<br>execute_builtin                          21<br>execute_command                          23<br>execute_builtin_or_function              28<br>execute_simple_command                   29<br>execute_command_internal                 51<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>几个数字很说明问题：<code>execute_builtin()</code> 21 次，正好等于 <code>echo</code> 的调用次数；要跟踪 <code>echo</code> 和其他内置命令，从它下手。<code>execute_command()</code> 23 次，大概是 21 次 <code>echo</code> 加上函数声明和对 <code>sleep</code> 的调用。<code>execute_command</code> 看起来是理解 bash 执行流程的另一个关键函数。</p>
+<h2 id="4-2-函数参数跟踪（bashfunc-bt）">4.2 函数参数跟踪（<a target="_blank" rel="noopener" href="http://bashfunc.bt">bashfunc.bt</a>）</h2>
+<p>现在跟踪 <code>execute_function()</code>，目标是让它打印执行的是哪个函数，最好能从参数里直接拿到名字。bash 的源码 <code>execute_cmd.c</code> 里：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text">static int<br>execute_function (var, words, flags, fds_to_close, async, subshell)<br>     SHELL_VAR *var;<br>     WORD_LIST *words;<br>     int flags;<br>     struct fd_bitmap *fds_to_close;<br>     int async, subshell;<br>&#123;<br>  int return_val, result;<br>[...]<br>  if (subshell == 0)<br>    &#123;<br>      begin_unwind_frame (&quot;function_calling&quot;);<br>      push_context (var-&gt;name, subshell, temporary_env);<br>[...]<br></code></pre></td></tr></table></figure>
+<p>第一个参数 <code>var</code> 就是被执行的函数，类型 <code>SHELL_VAR</code>，定义在 <code>variables.h</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs text">typedef struct variable &#123;<br>  char *name;                   /* Symbol that the user types. */<br>  char *value;                  /* Value that is returned. */<br>  char *exportstr;              /* String for the environment. */<br>  sh_var_value_func_t *dynamic_value;   /* Function called to return a &#x27;dynamic&#x27;<br>                                           value for a variable, like $SECONDS<br>                                           or $RANDOM. */<br>  sh_var_assign_func_t *assign_func; /* Function called when this &#x27;special<br>                                        variable&#x27; is assigned a value in<br>                                        bind_variable. */<br>  int attributes;               /* export, readonly, array, invisible... */<br>  int context;                  /* Which context this variable belongs to. */<br>&#125; SHELL_VAR;<br></code></pre></td></tr></table></figure>
+<p><code>char *</code> 成员的跟踪很直接。用 bpftrace 读 <code>name</code>，结构体可以 <code>#include</code> 头文件，也可以直接在 bpftrace 里定义。先看包含头文件的版本，<code>bashfunc.bt</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>#include &quot;/home/bgreg/Build/bash-4.4.18/variables.h&quot;<br><br>uprobe:/home/bgreg/Build/bash-4.4.18/bash:execute_function<br>&#123;<br>    $var = (struct variable *)arg0;<br>    printf(&quot;function: %s\n&quot;, str($var-&gt;name));<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>运行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text"># ./bashfunc.bt<br>/home/bgreg/Build/bash-4.4.18/variables.h:24:10: fatal error: &#x27;stdc.h&#x27; file not found<br>Attaching 1 probe...<br>function: welcome<br>function: welcome<br>function: welcome<br>function: welcome<br>function: welcome<br>function: welcome<br>function: welcome<br>^C<br></code></pre></td></tr></table></figure>
+<p>成功了，7 次 <code>welcome</code>。开头有一条找不到 <code>stdc.h</code> 的警告，头文件依赖没配全，但探针还是挂上了。</p>
+<p>第二种方式是在 bpftrace 里直接定义结构体。这里只需要第一个成员，所以只声明它，叫“部分”结构体：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>struct variable_partial &#123;<br>    char *name;<br>&#125;;<br><br>uprobe:/home/bgreg/Build/bash-4.4.18/bash:execute_function<br>&#123;<br>    $var = (struct variable_partial *)arg0;<br>    printf(&quot;function: %s\n&quot;, str($var-&gt;name));<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>运行同样的输出，没有错误，也不依赖 bash 源码。</p>
+<p>要注意：<strong>uprobes 不是稳定接口</strong>。bash 改了函数名或者参数定义，这个程序就可能失效。这也是后面要提 USDT 的原因。</p>
+<h2 id="4-3-函数执行时长（bashfunclat-bt）">4.3 函数执行时长（<a target="_blank" rel="noopener" href="http://bashfunclat.bt">bashfunclat.bt</a>）</h2>
+<p>能跟踪调用了，再看函数延迟。把 <code>welcome.sh</code> 改成：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">function welcome &#123;<br>    echo &quot;Hello, World!&quot;<br>    sleep 0.3<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>函数里有一个已知的 0.3 秒延迟。用 BCC 的 <code>funclatency</code> 测 <code>execute_function()</code> 是否会等 shell 函数跑完：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># funclatency -m /home/bgreg/Build/bash-4.4.18/bash:execute_function<br>Tracing 1 functions for &quot;/home/bgreg/Build/bash-4.4.18/bash:execute_function&quot;... Hit Ctrl-C to end.<br>^C<br><br>Function = execute_function [7083]<br>     msecs               : count     distribution<br>         0 -&gt; 1        : 0        |                                        |<br>         2 -&gt; 3        : 0        |                                        |<br>         4 -&gt; 7        : 0        |                                        |<br>         8 -&gt; 15       : 0        |                                        |<br>        16 -&gt; 31       : 0        |                                        |<br>        32 -&gt; 63       : 0        |                                        |<br>        64 -&gt; 127      : 0        |                                        |<br>       128 -&gt; 255      : 0        |                                        |<br>       256 -&gt; 511      : 7        |****************************************|<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>7 次全落在 256–511 毫秒的桶里，和预期的 0.3 秒吻合。说明在这个函数上测延迟，得到的就是 shell 函数的执行时长。</p>
+<p>改成 bpftrace 工具 <code>bashfunclat.bt</code>，按函数名打直方图：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>struct variable_partial &#123;<br>    char *name;<br>&#125;;<br><br>BEGIN<br>&#123;<br>    printf(&quot;Tracing bash function latency, Ctrl-C to end.\n&quot;);<br>&#125;<br><br>uprobe:/home/bgreg/Build/bash-4.4.18/bash:execute_function<br>&#123;<br>    $var = (struct variable_partial *)arg0;<br>    @name[tid] = $var-&gt;name;<br>    @start[tid] = nsecs;<br>&#125;<br><br>uretprobe:/home/bgreg/Build/bash-4.4.18/bash:execute_function<br>/@start[tid]/<br>&#123;<br>    @ms[str(@name[tid])] = hist((nsecs - @start[tid]) / 1000000);<br>    delete(@name[tid]);<br>    delete(@start[tid]);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>uprobe 里按线程保存函数名指针和起始时间戳，uretprobe 里算差值、按名字打直方图，再把临时映射删掉。输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># ./bashfunclat.bt<br>Attaching 3 probes...<br>Tracing bash function latency, Ctrl-C to end.<br>^C<br><br>@ms[welcome]:<br>[256, 512)           7 |@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@|<br></code></pre></td></tr></table></figure>
+<p>延迟可以按事件逐条显示，也可以画成线性直方图，看需要。</p>
+<h2 id="4-4-bin-bash">4.4 /bin/bash</h2>
+<p>到这一步太顺利了，作者担心它代表不了跟踪解释器真正的困难。换成默认的 <code>/bin/bash</code> 才能看到问题。前面那些工具都是对作者自己编的 bash 插桩，那份二进制带本地符号表和帧指针。把 <code>welcome.sh</code> 的 shebang 改成 <code>/bin/bash</code>，之前写的 BPF 工具就不工作了。</p>
+<p>回到开头，对 <code>/bin/bash</code> 里带 <code>func</code> 的函数计数：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount &#x27;p:/bin/bash:*func*&#x27;<br>Tracing 36 functions for &quot;p:/bin/bash:*func*&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                 COUNT<br>copy_function_def                         1<br>sv_funcnest                               1<br>dispose_function_def                       1<br>bind_function                              1<br>make_function_def                          1<br>bind_function_def                          2<br>dispose_function_def_contents              2<br>map_over_funcs                             2<br>copy_function_def_contents                 2<br>restore_funcarray_state                    7<br>find_function_def                          9<br>make_funcname_visible                     14<br>find_function                             32<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p><code>execute_function()</code> 不见了。用 <code>readelf</code> 和 <code>file</code> 看原因：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">$ readelf --syms --dyn-syms /home/bgreg/Build/bash-4.4.18/bash<br>[...]<br>  2324: 000000000004cc49   195 FUNC    GLOBAL DEFAULT   14 restore_funcarray_state<br>[...]<br>   298: 000000000004cd0c  2326 FUNC    LOCAL  DEFAULT   14 execute_function<br>[...]<br>$ file /bin/bash /home/bgreg/Build/bash-4.4.18/bash<br>/bin/bash:                     ELF 64-bit LSB ..., stripped<br>/home/bgreg/Build/bash-4.4.18/bash: ELF 64-bit LSB ..., not stripped<br></code></pre></td></tr></table></figure>
+<p><code>execute_function()</code> 是 LOCAL 符号，<code>/bin/bash</code> 被 strip 时把它剥掉了，只留下 <code>restore_funcarray_state</code> 这类全局符号。</p>
+<p>还有线索：funccount 显示 <code>restore_funcarray_state()</code> 被调了 7 次，正好等于已知负载。查它和函数调用有没有关系，用 BCC 的 <code>stackcount</code> 打调用栈：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># stackcount -P /bin/bash:restore_funcarray_state<br>Tracing 1 functions for &quot;/bin/bash:restore_funcarray_state&quot;... Hit Ctrl-C to end.<br>^C<br>    [unknown]<br>    [unknown]<br>    welcome0.sh [8514]<br>        7<br><br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>这个栈是断的——放这里就是为了展示 <code>/bin/bash</code> 默认的栈长什么样。这也是作者要重新编译 bash、开帧指针的原因之一。重编后的版本：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><code class="hljs text"># stackcount -P /home/bgreg/Build/bash-4.4.18/bash:restore_funcarray_state<br>Tracing 1 functions for &quot;/home/bgreg/Build/bash-4.4.18/bash:restore_funcarray_state&quot;... Hit Ctrl-C to end.<br>^C<br>    restore_funcarray_state<br>    without_interrupts<br>    run_unwind_frame<br>    execute_function<br>    execute_builtin_or_function<br>    execute_simple_command<br>    execute_command_internal<br>    execute_command<br>    reader_loop<br>    main<br>    __libc_start_main<br>    [unknown]<br>    welcome.sh [8542]<br>        7<br><br>Detaching...<br></code></pre></td></tr></table></figure>
+<p><code>restore_funcarray_state()</code> 是作为 <code>execute_function()</code> 的子函数被调的，确实和 shell 函数调用有关。</p>
+<p>这个函数在 <code>execute_cmd.c</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">void<br>restore_funcarray_state (fa)<br>     struct func_array_state *fa;<br>&#123;<br></code></pre></td></tr></table></figure>
+<p><code>func_array_state</code> 定义在 <code>execute_cmd.h</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">struct func_array_state<br>&#123;<br>  ARRAY *funcname_a;<br>  SHELL_VAR *funcname_v;<br>  ARRAY *source_a;<br>  SHELL_VAR *source_v;<br>  ARRAY *lineno_a;<br>  SHELL_VAR *lineno_v;<br>&#125;;<br></code></pre></td></tr></table></figure>
+<p>这像是运行函数时创建本地上下文用的。作者猜 <code>funcname_a</code> 或 <code>funcname_v</code> 里有被调函数的名字，于是照 <code>bashfunc.bt</code> 的办法声明结构体、打印字符串。这次没找到函数名。</p>
+<p>往下走有很多条路，但基于 uprobes 这种不稳定接口，没有哪条是必然正确的（正确做法是 USDT）。比如：</p>
+<ul>
+<li>funccount 还显示了一些有意思的函数：<code>find_function()</code>、<code>make_funcname_visible()</code>、<code>find_function_def()</code>，调用次数都比已知函数多。函数名可能在它们的参数或返回值里，可以缓存下来，等到 <code>restore_funcarray_state()</code> 时再查。</li>
+<li>stackcount 显示了高级函数的调用链：这些符号还在 <code>/bin/bash</code> 里吗？也许它们提供了另一条跟踪路径。</li>
+</ul>
+<p>看第二条路，<code>/bin/bash</code> 里有哪些 <code>execute</code> 函数可见：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text"># funccount &#x27;/bin/bash:execute_*&#x27;<br>Tracing 4 functions for &quot;/bin/bash:execute_*&quot;... Hit Ctrl-C to end.<br>^C<br>FUNC                                 COUNT<br>execute_command                          24<br>execute_command_internal                 52<br>Detaching...<br></code></pre></td></tr></table></figure>
+<p>只剩两个，<code>execute_command()</code> 和 <code>execute_command_internal()</code>。源码显示 <code>execute_command()</code> 负责很多东西，包括很多函数调用，可以通过第一个参数的类型数值判断。这指向另一条路：过滤函数调用，用其他参数定位函数名。</p>
+<p>第一条路立刻见效：<code>find_function()</code> 用第一个参数当名字，把它缓存下来后面查。更新后的 <code>bashfunc.bt</code>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs text">#!/usr/local/bin/bpftrace<br><br>uprobe:/bin/bash:find_function_def<br>&#123;<br>    @currfunc[tid] = arg0;<br>&#125;<br><br>uprobe:/bin/bash:restore_funcarray_state<br>&#123;<br>    printf(&quot;function: %s\n&quot;, str(@currfunc[tid]));<br>    delete(@currfunc[tid]);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>输出：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text"># bashfunc.bt<br>Attaching 2 probes...<br>function: welcome<br>function: welcome<br>function: welcome<br>function: welcome<br>function: welcome<br>function: welcome<br>function: welcome<br></code></pre></td></tr></table></figure>
+<p>能工作，但依赖特定版本的 bash 和它的实现。换个 bash 版本，符号名、调用顺序一变，就得重来。</p>
+<h2 id="4-5-bin-bash-USDT">4.5 /bin/bash USDT</h2>
+<p>要让跟踪不受 bash 内部实现变化的影响，正路是往代码里加 USDT。想象有这种格式的探针：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">bash:execute_function_entry(char *name, char **args, char *file, int linenum)<br>bash:execute_function_return(char *name, int retval, char *file, int linenum)<br></code></pre></td></tr></table></figure>
+<p>有了它，打印函数名、参数、返回值、延迟、源码文件、行号都很自然。</p>
+<p>Solaris 系统的 Bourne shell 已经加过 shell 插桩的 USDT，探针定义如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs text">provider sh &#123;<br>    probe function-entry(file, function, lineno);<br>    probe function-return(file, function, rval);<br>    probe builtin-entry(file, function, lineno);<br>    probe builtin-return(file, function, rval);<br>    probe command-entry(file, function, lineno);<br>    probe command-return(file, function, rval);<br>    probe script-start(file);<br>    probe script-done(file, rval);<br>    probe subshell-entry(file, childpid);<br>    probe subshell-return(file, rval);<br>    probe line(file, lineno);<br>    probe variable-set(file, variable, value);<br>    probe variable-unset(file, variable);<br>&#125;;<br></code></pre></td></tr></table></figure>
+<p>这套定义可以作为未来 bash USDT 探针的参考。</p>
+<h2 id="4-6-bash-单行程序">4.6 bash 单行程序</h2>
+<h3 id="4-6-1-BCC">4.6.1 BCC</h3>
+<p>对 execute 类型计数（要求符号）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;/bin/bash:execute_*&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪交互式命令输入：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">trace &#x27;r:/bin/bash:readline &quot;%s&quot;, retval&#x27;<br></code></pre></td></tr></table></figure>
+<h3 id="4-6-2-bpftrace">4.6.2 bpftrace</h3>
+<p>对 execute 类型计数（要求符号）：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;uprobe:/bin/bash:execute_* &#123; @[probe] = count(); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<p>跟踪交互式命令输入：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">bpftrace -e &#x27;ur:/bin/bash:readline &#123; printf(&quot;read: %s\n&quot;, str(retval)); &#125;&#x27;<br></code></pre></td></tr></table></figure>
+<h1>五、其他语言</h1>
+<p>语言和运行时还有很多，而且一直在增加。要对一个没见过的语言插桩，先看它怎么实现：编译成二进制、JIT 编译执行、解释执行，还是几种方式的组合？C（编译型）、Java（JIT 型）、bash（解释型）三条路走完，就有了一个可用的起点和一套已知的坑。</p>
+<h2 id="5-1-JavaScript（Node-js）">5.1 JavaScript（Node.js）</h2>
+<p>JavaScript 的跟踪和 Java 类似。Node.js 用 v8 运行时，Google 为 Chrome 开发的，既能解释执行 JavaScript 函数，也能 JIT 编译成本地代码，运行时还管内存和垃圾回收。</p>
+<h3 id="5-1-1-USDT-探针">5.1.1 USDT 探针</h3>
+<p>JavaScript 有内置 USDT 探针，还有 <code>node-usdt</code> 库可以加动态探针。Linux 发行版不会预装开启 USDT 的 Node.js，要用源码加 <code>--with-dtrace</code> 重编：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text">$ wget https://nodejs.org/dist/v12.4.0/node-v12.4.0.tar.gz<br>$ tar xf node-v12.4.0.tar.gz<br>$ cd node-v12.4.0<br>$ ./configure --with-dtrace<br>$ make<br></code></pre></td></tr></table></figure>
+<p>用 bpftrace 列出探针：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -l &#x27;usdt:/usr/local/bin/node&#x27;<br>usdt:/usr/local/bin/node:node:gc__start<br>usdt:/usr/local/bin/node:node:gc__done<br>usdt:/usr/local/bin/node:node:http__server__response<br>usdt:/usr/local/bin/node:node:net__stream__end<br>usdt:/usr/local/bin/node:node:net__server__connection<br>usdt:/usr/local/bin/node:node:http__client__response<br>usdt:/usr/local/bin/node:node:http__client__request<br>usdt:/usr/local/bin/node:node:http__server__request<br>[...]<br></code></pre></td></tr></table></figure>
+<p>覆盖垃圾回收、HTTP 请求和网络事件。更多细节见作者的网络博客“Linux bcc/BPF Node.js USDT Tracing”。</p>
+<h3 id="5-1-2-调用栈回溯">5.1.2 调用栈回溯</h3>
+<p>调用栈回溯本身能工作（基于帧指针），但把 JIT 编译的 JavaScript 函数地址翻译成名字，需要额外步骤。</p>
+<h3 id="5-1-3-符号">5.1.3 符号</h3>
+<p>和 Java 一样，JIT 函数地址翻译需要 <code>/tmp</code> 下额外的符号文件。Node.js v10.x 以上有两种方式：</p>
+<ol>
+<li>用 v8 的 <code>--perf_basic_prof</code> 或 <code>--perf_basic_prof_only_functions</code>。它们生成滚动更新的符号日志，不像 Java 只给一张快照。日志在进程运行期间不能关，时间一长会变成 GB 级的映射文件，大部分符号已经失效。</li>
+<li><code>linux-perf</code> 模块，把上面的选项和 Java 的 perf-map-agent 方式结合起来：先取堆上全部函数写入映射文件，之后有新函数编译就继续写，任何时刻都能抓到新函数。推荐这个方法。</li>
+</ol>
+<p>两种方式都要对符号文件做后处理，删掉过期项。</p>
+<p>另外推荐 <code>--interpreted-frames-native-stack</code>（v10.x 以上可用）。开了它，<code>perf</code> 和 BPF 工具能把解释执行的 JavaScript 函数翻译成真实名字，调用栈上不再是一串 <code>Interpreter</code>。</p>
+<p>需要外部 Node.js 符号的典型场景是 CPU 剖析和 CPU 火焰图，用 perf 和 BPF 工具都能生成。</p>
+<h3 id="5-1-4-函数跟踪">5.1.4 函数跟踪</h3>
+<p>目前没有 USDT 探针跟踪 JavaScript 函数，v8 的架构让这件事很难。就算有人加上，开销也会像 Java 一样巨大：使用时应用速度掉到十分之一以下。</p>
+<p>JavaScript 函数在用户态调用栈里是可见的，可以通过内核事件收集：时间采样、磁盘 I/O、TCP 事件、上下文切换。这能提供大量 Node.js 性能信息，包括函数上下文，而且不用付直接跟踪函数的代价。</p>
+<h2 id="5-2-C">5.2 C++</h2>
+<p>C++ 几乎可以像 C 一样跟踪：uprobe 挂函数入口，uretprobe 挂返回，编译器尊重帧指针时用帧指针回溯。和 C 的差别有几处：</p>
+<ul>
+<li><strong>符号名按 C++ 规则修饰</strong>。符号不是 <code>ClassLoader::initialize()</code>，而是 <code>_ZN11ClassLoader10initializeEv</code> 这种形式，跟踪时得用修饰名。BCC 和 bpftrace 打印符号时会解析回 C++ 形式。</li>
+<li><strong>对象和 <code>self</code> 参数可能不遵守处理器 ABI</strong>。成员函数的第一个参数常常是 <code>this</code>，参数位置整体后移。</li>
+</ul>
+<p>函数调用计数、延迟测量、调用栈显示都是直接的。通配符匹配函数名很有用，比如 <code>uprobe:/path:*ClassLoader*initialize*</code>。</p>
+<p>观察参数要多做工作。<code>self</code> 作为第一个参数时，其他参数要移动一位；字符串通常不是 C 字符串，而是 C++ 对象（比如 <code>std::string</code>），不能简单解引用。对象需要在 BPF 程序里定义结构体布局，才能定位成员。</p>
+<h2 id="5-3-Golang">5.3 Golang</h2>
+<p>Golang 编译成二进制，跟踪它和跟踪 C 的二进制类似，但在函数调用规范、协程、动态栈管理上有重要区别。正因为动态栈管理，<strong>uretprobes 在 Golang 程序里目前不安全</strong>，可能让目标程序崩溃。不同编译器也不一样：默认的 gc 生成静态链接二进制，gccgo 生成动态链接的。这些后面章节再展开。</p>
+<p>调试和跟踪 Go 还有其他方式：gdb 的 Go 运行时支持、Go 自带的 execution tracer、<code>gctrace</code>/<code>schedtrace</code> 加 <code>GODEBUG</code>。</p>
+<h3 id="5-3-1-调用栈回溯和符号">5.3.1 调用栈回溯和符号</h3>
+<p>默认情况下，Go gc 和 gccgo 都保留帧指针（Go 1.7 之后），最终二进制里也有符号。所以含 Go 函数的调用栈总能采集到用户态和内核态事件，基于时间的剖析可以直接用。</p>
+<h3 id="5-3-2-函数入口跟踪">5.3.2 函数入口跟踪</h3>
+<p>函数入口可以用 uprobes 跟踪。用 bpftrace 统计 Go 程序 <code>hello</code> 里以 <code>fmt</code> 开头的函数，这是 gc 编译的：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;uprobe:/home/bgreg/hello:fmt* &#123; @[probe] = count(); &#125;&#x27;<br>Attaching 42 probes...<br>^C<br><br>@[uprobe:/home/bgreg/hello:fmt.(*fmt).fmt_s]: 1<br>@[uprobe:/home/bgreg/hello:fmt.newPrinter]: 1<br>@[uprobe:/home/bgreg/hello:fmt.Fprintln]: 1<br>@[uprobe:/home/bgreg/hello:fmt.(*pp).fmtString]: 1<br>@[uprobe:/home/bgreg/hello:fmt.glob..func1]: 1<br>@[uprobe:/home/bgreg/hello:fmt.(*pp).printArg]: 1<br>@[uprobe:/home/bgreg/hello:fmt.(*pp).free]: 1<br>@[uprobe:/home/bgreg/hello:fmt.Println]: 1<br>@[uprobe:/home/bgreg/hello:fmt.init]: 1<br>@[uprobe:/home/bgreg/hello:fmt.(*pp).doPrintln]: 1<br>@[uprobe:/home/bgreg/hello:fmt.(*fmt).padString]: 1<br>@[uprobe:/home/bgreg/hello:fmt.(*fmt).truncate]: 1<br></code></pre></td></tr></table></figure>
+<p>跟踪期间跑了一次 <code>hello</code>，各函数调用一次，包括打印“Hello, World!”的 <code>fmt.Println()</code>。</p>
+<p>再看 gccgo 二进制里的同一组函数。gccgo 把 fmt 放在 libgo 库里，路径必须写出来：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt* &#123; @[probe] =<br>count(); &#125;&#x27;<br>Attaching 143 probes...<br>^C<br><br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.fmt.clearflags]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.fmt.truncate]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.Println]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.newPrinter]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.buffer.WriteByte]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.pp.printArg]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.pp.fmtString]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.fmt.fmt_s]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.pp.free]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.fmt.init]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.buffer.WriteString]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.pp.doPrintln]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.fmt.padString]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt.Fprintln]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt..import]: 1<br>@[uprobe:/usr/lib/x86_64-linux-gnu/libgo.so.13:fmt..go..func1]: 1<br></code></pre></td></tr></table></figure>
+<p>命名规范不同，但 <code>fmt.Println()</code> 两边都有。这些函数也能用 BCC 的 <code>funccount</code> 计数，gc 和 gccgo 分别用：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">funccount &#x27;/home/bgreg/hello:fmt.*&#x27;<br>funccount &#x27;go:fmt.*&#x27;<br></code></pre></td></tr></table></figure>
+<p><code>go:</code> 前缀是 BCC 对 Go 二进制符号的特殊支持。</p>
+<h3 id="5-3-3-函数入口参数">5.3.3 函数入口参数</h3>
+<p>gc 和 gccgo 的函数调用规范不同：gccgo 用标准 AMD64 ABI，gc 用 Plan 9 的<strong>栈传参</strong>。取参数的方式因此不同。gccgo 上常用的 <code>arg0...argN</code> 能工作，gc 上不行，得自己从栈上读。</p>
+<p>以 Go 新手指引 里的 <code>add(x int, y int)</code> 为例，参数是 42 和 13。gccgo 版本的插桩：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;uprobe:/home/bgreg/func:main*add &#123; printf(&quot;%d %d\n&quot;, arg0, arg1); &#125;&#x27;<br>Attaching 1 probe...<br>42 13<br></code></pre></td></tr></table></figure>
+<p>内置的 <code>arg0</code>、<code>arg1</code> 直接可用。注意要用 <code>gccgo -O0</code> 编译，别让编译器把函数内联掉。</p>
+<p>gc 编译的二进制：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text"># bpftrace -e &#x27;uprobe:/home/bgreg/Lang/go/func:main*add &#123; printf(&quot;%d %d\n&quot;,<br>    *(reg(&quot;sp&quot;) + 8), *(reg(&quot;sp&quot;) + 16)); &#125;&#x27;<br>Attaching 1 probe...<br>42 13<br></code></pre></td></tr></table></figure>
+<p>参数要从栈偏移读，通过 <code>reg(&quot;sp&quot;)</code> 访问。bpftrace 以后可能会支持 <code>arg0</code>、<code>arg1</code> 这类别名来指代“栈传递的参数”。编译要用 <code>go build -gcflags '-N -l' ...</code>，让 <code>add()</code> 不被内联。</p>
+<h3 id="5-3-4-函数返回">5.3.4 函数返回</h3>
+<p>当前 uretprobes 的实现让它在 Go 里不安全。Go 编译器会在任意时刻改调用栈，不会通知内核；内核可能已经在该位置放了 uretprobe 蹦床。一旦 uretprobe 被禁用，内核要把那个位置的字节恢复原样，可这时那里可能已经是 Go 程序的数据，一恢复就写坏了。后果是 Go 崩溃（这算幸运），或者带着损坏的数据继续跑（这更惨）。</p>
+<p>Gianluca Borello 试过一个方案：在函数返回点用 uprobes 代替 uretprobes。先反汇编找到返回指令的位置，再在那里挂 uprobe（参考资料 [150]）。</p>
+<p>另一个问题是 goroutine：运行时会把它们在不同 OS 线程之间调度，所以用线程 ID 做 key 测函数时长（比如 bpftrace 的 <code>@start[tid]</code>）不再可靠。</p>
+<h3 id="5-3-5-USDT">5.3.5 USDT</h3>
+<p>Salp 库通过 <code>libstapsdt</code> 提供动态 USDT，可以在 Go 代码里放静态探针点。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="print-no-link">#性能优化/调试</a>
+      
+        <a href="/tags/BPF/" class="print-no-link">#BPF</a>
+      
+        <a href="/tags/%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/" class="print-no-link">#文件系统</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>利用BPF分析不同编程语言</div>
+      <div>http://example.com/2026/09/26/利用BPF分析不同编程语言/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月26日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/30/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%86%85%E6%A0%B8/" title="利用BPF分析内核">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">利用BPF分析内核</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/24/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E7%BD%91%E7%BB%9C/" title="利用BPF分析网络">
+                        <span class="hidden-mobile">利用BPF分析网络</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

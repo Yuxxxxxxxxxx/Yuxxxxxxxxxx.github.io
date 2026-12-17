@@ -1,0 +1,778 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="std::string_view（C++17）是一个轻量、不可变的“字符串视图”类型：它不拥有字符缓冲区，只保存指向字符序列起始处的指针和长度（size）（类似于视图这个概念），用于以 O(1) 的代价表示子串、字面量或其他字符序列的只读窗口。它的设计是为了解决频繁读操作时不必要的内存拷贝问题，从而提高性能与通用性。 一、std::string_view 的实现原理 虽然标准没有规定具体的内部结构">
+<meta property="og:type" content="article">
+<meta property="og:title" content="C++17: std::string_view">
+<meta property="og:url" content="http://example.com/2026/09/07/C-17-std-string-view/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="std::string_view（C++17）是一个轻量、不可变的“字符串视图”类型：它不拥有字符缓冲区，只保存指向字符序列起始处的指针和长度（size）（类似于视图这个概念），用于以 O(1) 的代价表示子串、字面量或其他字符序列的只读窗口。它的设计是为了解决频繁读操作时不必要的内存拷贝问题，从而提高性能与通用性。 一、std::string_view 的实现原理 虽然标准没有规定具体的内部结构">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-09-07T06:00:26.000Z">
+<meta property="article:modified_time" content="2026-12-07T06:54:08.500Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="C++">
+<meta property="article:tag" content="C++17">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>C++17: std::string_view - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="C++17: std::string_view"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-09-07 14:00" pubdate>
+          星期一, 九月 7日 2026, 2:00 下午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          3k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          26 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">C++17: std::string_view</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <p><code>std::string_view</code>（C++17）是一个轻量、不可变的“字符串视图”类型：<strong>它不拥有字符缓冲区，只保存指向字符序列起始处的指针和长度（size）</strong>（类似于视图这个概念），用于以 O(1) 的代价表示子串、字面量或其他字符序列的只读窗口。它的设计是为了解决频繁读操作时不必要的内存拷贝问题，从而提高性能与通用性。</p>
+<h1>一、std::string_view 的实现原理</h1>
+<p>虽然标准没有规定具体的内部结构，但<strong>所有主流实现（libstdc++ / libc++ / MSVC STL）都使用两字段或三字段的简单结构</strong>：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-keyword">template</span>&lt;<span class="hljs-keyword">class</span> <span class="hljs-title class_">CharT</span>, <span class="hljs-keyword">class</span> <span class="hljs-title class_">Traits</span> = std::char_traits&lt;CharT&gt;&gt;<br><span class="hljs-keyword">class</span> basic_string_view &#123;<br>    <span class="hljs-type">const</span> CharT* _ptr;   <span class="hljs-comment">// 指向底层字符序列（不拥有）</span><br>    <span class="hljs-type">size_t</span>       _len;   <span class="hljs-comment">// 长度（不含 &#x27;\0&#x27;）</span><br>&#125;;<br></code></pre></td></tr></table></figure>
+<p>特点：</p>
+<ol>
+<li><strong>不拥有内存（non-owning view）</strong></li>
+<li>只保存两份轻量信息：指针 + 长度</li>
+<li>复制便宜：仅复制两个字（8 字节指针 + 8 字节 size）</li>
+<li>任何“子串操作”（substr、remove_prefix）都只改 <code>_ptr</code>/<code>_len</code>，<strong>O(1) 无分配</strong></li>
+</ol>
+<p>相比之下，<code>std::string</code> 除了指针外，还管理容量、分配器、部分还包含小字符串优化（SSO），同时有析构逻辑，成本完全不同。所以这样看<code>std::string</code>显然很重。</p>
+<p><code>std::string_view</code>的出现意义和重要性：</p>
+<ol>
+<li>减少内存拷贝：使用std::string_view可以避免不必要的字符串拷贝操作，特别是在函数参数传递和返回值返回时可以显著提高性能和效率。</li>
+<li><code>std::string_view</code>提供了类似<code>std::string</code>的接口，可以方便地进行字符串的访问和操作，例如查找子串、比较字符串、截取子串等，而无需额外的内存分配和释放。现有的基于<code>std::string</code>的代码可以无缝地迁移到使用<code>std::string_view</code>的代码。</li>
+<li><code>std::string_view</code>不仅可以用于处理<code>std::string</code>类型的字符串，还可以用于处理其他字符序列，包括字符数组、字符指针等。</li>
+</ol>
+<h1>二、std::string_view的基础知识</h1>
+<p><code>std::string_view</code>是对字符串的一种非拥有式（non-owning）表示，意味着它不拥有字符串的内存，而是通过指针和长度来引用现有的字符串数据。</p>
+<p><code>std::string_view</code>定义于C++标准库头文件``中，<code>std::string_view</code>的定义如下：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-keyword">namespace</span> std &#123;<br>    <span class="hljs-keyword">template</span>&lt;<span class="hljs-keyword">class</span> <span class="hljs-title class_">charT</span>, <span class="hljs-keyword">class</span> <span class="hljs-title class_">traits</span> = std::char_traits&lt;charT&gt;&gt;<br>    <span class="hljs-keyword">class</span> basic_string_view &#123;<br>    <span class="hljs-keyword">public</span>:<br>        <span class="hljs-comment">// 构造函数</span><br>        <span class="hljs-keyword">constexpr</span> <span class="hljs-built_in">basic_string_view</span>() <span class="hljs-keyword">noexcept</span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">(<span class="hljs-type">const</span> charT* str)</span></span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">(<span class="hljs-type">const</span> charT* str, <span class="hljs-type">size_t</span> len)</span></span>;<br>        <br>        <span class="hljs-comment">// 成员函数</span><br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-type">const</span> charT* <span class="hljs-title">data</span><span class="hljs-params">()</span> <span class="hljs-type">const</span> <span class="hljs-keyword">noexcept</span></span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-type">size_t</span> <span class="hljs-title">size</span><span class="hljs-params">()</span> <span class="hljs-type">const</span> <span class="hljs-keyword">noexcept</span></span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-type">bool</span> <span class="hljs-title">empty</span><span class="hljs-params">()</span> <span class="hljs-type">const</span> <span class="hljs-keyword">noexcept</span></span>;<br>        <span class="hljs-keyword">constexpr</span> charT <span class="hljs-keyword">operator</span>[](<span class="hljs-type">size_t</span> pos) <span class="hljs-type">const</span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> charT <span class="hljs-title">front</span><span class="hljs-params">()</span> <span class="hljs-type">const</span></span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> charT <span class="hljs-title">back</span><span class="hljs-params">()</span> <span class="hljs-type">const</span></span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> basic_string_view <span class="hljs-title">substr</span><span class="hljs-params">(<span class="hljs-type">size_t</span> pos, <span class="hljs-type">size_t</span> count = npos)</span> <span class="hljs-type">const</span></span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-type">int</span> <span class="hljs-title">compare</span><span class="hljs-params">(basic_string_view other)</span> <span class="hljs-type">const</span> <span class="hljs-keyword">noexcept</span></span>;<br>        <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-type">size_t</span> <span class="hljs-title">find</span><span class="hljs-params">(basic_string_view str, <span class="hljs-type">size_t</span> pos = <span class="hljs-number">0</span>)</span> <span class="hljs-type">const</span> <span class="hljs-keyword">noexcept</span></span>;<br>        <span class="hljs-comment">// ...</span><br>    &#125;;<br>    <br>    <span class="hljs-comment">// 类型别名</span><br>    <span class="hljs-keyword">using</span> string_view = basic_string_view&lt;<span class="hljs-type">char</span>&gt;;<br>    <span class="hljs-keyword">using</span> wstring_view = basic_string_view&lt;<span class="hljs-type">wchar_t</span>&gt;;<br>    <span class="hljs-keyword">using</span> u16string_view = basic_string_view&lt;<span class="hljs-type">char16_t</span>&gt;;<br>    <span class="hljs-keyword">using</span> u32string_view = basic_string_view&lt;<span class="hljs-type">char32_t</span>&gt;;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><code>std::string_view</code>实际上是一种模板类<code>basic_string_view</code>的一种实现。与之类似的还有<code>wstring_view</code>、<code>u8string_view</code>、<code>u16string_view</code>、<code>u32string_view</code>。</p>
+<p>std::string_view的特点：</p>
+<ol>
+<li>轻量级：<code>std::string_view</code> 本身只包含一个指向字符串数据的指针和一个长度，因此它的大小非常小。</li>
+<li>非拥有式：<code>std::string_view</code> 不拥有字符串数据的内存，它只是对现有字符串数据的引用。这意味着它可以安全地引用临时字符串、字符串字面量或其他字符串对象，而无需复制数据。</li>
+<li>零拷贝：由于 <code>std::string_view</code> 不拥有字符串数据，它可以在不进行数据复制的情况下对字符串进行操作。</li>
+<li>不可变性：<code>std::string_view</code> 是只读的，它提供了一系列成员函数来访问和操作字符串数据，但不能修改字符串的内容。</li>
+<li>字符串操作支持：<code>std::string_view</code> 提供了一组成员函数，例如 data()、size()、empty()、substr()、compare() 和 find() 等，使得对字符串数据的常见操作变得方便和高效。</li>
+</ol>
+<p>通过使用 <code>std::string_view</code>，可以在不引入额外的内存开销的情况下，对字符串进行查看和操作，这在许多情况下都是非常有用的。</p>
+<p>相比传统的字符串类型（如 <code>std::string</code> 或 C 风格的字符串），传统的字符串类型（如 <code>std::string</code> 或 C 风格的字符串）需要进行内存分配和拷贝操作，导致额外的开销和性能损失。而 <code>std::string_view</code> 则更加轻量级和高效，适用于对字符串进行读取和操作，特别是在函数参数传递、字符串处理和性能敏感的场景下。</p>
+<h2 id="2-1、构造函数">2.1、构造函数</h2>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-comment">//默认构造函数</span><br><span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">()</span> <span class="hljs-keyword">noexcept</span></span>;<br><span class="hljs-comment">//拷贝构造函数</span><br><span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">(<span class="hljs-type">const</span> string_view&amp; other)</span> <span class="hljs-keyword">noexcept</span> </span>= <span class="hljs-keyword">default</span>;<br><span class="hljs-comment">//直接构造，构造一个从s所指向的字符数组开始的前count个字符的视图</span><br><span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">(<span class="hljs-type">const</span> CharT* s, size_type count)</span></span>;<br><span class="hljs-comment">//直接构造，构造一个从s所指向的字符数组开始，到\0之前为止的视图，不包含空字符</span><br><span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">(<span class="hljs-type">const</span> CharT* s)</span></span>;<br></code></pre></td></tr></table></figure>
+<p><code>std::string_view</code> 的构造方法：</p>
+<ul>
+<li>默认构造方法：<code>std::string_view()</code>，创建一个空的 string_view。</li>
+<li>字符串指针构造方法：<code>std::string_view(const char* str)</code>，创建一个 string_view，指向以 null 结尾的C风格字符串。</li>
+<li>字符串指针和长度构造方法：<code>std::string_view(const char* str, size_t len)</code>，创建一个 string_view，指向给定长度的字符序列。</li>
+<li>std::string 构造方法：<code>std::string_view(const std::string&amp; str)</code>，创建一个 string_view，指向 std::string 对象的字符序列。</li>
+<li>字符串迭代器构造方法：<code>std::string_view(InputIt first, InputIt last)</code>，创建一个 string_view，指向 <code>[first, last)</code> 区间内的字符序列。</li>
+</ul>
+<p><code>std::string</code>类重载了从<code>string</code>到<code>string_view</code>的转换操作符：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-keyword">operator</span> std::<span class="hljs-built_in">basic_string_view</span>&lt;CharT, Traits&gt;() <span class="hljs-type">const</span> <span class="hljs-keyword">noexcept</span>;<br></code></pre></td></tr></table></figure>
+<p>因此可以通过std::string来构造一个 <code>std::string_view</code>：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-function">std::string_view <span class="hljs-title">foo</span><span class="hljs-params">(std::string(<span class="hljs-string">&quot;LionLong&quot;</span>))</span></span>;<br></code></pre></td></tr></table></figure>
+<p>这个过程其实包含三步：</p>
+<ol>
+<li>构造<code>std::string</code>的临时对象<code>a</code>；</li>
+<li>通过转换操作符将临时对象<code>a</code>转换为<code>string_view</code>类型的临时对象<code>b</code>；</li>
+<li>调用<code>std::string_view</code>的拷贝构造函数。</li>
+</ol>
+<h2 id="2-2、成员函数">2.2、成员函数</h2>
+<p><code>std::string_view</code> 的成员函数和操作符：</p>
+<ul>
+<li>data()：返回 string_view 所指向的字符序列的指针。</li>
+<li>size()、length()：返回string_view所指向的字符序列的长度。</li>
+<li>max_size()：返回可以容纳的最大长度。</li>
+<li>empty()：检查string_view是否为空，即长度是否为0。</li>
+<li>operator<a href></a>：访问string_view中指定位置的字符。</li>
+<li>at()：以安全的方式访问string_view中指定位置的字符，会进行边界检查。</li>
+<li>front()：返回string_view中第一个字符。</li>
+<li>find()：返回首次出现给定子串的位置。</li>
+<li>back()：返回string_view中最后一个字符。</li>
+<li>begin()：返回指向string_view中第一个字符的迭代器。</li>
+<li>end()：返回指向string_view末尾的迭代器。</li>
+<li>cbegin()：返回指向string_view中第一个字符的const迭代器。</li>
+<li>cend()：返回指向string_view末尾的const迭代器。</li>
+<li>substr()：返回一个新的string_view，包含原始string_view的子字符串。不同于std::string::substr()的时间复杂度O(n)，它的时间复杂度是O(1)。</li>
+<li>remove_prefix()：移除前缀，将string_view的起始位置向后移动指定数量的字符。</li>
+<li>remove_suffix()：移除后缀，将string_view的结束位置向前移动指定数量的字符。</li>
+<li>swap()：交换两个string_view的内容。</li>
+<li>compare()：比较两个视图是否相等。</li>
+<li>starts_with() ：C++20新增，判断视图是否以以给定的前缀开始。</li>
+<li>ends_with()：C++20新增，判断视图是否以给定的后缀结尾。</li>
+<li>contains()：C++23新增，判断视图是否包含给定的子串。</li>
+</ul>
+<p>这些成员函数与<code>std::basic_string</code>的相同成员函数完全兼容，可以认为是对其调用的一层封装。不同于<code>std::basic_string::data()</code>和字符串字面量，<code>data()</code>可以返回指向非空终止的缓冲区的指针。</p>
+<p><code>data()</code>示例：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;string_view&gt;</span></span><br><br><span class="hljs-keyword">using</span> <span class="hljs-keyword">namespace</span> std::string_view_literals;<br><br><span class="hljs-function"><span class="hljs-type">int</span> <span class="hljs-title">main</span><span class="hljs-params">()</span> </span>&#123;<br>    <span class="hljs-function">std::string_view <span class="hljs-title">sv</span><span class="hljs-params">(<span class="hljs-string">&quot;hello, LionLong&quot;</span>)</span></span>;<br>    std::cout &lt;&lt; <span class="hljs-string">&quot;sv = &quot;</span> &lt;&lt; sv<br>        &lt;&lt; <span class="hljs-string">&quot;, size() = &quot;</span> &lt;&lt; sv.<span class="hljs-built_in">size</span>()<br>        &lt;&lt; <span class="hljs-string">&quot;, data() = &quot;</span> &lt;&lt; sv.<span class="hljs-built_in">data</span>() &lt;&lt; std::endl;<br><br>    std::string_view sv2 = sv.<span class="hljs-built_in">substr</span>(<span class="hljs-number">0</span>, <span class="hljs-number">5</span>);<br>    std::cout &lt;&lt; <span class="hljs-string">&quot;sv2 = &quot;</span> &lt;&lt; sv2<br>        &lt;&lt; <span class="hljs-string">&quot;, size() = &quot;</span> &lt;&lt; sv<span class="hljs-number">2.</span><span class="hljs-built_in">size</span>()<br>        &lt;&lt; <span class="hljs-string">&quot;, data() = &quot;</span> &lt;&lt; sv<span class="hljs-number">2.</span><span class="hljs-built_in">data</span>() &lt;&lt; std::endl;<br><br>    std::string_view sv3 = <span class="hljs-string">&quot;hello\0 LionLong&quot;</span>;<br>    std::cout &lt;&lt; <span class="hljs-string">&quot;sv3 = &quot;</span> &lt;&lt; sv3<br>        &lt;&lt; <span class="hljs-string">&quot;, size() = &quot;</span> &lt;&lt; sv<span class="hljs-number">3.</span><span class="hljs-built_in">size</span>()<br>        &lt;&lt; <span class="hljs-string">&quot;, data() = &quot;</span> &lt;&lt; sv<span class="hljs-number">3.</span><span class="hljs-built_in">data</span>() &lt;&lt; std::endl;<br><br>    <span class="hljs-function">std::string_view <span class="hljs-title">sv4</span><span class="hljs-params">(<span class="hljs-string">&quot;hello\0 LionLong&quot;</span>)</span></span>;<br>    std::cout &lt;&lt; <span class="hljs-string">&quot;sv4 = &quot;</span> &lt;&lt; sv4<br>        &lt;&lt; <span class="hljs-string">&quot;, size() = &quot;</span> &lt;&lt; sv<span class="hljs-number">4.</span><span class="hljs-built_in">size</span>()<br>        &lt;&lt; <span class="hljs-string">&quot;, data() = &quot;</span> &lt;&lt; sv<span class="hljs-number">4.</span><span class="hljs-built_in">data</span>() &lt;&lt; std::endl;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>输出：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs cpp">sv = hello, LionLong, <span class="hljs-built_in">size</span>() = <span class="hljs-number">14</span>, <span class="hljs-built_in">data</span>() = hello, LionLong<br>sv2 = hello, <span class="hljs-built_in">size</span>() = <span class="hljs-number">5</span>, <span class="hljs-built_in">data</span>() = hello, LionLong<br>sv3 = hello LionLong, <span class="hljs-built_in">size</span>() = <span class="hljs-number">14</span>, <span class="hljs-built_in">data</span>() = hello<br>sv4 = hello, <span class="hljs-built_in">size</span>() = <span class="hljs-number">5</span>, <span class="hljs-built_in">data</span>() = hello<br></code></pre></td></tr></table></figure>
+<p>可以看到<code>data()</code>会返回的是起始位置的字符指针（const char*），以<code>data()</code>返回值进行打印会一直输出直到遇到空字符。因此使用<code>data()</code>需要非常小心。</p>
+<p><code>max_size()</code>示例：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs cpp">std::string_view sv;<br>std::cout &lt;&lt; sv.<span class="hljs-built_in">max_size</span>() &lt;&lt; std::endl; <span class="hljs-comment">//4611686018427387899</span><br></code></pre></td></tr></table></figure>
+<p><code>remove_prefix()</code>示例：视图的起始位置向后移动n位，收缩视图的大小。</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs cpp">std::string str = <span class="hljs-string">&quot;   hello&quot;</span>;<br>std::string_view v = str;<br>v.<span class="hljs-built_in">remove_prefix</span>(std::<span class="hljs-built_in">min</span>(v.<span class="hljs-built_in">find_first_not_of</span>(<span class="hljs-string">&quot; &quot;</span>), v.<span class="hljs-built_in">size</span>()));<br>std::cout &lt;&lt; <span class="hljs-string">&quot;String: &#x27;&quot;</span> &lt;&lt; str &lt;&lt; <span class="hljs-string">&quot;&#x27;, View  : &#x27;&quot;</span> &lt;&lt; v &lt;&lt; &lt;&lt; <span class="hljs-string">&quot;&#x27;&quot;</span> &lt;&lt; std::endl; <br><span class="hljs-comment">//输出</span><br><span class="hljs-comment">// String: &#x27;   hello&#x27;, View  : &#x27;hello&#x27;</span><br></code></pre></td></tr></table></figure>
+<h1>三、std::string_view 为什么性能高？</h1>
+<ul>
+<li>std::string_view 采用享元设计模式，通常以<code>ptr</code>和<code>length</code>的结构来实现，非常轻便。</li>
+<li>std::string_view 上的字符串操作具有和 std::string 同类操作一致的复杂度。</li>
+<li>std::string_view 中的字符串操作大多数是<code>constexpr</code>的，都可在编译器执行，省去了运行时的复杂度。</li>
+</ul>
+<h1>四、std::string_view 的使用陷阱</h1>
+<ol>
+<li>前面介绍<code>data()</code>函数的时候有提到过，<code>data()</code>会返回的是起始位置的字符指针，若以其返回值进行输出打印，会一直输出直到遇到 <code>\0</code> 结束符。</li>
+<li><code>std::string_view</code>不持有所指向内容的所有权，所以如果把<code>std::string_view</code>局部变量作为函数返回值，则在函数返回后，内存会被释放，将出现悬垂指针或悬垂引用。</li>
+<li>由于<code>std::string_view</code>只是字符串数据的视图，并不拥有字符串数据，它不能用于修改原始字符串的内容。如果尝试修改<code>std::string_view</code>所引用的字符串数据，将导致未定义行为。如果需要修改字符串数据，应该使用<code>std::string</code>而不是<code>std::string_view</code>。</li>
+<li>当使用<code>std::string_view</code>时，需要注意空指针的风险。如果将一个空指针传递给<code>std::string_view</code>，它的行为是未定义的。在使用<code>std::string_view</code>之前，应该检查字符串指针是否为空，以避免潜在的问题。</li>
+</ol>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-function">std::string_view <span class="hljs-title">foo</span><span class="hljs-params">()</span> </span>&#123;<br>    std::string s &#123; <span class="hljs-string">&quot;hello, LionLong&quot;</span> &#125;;<br>    <span class="hljs-keyword">return</span> std::string_view &#123; s &#125;;<br>&#125;<br><br><span class="hljs-function"><span class="hljs-type">int</span> <span class="hljs-title">main</span><span class="hljs-params">()</span> </span>&#123;<br>    std::cout &lt;&lt; <span class="hljs-built_in">foo</span>() &lt;&lt; std::endl; <span class="hljs-comment">//可能的输出：=�;V</span><br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<h1>五、std::string_view源码解析</h1>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-comment">//&lt;string_view&gt;</span><br><span class="hljs-keyword">template</span>&lt;<span class="hljs-keyword">typename</span> _CharT, <span class="hljs-keyword">typename</span> _Traits = std::char_traits&lt;_CharT&gt;&gt;<br><span class="hljs-keyword">class</span> basic_string_view<br>&#123;<br><span class="hljs-keyword">public</span>:<br><br>    <span class="hljs-comment">// types</span><br>    <span class="hljs-keyword">using</span> traits_type = _Traits;<br>    <span class="hljs-keyword">using</span> value_type = _CharT;<br>    <span class="hljs-keyword">using</span> pointer = value_type*;<br>    <span class="hljs-keyword">using</span> const_pointer = <span class="hljs-type">const</span> value_type*;<br>    <span class="hljs-keyword">using</span> reference = value_type&amp;;<br>    <span class="hljs-keyword">using</span> const_reference = <span class="hljs-type">const</span> value_type&amp;;<br>    <span class="hljs-keyword">using</span> const_iterator = <span class="hljs-type">const</span> value_type*;<br>    <span class="hljs-keyword">using</span> iterator = const_iterator;<br>    <span class="hljs-keyword">using</span> const_reverse_iterator = std::reverse_iterator&lt;const_iterator&gt;;<br>    <span class="hljs-keyword">using</span> reverse_iterator = const_reverse_iterator;<br>    <span class="hljs-keyword">using</span> size_type = <span class="hljs-type">size_t</span>;<br>    <span class="hljs-keyword">using</span> difference_type = <span class="hljs-type">ptrdiff_t</span>;<br>    <span class="hljs-type">static</span> <span class="hljs-keyword">constexpr</span> size_type npos = <span class="hljs-built_in">size_type</span>(<span class="hljs-number">-1</span>);<br><br>    <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">()</span> <span class="hljs-keyword">noexcept</span></span><br><span class="hljs-function">        : _M_len&#123;</span><span class="hljs-number">0</span>&#125;, _M_str&#123;<span class="hljs-literal">nullptr</span>&#125;<br>    &#123; &#125;<br><br>    <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">(<span class="hljs-type">const</span> basic_string_view&amp;)</span> <span class="hljs-keyword">noexcept</span> </span>= <span class="hljs-keyword">default</span>;<br><br>    <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">(<span class="hljs-type">const</span> _CharT* __str)</span> <span class="hljs-keyword">noexcept</span></span><br><span class="hljs-function">        : _M_len&#123;</span>traits_type::<span class="hljs-built_in">length</span>(__str)&#125;, _M_str&#123;__str&#125;<br>    &#123; &#125;<br><br>    <span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-title">basic_string_view</span><span class="hljs-params">(<span class="hljs-type">const</span> _CharT* __str, size_type __len)</span> <span class="hljs-keyword">noexcept</span></span><br><span class="hljs-function">        : _M_len&#123;</span>__len&#125;, _M_str&#123;__str&#125;<br>    &#123; &#125;<br><br>    <span class="hljs-comment">//...</span><br><br><span class="hljs-keyword">private</span>:<br><br>    <span class="hljs-type">size_t</span> _M_len;<br>    <span class="hljs-type">const</span> _CharT* _M_str;<br>&#125;;<br></code></pre></td></tr></table></figure>
+<p><code>std::string_view</code>的实现并不复杂，在底层其实是一个非常简单的结构。<code>std::string_view</code>通常由两个成员变量组成：</p>
+<ol>
+<li>指向字符串数据的指针（通常是 <code>const char*</code>）。</li>
+<li>字符串数据的长度。</li>
+</ol>
+<p>构造函数只是对这两个成员变量进行初始化。这两个成员变量使得<code>std::string_view</code>能够表示字符串的范围，而不需要复制字符串数据。因此，它的创建和销毁成本非常低。</p>
+<p>这两个成员变量使得 <code>std::string_view</code> 能够表示字符串的范围，而不需要复制字符串数据。因此，它的创建和销毁成本非常低。</p>
+<p>看一下<code>std::string_view</code>的几个成员函数实现：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-comment">//&lt;string_view&gt; class basic_string_view</span><br><span class="hljs-function"><span class="hljs-keyword">constexpr</span> const_pointer <span class="hljs-title">data</span><span class="hljs-params">()</span> <span class="hljs-type">const</span> <span class="hljs-keyword">noexcept</span></span><br><span class="hljs-function"></span>&#123;<br>    <span class="hljs-keyword">return</span> <span class="hljs-keyword">this</span>-&gt;_M_str;<br>&#125;<br><br><span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-type">void</span> <span class="hljs-title">remove_prefix</span><span class="hljs-params">(size_type __n)</span> <span class="hljs-keyword">noexcept</span></span><br><span class="hljs-function"></span>&#123;<br>    __glibcxx_assert(<span class="hljs-keyword">this</span>-&gt;_M_len &gt;= __n);<br>    <span class="hljs-keyword">this</span>-&gt;_M_str += __n;<br>    <span class="hljs-keyword">this</span>-&gt;_M_len -= __n;<br>&#125;<br><br><span class="hljs-function"><span class="hljs-keyword">constexpr</span> <span class="hljs-type">void</span> <span class="hljs-title">remove_suffix</span><span class="hljs-params">(size_type __n)</span> <span class="hljs-keyword">noexcept</span></span><br><span class="hljs-function"></span>&#123;<br>    <span class="hljs-keyword">this</span>-&gt;_M_len -= __n;<br>&#125;<br><br><span class="hljs-function"><span class="hljs-keyword">constexpr</span> basic_string_view <span class="hljs-title">substr</span><span class="hljs-params">(size_type __pos = <span class="hljs-number">0</span>, size_type __n = npos)</span> <span class="hljs-type">const</span> <span class="hljs-title">noexcept</span><span class="hljs-params">(<span class="hljs-literal">false</span>)</span></span><br><span class="hljs-function"></span>&#123;<br>    __pos = std::__sv_check(<span class="hljs-built_in">size</span>(), __pos, <span class="hljs-string">&quot;basic_string_view::substr&quot;</span>);<br>    <span class="hljs-type">const</span> size_type __rlen = std::<span class="hljs-built_in">min</span>(__n, _M_len - __pos);<br>    <span class="hljs-keyword">return</span> basic_string_view&#123;_M_str + __pos, __rlen&#125;;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p>内部实现方面，<code>std::string_view</code>的成员函数和操作符通常是非常轻量级的。底层实现原理相对简单，主要围绕着对指针和长度的操作展开。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/C/" class="category-chain-item">C++</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/C/%E8%AF%AD%E8%A8%80%E7%89%B9%E6%80%A7/" class="category-chain-item">语言特性</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/C/%E8%AF%AD%E8%A8%80%E7%89%B9%E6%80%A7/C-17/" class="category-chain-item">C++17</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/C/" class="print-no-link">#C++</a>
+      
+        <a href="/tags/C-17/" class="print-no-link">#C++17</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>C++17: std::string_view</div>
+      <div>http://example.com/2026/09/07/C-17-std-string-view/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年9月7日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/09/09/C-20-std-span/" title="C++20: std::span">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">C++20: std::span</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/09/02/U-Boot%E5%90%AF%E5%8A%A8%E6%B5%81%E7%A8%8B%E5%88%86%E6%9E%90/" title="U-Boot启动流程分析">
+                        <span class="hidden-mobile">U-Boot启动流程分析</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
