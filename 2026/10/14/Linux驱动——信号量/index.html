@@ -1,0 +1,688 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、简介 自旋锁是通过“原地等待”的方式来处理并发与竞争的，所以被保护的临界区不能太长，以免造成对 CPU 资源的浪费。但是有些情况我们必不可免要长时间对一些资源进行保护。这时候就可以使用信号量。 信号量是一种用于控制对共享资源访问的同步机制，由著名计算机科学家 Dijkstra 提出。其核心是一个整数计数器，配合等待队列和原子操作来实现线程同步。 信号量的本质是一个全局变量。信号量的值可以根据实">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Linux驱动——信号量">
+<meta property="og:url" content="http://example.com/2026/10/14/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94%E4%BF%A1%E5%8F%B7%E9%87%8F/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、简介 自旋锁是通过“原地等待”的方式来处理并发与竞争的，所以被保护的临界区不能太长，以免造成对 CPU 资源的浪费。但是有些情况我们必不可免要长时间对一些资源进行保护。这时候就可以使用信号量。 信号量是一种用于控制对共享资源访问的同步机制，由著名计算机科学家 Dijkstra 提出。其核心是一个整数计数器，配合等待队列和原子操作来实现线程同步。 信号量的本质是一个全局变量。信号量的值可以根据实">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-10-14T02:40:29.000Z">
+<meta property="article:modified_time" content="2026-12-25T06:31:51.990Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="Linux驱动">
+<meta property="article:tag" content="并发与竞争">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>Linux驱动——信号量 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="Linux驱动——信号量"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-10-14 10:40" pubdate>
+          星期三, 十月 14日 2026, 10:40 上午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          1.8k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          16 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Linux驱动——信号量</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、简介</h1>
+<p>自旋锁是通过“原地等待”的方式来处理并发与竞争的，所以被保护的临界区不能太长，以免造成对 CPU 资源的浪费。但是有些情况我们必不可免要长时间对一些资源进行保护。这时候就可以使用信号量。</p>
+<p>信号量是一种用于控制对共享资源访问的同步机制，由著名计算机科学家 Dijkstra 提出。其核心是一个整数计数器，配合等待队列和原子操作来实现线程同步。</p>
+<p>信号量的本质是一个全局变量。信号量的值可以根据实际情况来自行设置(取值范围大于等于 0)，当有线程来访问资源时，信号量执行“减一”操作，访问完以后，在执行“加一”操作。</p>
+<p>Linux 内核使用结构体 semaphore 来表示信号量，定义在 semaphore.h 文件中，如下所示：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">semaphore</span> &#123;</span><br>    <span class="hljs-type">raw_spinlock_t</span>     lock;<br>    <span class="hljs-type">unsigned</span> <span class="hljs-type">int</span> 	   count;<br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">list_head</span>   <span class="hljs-title">wait_list</span>;</span><br>&#125;;<br></code></pre></td></tr></table></figure>
+<p>信号量的注意事项：</p>
+<ol>
+<li>信号量的值不能小于 0</li>
+<li>访问共享资源时，信号量执行“减一”操作，访问完成后在执行“加一”操作</li>
+<li>当信号量的值为 0 时，想访问共享资源的线程必须等待，直到信号量大于 0 时，等待的线程才可以访问</li>
+<li>因为信号量会引起休眠，所以中断里面不能用信号量</li>
+<li>共享资源持有时间比较长，一般用信号量而不用自旋锁</li>
+<li>在同时使用信号量和自旋锁的时候，要先获取信号量，在使用自旋锁。因为信号量会导致睡眠</li>
+</ol>
+<h1>二、信号量的使用</h1>
+<h2 id="2-1-信号量类型">2.1 信号量类型</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/semaphore.h&gt;</span></span><br><br><span class="hljs-comment">// 1. 经典信号量</span><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">semaphore</span> <span class="hljs-title">sem</span>;</span><br><br><span class="hljs-comment">// 2. 读写信号量（允许多读单写）</span><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">rw_semaphore</span> <span class="hljs-title">rw_sem</span>;</span><br><br><span class="hljs-comment">// 3. 完成量（特殊的信号量，用于任务完成通知）</span><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">completion</span> <span class="hljs-title">comp</span>;</span><br></code></pre></td></tr></table></figure>
+<h2 id="2-2-初始化">2.2 初始化</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 静态初始化</span><br><span class="hljs-type">static</span> <span class="hljs-title function_">DECLARE_SEMAPHORE</span><span class="hljs-params">(my_sem)</span>;          <span class="hljs-comment">// 初始计数为1（互斥信号量）</span><br><span class="hljs-type">static</span> <span class="hljs-title function_">DEFINE_SEMAPHORE</span><span class="hljs-params">(my_sem)</span>;           <span class="hljs-comment">// 同DECLARE_SEMAPHORE</span><br><br><span class="hljs-comment">// 动态初始化</span><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">semaphore</span> <span class="hljs-title">my_sem</span>;</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">init_methods</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span> &#123;<br>    sema_init(&amp;my_sem, <span class="hljs-number">1</span>);                 <span class="hljs-comment">// 计数=1，作为互斥锁</span><br>    sema_init(&amp;my_sem, <span class="hljs-number">5</span>);                 <span class="hljs-comment">// 计数=5，允许5个线程同时访问</span><br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="2-3-获取信号量-递减计数">2.3 获取信号量(递减计数)</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// 不可中断的等待</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">down</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> semaphore *sem)</span>;<br><br><span class="hljs-comment">// 可中断的等待（推荐使用）</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">down_interruptible</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> semaphore *sem)</span>;<br><br><span class="hljs-comment">// 尝试获取，立即返回</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">down_trylock</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> semaphore *sem)</span>;<br><br><span class="hljs-comment">// 带超时的等待</span><br><span class="hljs-type">int</span> <span class="hljs-title function_">down_timeout</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> semaphore *sem, <span class="hljs-type">long</span> jiffies)</span>;<br></code></pre></td></tr></table></figure>
+<h2 id="2-4-释放信号量-递增计数">2.4 释放信号量(递增计数)</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">up</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> semaphore *sem)</span>;<br></code></pre></td></tr></table></figure>
+<h1>三、代码示例</h1>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// semaphore_test.c</span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/delay.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/fs.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/miscdevice.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/module.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/sched.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/semaphore.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/string.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/uaccess.h&gt;</span></span><br><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> DEV_NAME <span class="hljs-string">&quot;semaphore_test&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> MAX_HOLDERS 2 <span class="hljs-comment">/* 计数信号量:最多 2 个进程同时持有 */</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> HOLD_MS 3000  <span class="hljs-comment">/* 临界区内睡眠时长,证明信号量保护下可以睡 */</span></span><br><br><span class="hljs-type">static</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">semaphore</span> <span class="hljs-title">dev_sem</span>;</span><br><br><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">semaphore_test_open</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> inode *inode, <span class="hljs-keyword">struct</span> file *filep)</span><br>&#123;<br>    pr_info(DEV_NAME <span class="hljs-string">&quot;: opened\n&quot;</span>);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">semaphore_test_release</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> inode *inode, <span class="hljs-keyword">struct</span> file *filep)</span><br>&#123;<br>    pr_info(DEV_NAME <span class="hljs-string">&quot;: released\n&quot;</span>);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">ssize_t</span> <span class="hljs-title function_">semaphore_test_read</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file, <span class="hljs-type">char</span> __user *buf,</span><br><span class="hljs-params">                                   <span class="hljs-type">size_t</span> count, <span class="hljs-type">loff_t</span> *ppos)</span><br>&#123;<br>    <span class="hljs-type">const</span> <span class="hljs-type">char</span> *msg =<br>        <span class="hljs-string">&quot;cmds: h=down  i=down_interruptible  t=down_trylock (日志见 dmesg)\n&quot;</span>;<br>    <span class="hljs-type">int</span> len = <span class="hljs-built_in">strlen</span>(msg);<br><br>    <span class="hljs-keyword">if</span> (*ppos &gt; <span class="hljs-number">0</span>)<br>        <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>    <span class="hljs-keyword">if</span> (count &lt; len)<br>        <span class="hljs-keyword">return</span> -EINVAL;<br>    <span class="hljs-keyword">if</span> (copy_to_user(buf, msg, len))<br>        <span class="hljs-keyword">return</span> -EFAULT;<br><br>    *ppos += len;<br>    <span class="hljs-keyword">return</span> len;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">ssize_t</span> <span class="hljs-title function_">semaphore_test_write</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file, <span class="hljs-type">const</span> <span class="hljs-type">char</span> __user *buf,</span><br><span class="hljs-params">                                    <span class="hljs-type">size_t</span> count, <span class="hljs-type">loff_t</span> *ppos)</span><br>&#123;<br>    <span class="hljs-type">char</span> kbuf[<span class="hljs-number">8</span>] = &#123;<span class="hljs-number">0</span>,&#125;;<br><br>    <span class="hljs-keyword">if</span> (count == <span class="hljs-number">0</span> || count &gt;= <span class="hljs-keyword">sizeof</span>(kbuf))<br>        <span class="hljs-keyword">return</span> -EINVAL;<br>    <span class="hljs-keyword">if</span> (copy_from_user(kbuf, buf, count))<br>        <span class="hljs-keyword">return</span> -EFAULT;<br><br>    <span class="hljs-keyword">switch</span> (kbuf[<span class="hljs-number">0</span>]) &#123;<br>    <span class="hljs-keyword">case</span> <span class="hljs-string">&#x27;h&#x27;</span>: <span class="hljs-comment">/* down:拿不到就睡眠等待,不可被信号打断 */</span><br>        down(&amp;dev_sem);<br>        pr_info(DEV_NAME <span class="hljs-string">&quot;: %s down() acquired, sleeping %d ms\n&quot;</span>,<br>                current-&gt;comm, HOLD_MS);<br>        msleep(HOLD_MS); <span class="hljs-comment">/* 临界区内睡眠:自旋锁做不到,信号量可以 */</span><br>        pr_info(DEV_NAME <span class="hljs-string">&quot;: %s releasing\n&quot;</span>, current-&gt;comm);<br>        up(&amp;dev_sem);<br>        <span class="hljs-keyword">break</span>;<br>    <span class="hljs-keyword">case</span> <span class="hljs-string">&#x27;i&#x27;</span>: <span class="hljs-comment">/* down_interruptible:等待可被信号打断,实际驱动推荐用这个 */</span><br>        <span class="hljs-keyword">if</span> (down_interruptible(&amp;dev_sem)) &#123;<br>            pr_info(DEV_NAME <span class="hljs-string">&quot;: %s interrupted by signal\n&quot;</span>, current-&gt;comm);<br>            <span class="hljs-keyword">return</span> -EINTR;<br>        &#125;<br>        pr_info(DEV_NAME <span class="hljs-string">&quot;: %s down_interruptible() acquired, sleeping %d ms\n&quot;</span>,<br>                current-&gt;comm, HOLD_MS);<br>        msleep(HOLD_MS);<br>        pr_info(DEV_NAME <span class="hljs-string">&quot;: %s releasing\n&quot;</span>, current-&gt;comm);<br>        up(&amp;dev_sem);<br>        <span class="hljs-keyword">break</span>;<br>    <span class="hljs-keyword">case</span> <span class="hljs-string">&#x27;t&#x27;</span>: <span class="hljs-comment">/* down_trylock:不睡眠,拿不到立即返回非 0 */</span><br>        <span class="hljs-keyword">if</span> (down_trylock(&amp;dev_sem)) &#123;<br>            pr_info(DEV_NAME <span class="hljs-string">&quot;: %s trylock FAILED (busy)\n&quot;</span>, current-&gt;comm);<br>            <span class="hljs-keyword">return</span> -EBUSY;<br>        &#125;<br>        pr_info(DEV_NAME <span class="hljs-string">&quot;: %s trylock acquired, releasing immediately\n&quot;</span>,<br>                current-&gt;comm);<br>        up(&amp;dev_sem);<br>        <span class="hljs-keyword">break</span>;<br>    <span class="hljs-keyword">default</span>:<br>        <span class="hljs-keyword">return</span> -EINVAL;<br>    &#125;<br><br>    <span class="hljs-keyword">return</span> count;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file_operations</span> <span class="hljs-title">semaphore_test_fops</span> =</span> &#123;<br>    .owner = THIS_MODULE,<br>    .open = semaphore_test_open,<br>    .release = semaphore_test_release,<br>    .read = semaphore_test_read,<br>    .write = semaphore_test_write,<br>    .llseek = no_llseek,<br>&#125;;<br><br><span class="hljs-type">static</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">miscdevice</span> <span class="hljs-title">semaphore_test_misc</span> =</span> &#123;<br>    .minor = MISC_DYNAMIC_MINOR,<br>    .name = DEV_NAME,<br>    .fops = &amp;semaphore_test_fops,<br>    .mode = <span class="hljs-number">0666</span>,<br>&#125;;<br><br><span class="hljs-type">static</span> <span class="hljs-type">int</span> __init <span class="hljs-title function_">semaphore_test_init</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-type">int</span> ret;<br><br>    sema_init(&amp;dev_sem, MAX_HOLDERS); <span class="hljs-comment">/* 初始计数 = 2 */</span><br><br>    ret = misc_register(&amp;semaphore_test_misc);<br>    <span class="hljs-keyword">if</span> (ret) &#123;<br>        pr_err(DEV_NAME <span class="hljs-string">&quot;: misc_register failed: %d\n&quot;</span>, ret);<br>        <span class="hljs-keyword">return</span> ret;<br>    &#125;<br><br>    pr_info(DEV_NAME <span class="hljs-string">&quot;: loaded, /dev/%s ready (max %d holders)\n&quot;</span>,<br>            DEV_NAME, MAX_HOLDERS);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">void</span> __exit <span class="hljs-title function_">semaphore_test_exit</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    misc_deregister(&amp;semaphore_test_misc);<br>    pr_info(DEV_NAME <span class="hljs-string">&quot;: unloaded\n&quot;</span>);<br>&#125;<br><br>module_init(semaphore_test_init);<br>module_exit(semaphore_test_exit);<br><br>MODULE_LICENSE(<span class="hljs-string">&quot;GPL&quot;</span>);<br>MODULE_AUTHOR(<span class="hljs-string">&quot;orange-pi-edge&quot;</span>);<br>MODULE_DESCRIPTION(<span class="hljs-string">&quot;Misc device for verifying semaphore sleep/wait behavior&quot;</span>);<br>MODULE_VERSION(<span class="hljs-string">&quot;1.0&quot;</span>);<br></code></pre></td></tr></table></figure>
+<p>测试程序：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br><span class="line">130</span><br><span class="line">131</span><br><span class="line">132</span><br><span class="line">133</span><br><span class="line">134</span><br><span class="line">135</span><br><span class="line">136</span><br><span class="line">137</span><br><span class="line">138</span><br><span class="line">139</span><br><span class="line">140</span><br><span class="line">141</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// semaphore_app.c</span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;errno.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;fcntl.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;stdio.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;stdlib.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;string.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;sys/prctl.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;sys/types.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;sys/wait.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;time.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;unistd.h&gt;</span></span><br><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> DEV_PATH <span class="hljs-string">&quot;/dev/semaphore_test&quot;</span></span><br><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">result</span> &#123;</span><br>    <span class="hljs-type">double</span> elapsed_ms; <span class="hljs-comment">/* write() 阻塞了多久 */</span><br>    <span class="hljs-type">int</span> err;           <span class="hljs-comment">/* 0 = 成功,否则为 errno */</span><br>&#125;;<br><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">child</span> &#123;</span><br>    <span class="hljs-type">pid_t</span> pid;<br>    <span class="hljs-type">int</span> rfd; <span class="hljs-comment">/* 子进程回传结果的管道读端 */</span><br>&#125;;<br><br><span class="hljs-type">static</span> <span class="hljs-type">double</span> <span class="hljs-title function_">now_ms</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">timespec</span> <span class="hljs-title">ts</span>;</span><br><br>    clock_gettime(CLOCK_MONOTONIC, &amp;ts);<br>    <span class="hljs-keyword">return</span> ts.tv_sec * <span class="hljs-number">1000.0</span> + ts.tv_nsec / <span class="hljs-number">1e6</span>;<br>&#125;<br><br><span class="hljs-comment">/* 起一个子进程:等到 start_ms 时刻才 write 命令,耗时经管道回传 */</span><br><span class="hljs-type">static</span> <span class="hljs-keyword">struct</span> child <span class="hljs-title function_">spawn_async</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-type">char</span> *name, <span class="hljs-type">char</span> cmd, <span class="hljs-type">double</span> start_ms)</span><br>&#123;<br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">child</span> <span class="hljs-title">c</span>;</span><br>    <span class="hljs-type">int</span> pipefd[<span class="hljs-number">2</span>];<br><br>    <span class="hljs-keyword">if</span> (pipe(pipefd) &lt; <span class="hljs-number">0</span>) &#123;<br>        perror(<span class="hljs-string">&quot;pipe&quot;</span>);<br>        <span class="hljs-built_in">exit</span>(EXIT_FAILURE);<br>    &#125;<br>    c.pid = fork();<br>    <span class="hljs-keyword">if</span> (c.pid &lt; <span class="hljs-number">0</span>) &#123;<br>        perror(<span class="hljs-string">&quot;fork&quot;</span>);<br>        <span class="hljs-built_in">exit</span>(EXIT_FAILURE);<br>    &#125;<br>    <span class="hljs-keyword">if</span> (c.pid == <span class="hljs-number">0</span>) &#123;<br>        <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">result</span> <span class="hljs-title">res</span> =</span> &#123;<span class="hljs-number">0</span>, <span class="hljs-number">0</span>&#125;;<br>        <span class="hljs-type">int</span> fd;<br>        <span class="hljs-type">double</span> t0, t1;<br><br>        close(pipefd[<span class="hljs-number">0</span>]);<br>        prctl(PR_SET_NAME, name); <span class="hljs-comment">/* 改进程名,dmesg 里好区分 */</span><br>        <span class="hljs-keyword">while</span> (now_ms() &lt; start_ms)<br>            usleep(<span class="hljs-number">1000</span>); <span class="hljs-comment">/* 等到自己的起跑时刻 */</span><br><br>        fd = open(DEV_PATH, O_RDWR);<br>        t0 = now_ms();<br>        <span class="hljs-keyword">if</span> (fd &gt;= <span class="hljs-number">0</span>) &#123;<br>            <span class="hljs-keyword">if</span> (write(fd, &amp;cmd, <span class="hljs-number">1</span>) &lt; <span class="hljs-number">0</span>)<br>                res.err = errno;<br>            close(fd);<br>        &#125; <span class="hljs-keyword">else</span> &#123;<br>            res.err = errno;<br>        &#125;<br>        t1 = now_ms();<br>        res.elapsed_ms = t1 - t0;<br><br>        write(pipefd[<span class="hljs-number">1</span>], &amp;res, <span class="hljs-keyword">sizeof</span>(res));<br>        close(pipefd[<span class="hljs-number">1</span>]);<br>        _exit(<span class="hljs-number">0</span>);<br>    &#125;<br><br>    close(pipefd[<span class="hljs-number">1</span>]);<br>    c.rfd = pipefd[<span class="hljs-number">0</span>];<br>    <span class="hljs-keyword">return</span> c;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-keyword">struct</span> result <span class="hljs-title function_">collect</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> child c)</span><br>&#123;<br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">result</span> <span class="hljs-title">res</span>;</span><br><br>    read(c.rfd, &amp;res, <span class="hljs-keyword">sizeof</span>(res));<br>    close(c.rfd);<br>    waitpid(c.pid, <span class="hljs-literal">NULL</span>, <span class="hljs-number">0</span>);<br>    <span class="hljs-keyword">return</span> res;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">show</span><span class="hljs-params">(<span class="hljs-type">const</span> <span class="hljs-type">char</span> *name, <span class="hljs-type">const</span> <span class="hljs-type">char</span> *desc, <span class="hljs-keyword">struct</span> result *r)</span><br>&#123;<br>    <span class="hljs-keyword">if</span> (r-&gt;err)<br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;%s 写 &#x27;%s&#x27;: 失败 %s\n&quot;</span>, name, desc, strerror(r-&gt;err));<br>    <span class="hljs-keyword">else</span><br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;%s 写 &#x27;%s&#x27;: 成功,耗时 %.0f ms\n&quot;</span>, name, desc, r-&gt;elapsed_ms);<br>&#125;<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">main</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">child</span> <span class="hljs-title">c1</span>, <span class="hljs-title">c2</span>, <span class="hljs-title">c3</span>, <span class="hljs-title">c4</span>;</span><br>    <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">result</span> <span class="hljs-title">r1</span>, <span class="hljs-title">r2</span>, <span class="hljs-title">r3</span>, <span class="hljs-title">r4</span>;</span><br>    <span class="hljs-type">double</span> base;<br>    <span class="hljs-type">int</span> fd;<br><br>    fd = open(DEV_PATH, O_RDWR);<br>    <span class="hljs-keyword">if</span> (fd &lt; <span class="hljs-number">0</span>) &#123;<br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;无法打开 %s:%s\n&quot;</span>, DEV_PATH, strerror(errno));<br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;请先加载模块: sudo insmod semaphore_test.ko\n&quot;</span>);<br>        <span class="hljs-keyword">return</span> EXIT_FAILURE;<br>    &#125;<br>    close(fd);<br><br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;===== 信号量测试 =====\n&quot;</span>);<br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;计数 = 2(最多 2 个进程同时持有),每次持有 3000 ms\n\n&quot;</span>);<br><br>    base = now_ms() + <span class="hljs-number">500</span>;<br>    c1 = spawn_async(<span class="hljs-string">&quot;sp1&quot;</span>, <span class="hljs-string">&#x27;h&#x27;</span>, base + <span class="hljs-number">0</span>);   <span class="hljs-comment">/* 立即抢到,睡 3 秒 */</span><br>    c2 = spawn_async(<span class="hljs-string">&quot;sp2&quot;</span>, <span class="hljs-string">&#x27;i&#x27;</span>, base + <span class="hljs-number">300</span>); <span class="hljs-comment">/* 第二个名额,睡 3 秒 */</span><br>    c3 = spawn_async(<span class="hljs-string">&quot;sp3&quot;</span>, <span class="hljs-string">&#x27;i&#x27;</span>, base + <span class="hljs-number">600</span>); <span class="hljs-comment">/* 名额已满,睡眠等待 */</span><br>    c4 = spawn_async(<span class="hljs-string">&quot;sp4&quot;</span>, <span class="hljs-string">&#x27;t&#x27;</span>, base + <span class="hljs-number">900</span>); <span class="hljs-comment">/* trylock,立即失败 */</span><br><br>    r1 = collect(c1);<br>    r2 = collect(c2);<br>    r3 = collect(c3);<br>    r4 = collect(c4);<br><br>    show(<span class="hljs-string">&quot;进程1 (sp1)&quot;</span>, <span class="hljs-string">&quot;h (down)              &quot;</span>, &amp;r1);<br>    show(<span class="hljs-string">&quot;进程2 (sp2)&quot;</span>, <span class="hljs-string">&quot;i (down_interruptible)&quot;</span>, &amp;r2);<br>    show(<span class="hljs-string">&quot;进程3 (sp3)&quot;</span>, <span class="hljs-string">&quot;i (阻塞等待)          &quot;</span>, &amp;r3);<br>    show(<span class="hljs-string">&quot;进程4 (sp4)&quot;</span>, <span class="hljs-string">&quot;t (down_trylock)      &quot;</span>, &amp;r4);<br><br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;\n预期解读:\n&quot;</span>);<br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;  sp1、sp2 先后进入,各睡 3 秒,耗时都约 3000 ms;\n&quot;</span>);<br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;  sp3 到达时名额已满,睡眠等待约 2.4 秒才进入,总耗时约 5400 ms;\n&quot;</span>);<br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;  sp4 到达时名额已满,trylock 立即失败返回 EBUSY,耗时约 0 ms。\n&quot;</span>);<br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;  对比自旋锁:sp3 等待期间是睡眠不是忙等,几乎不占 CPU。\n&quot;</span>);<br><br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;\n===== 内核日志 (最近 25 行) =====\n&quot;</span>);<br>    system(<span class="hljs-string">&quot;dmesg --ctime | tail -25&quot;</span>);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E5%B9%B6%E5%8F%91%E4%B8%8E%E7%AB%9E%E4%BA%89/" class="category-chain-item">并发与竞争</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/Linux%E9%A9%B1%E5%8A%A8/" class="print-no-link">#Linux驱动</a>
+      
+        <a href="/tags/%E5%B9%B6%E5%8F%91%E4%B8%8E%E7%AB%9E%E4%BA%89/" class="print-no-link">#并发与竞争</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Linux驱动——信号量</div>
+      <div>http://example.com/2026/10/14/Linux驱动——信号量/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年10月14日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/10/14/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94%E5%8E%9F%E5%AD%90%E6%93%8D%E4%BD%9C/" title="Linux驱动——原子操作">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">Linux驱动——原子操作</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/10/13/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94%E8%87%AA%E6%97%8B%E9%94%81/" title="Linux驱动——自旋锁">
+                        <span class="hidden-mobile">Linux驱动——自旋锁</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

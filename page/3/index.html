@@ -229,15 +229,15 @@
     <article class="col-12 col-md-12 mx-auto index-info">
       <h2 class="index-header">
         
-        <a href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/" target="_self">
-          Linux内核——进程管理（一）
+        <a href="/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F/" target="_self">
+          利用BPF分析文件系统
         </a>
       </h2>
 
       
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/" target="_self">
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F/" target="_self">
         <div>
-          进程是 Linux 调度和资源管理的基本对象。用户态看到的 fork()、clone()、wait4() 和 exit()，进入内核后会落到完全不同的代码路径上：有的负责复制任务，有的负责把任务放进运行队列，有的负责处理退出和回收。 本文将从进程从创建到消亡的主线展开： 1创建 -&gt; 入队 -&gt; 唤醒 -&gt; 运行 -&gt; 退出 -&gt; 僵尸 -&gt; 回收 一、进程状态
+          一、背景知识 应用程序可能是处理网络请求的服务，可能直接响应用户请求，也可能从数据库或文件系统读数据来处理，或者其他类型。共同点是：通常用用户态软件实现，以进程形式存在，通过系统调用（或内存映射）访问资源。 1.1 应用程序基础信息 1.1.1 线程管理 多 CPU 系统里，操作系统用线程让应用程序在多颗 CPU 上并行执行任务，同时共享同一个进程地址空间。应用程序用线程的方式大致分四种。 服务线
         </div>
       </a>
 
@@ -245,8 +245,710 @@
         
           <div class="post-meta mr-3">
             <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-28 14:40" pubdate>
-              2026-08-28
+            <time datetime="2026-09-18 09:21" pubdate>
+              2026-09-18
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/Linux/">#Linux</a>
+            
+              <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/">#性能优化/调试</a>
+            
+              <a href="/tags/BPF/">#BPF</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/" target="_self">
+          利用BPF分析文件系统
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/18/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/" target="_self">
+        <div>
+          一、背景知识 1.1 I/O 软件栈  主链路是：应用程序 → POSIX 标准层 → 系统调用 → 虚拟文件系统接口 → 文件系统 → 卷管理器 → 磁盘设备子系统 → 磁盘设备。&quot;应用程序运行时&quot;和&quot;系统库&quot;是与 POSIX 层并列的旁支；&quot;裸 I/O&quot;是从系统调用层直接落到磁盘设备子系统、跳过 VFS 和文件系统的旁路。 逻辑 I/
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-18 08:21" pubdate>
+              2026-09-18
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/Linux/">#Linux</a>
+            
+              <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/">#性能优化/调试</a>
+            
+              <a href="/tags/BPF/">#BPF</a>
+            
+              <a href="/tags/%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F/">#文件系统</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/" target="_self">
+          利用BPF分析CPU
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/16/%E5%88%A9%E7%94%A8BPF%E5%88%86%E6%9E%90CPU/" target="_self">
+        <div>
+          CPU 的问题只有两种：要么在 CPU 上跑得慢，要么拿不到 CPU。前者取决于跑了多少条指令、每条指令花几个周期、CPU 跑在什么频率上；后者取决于调度器什么时候把任务放上 CPU，以及一个任务在运行队列里排了多久。传统工具能回答&quot;CPU 忙不忙&quot;，但回答不了&quot;谁在排队、排了多久、排队时调用栈是什么样&quot;。 一、背景知识 1.1 CPU 硬件与缓存 一个 C
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-16 10:55" pubdate>
+              2026-09-16
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/Linux/">#Linux</a>
+            
+              <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/">#性能优化/调试</a>
+            
+              <a href="/tags/BPF/">#BPF</a>
+            
+              <a href="/tags/CPU/">#CPU</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/14/bpftrace/" target="_self">
+          bpftrace
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/14/bpftrace/" target="_self">
+        <div>
+          bpftrace 是一个基于 BPF 的高级跟踪语言，由 Alastair Robertson 创建，属于 IO Visor 项目。它的探针定义沿袭了 DTrace 的风格，语句语法接近 awk，把原本需要写 C 程序加 Python 胶水代码的跟踪过程压缩成一条命令。bpftrace 以 LLVM 作为后端，在运行时把脚本翻译成 BPF 字节码装载进内核，因此写完即可运行，没有单独的编译步骤。
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-14 13:27" pubdate>
+              2026-09-14
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/Linux/">#Linux</a>
+            
+              <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/">#性能优化/调试</a>
+            
+              <a href="/tags/BPF/">#BPF</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/" target="_self">
+          BCC——BPF Compiler Collection
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/12/BCC%E2%80%94%E2%80%94BPF-Compiler-Collection/" target="_self">
+        <div>
+          BPF 编译器集合 (BPF Compiler Collection，简写为 BCC) 是一个开源项目，它包含了用于构建 BPF 软件的编译器框架和库。它是 BPF 的主要前端项目，背后有 BPF 开发者的支持，内核最新的 BPF 跟踪特性通常会首先被应用在这里。BCC 还包含多个可以直接使用的 BPF 性能分析和故障定位工具。 一、BCC 组件 BCC 的源代码文件目录结构如下图所示：  BCC
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-12 16:29" pubdate>
+              2026-09-12
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/Linux/">#Linux</a>
+            
+              <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/">#性能优化/调试</a>
+            
+              <a href="/tags/BPF/">#BPF</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/10/BPF%E5%88%9D%E8%AF%86/" target="_self">
+          BPF初识
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/10/BPF%E5%88%9D%E8%AF%86/" target="_self">
+        <div>
+          一、BPF 简介 BPF 是 Berkeley Packet Filter (伯克利数据包过滤器) 的缩写，这项冷门技术诞生于 1992 年，其作用是提升网络包过滤工具的性能。2013 年，Alexei Starovoitov 向 Linux 社区提交了重新实现 BPF 的内核补丁，经过他和 Daniel Borkmann 的共同完善，相关工作在 2014 年正式并入 Linux 内核主线。此举将
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-10 17:00" pubdate>
+              2026-09-10
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/" class="category-chain-item">性能优化/调试</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/BPF/" class="category-chain-item">BPF</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/Linux/">#Linux</a>
+            
+              <a href="/tags/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96-%E8%B0%83%E8%AF%95/">#性能优化/调试</a>
+            
+              <a href="/tags/BPF/">#BPF</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/09/C-20-std-span/" target="_self">
+          C++20: std::span
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/09/C-20-std-span/" target="_self">
+        <div>
+          一、什么是 std::span C++20 引入了 std::span 作为一种语法糖，用于表示连续内存范围。它提供了一种轻量级的、非拥有式的、零开销的方式来引用数组或其他连续内存块。 std::span可以用于传递数组片段给函数，或者在函数内部对连续内存进行操作，而无需进行内存拷贝。包含：  一个指向序列开头的指针 一个序列的长度  重点：  非拥有 (Non-owning)：这是与 std::
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-09 10:43" pubdate>
+              2026-09-09
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/C/" class="category-chain-item">C++</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/C/%E8%AF%AD%E8%A8%80%E7%89%B9%E6%80%A7/" class="category-chain-item">语言特性</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/C/%E8%AF%AD%E8%A8%80%E7%89%B9%E6%80%A7/C-20/" class="category-chain-item">C++20</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/C/">#C++</a>
+            
+              <a href="/tags/C-11/">#C++11</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/07/C-17-std-string-view/" target="_self">
+          C++17: std::string_view
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/07/C-17-std-string-view/" target="_self">
+        <div>
+          std::string_view（C++17）是一个轻量、不可变的“字符串视图”类型：它不拥有字符缓冲区，只保存指向字符序列起始处的指针和长度（size）（类似于视图这个概念），用于以 O(1) 的代价表示子串、字面量或其他字符序列的只读窗口。它的设计是为了解决频繁读操作时不必要的内存拷贝问题，从而提高性能与通用性。 一、std::string_view 的实现原理 虽然标准没有规定具体的内部结构
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-07 14:00" pubdate>
+              2026-09-07
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/C/" class="category-chain-item">C++</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/C/%E8%AF%AD%E8%A8%80%E7%89%B9%E6%80%A7/" class="category-chain-item">语言特性</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/C/%E8%AF%AD%E8%A8%80%E7%89%B9%E6%80%A7/C-17/" class="category-chain-item">C++17</a>
+  
+  
+
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/C/">#C++</a>
+            
+              <a href="/tags/C-17/">#C++17</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/02/U-Boot%E5%90%AF%E5%8A%A8%E6%B5%81%E7%A8%8B%E5%88%86%E6%9E%90/" target="_self">
+          U-Boot启动流程分析
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/02/U-Boot%E5%90%AF%E5%8A%A8%E6%B5%81%E7%A8%8B%E5%88%86%E6%9E%90/" target="_self">
+        <div>
+          零、前言 u-boot 是在芯片上电后、加载系统之前要运行的一段程序，本文主要是详细的分析一下 u-boot 的启动流程，理清 u-boot 是如何启动的。通过对 u-boot 启动流程的梳理，我们就可以掌握一些外设是在哪里被初始化的，这样当我们需要修改这些外设驱动的时候就会心里有数。另外，通过分析 u-boot 的启动流程我们也可以了解 Linux 内核是如何被启动的。  硬件信息： 1234开
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-02 16:42" pubdate>
+              2026-09-02
+            </time>
+          </div>
+        
+        
+          <div class="post-meta mr-3 d-flex align-items-center">
+            <i class="iconfont icon-category"></i>
+            
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+          </div>
+        
+        
+          <div class="post-meta">
+            <i class="iconfont icon-tags"></i>
+            
+              <a href="/tags/Linux/">#Linux</a>
+            
+              <a href="/tags/U-Boot/">#U-Boot</a>
+            
+          </div>
+        
+      </div>
+    </article>
+  </div>
+
+  <div class="row mx-auto index-card">
+    
+    
+    <article class="col-12 col-md-12 mx-auto index-info">
+      <h2 class="index-header">
+        
+        <a href="/2026/09/02/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94V4L2%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90/" target="_self">
+          Linux内核——V4L2框架分析
+        </a>
+      </h2>
+
+      
+      <a class="index-excerpt index-excerpt__noimg" href="/2026/09/02/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94V4L2%E6%A1%86%E6%9E%B6%E5%88%86%E6%9E%90/" target="_self">
+        <div>
+          之前已经介绍了 V4L2 的基本使用，本文将从应用层，一步一步解析 V4L2 框架的源码，使用的内核版本为 6.1.99  本文以当前开发板上的 USB UVC 摄像头为主线，从用户态 open/ioctl/mmap/poll/close 一路追到 uvcvideo、videobuf2、USB URB 和唤醒路径，控制路径如下： 123456789101112131415161718192021
+        </div>
+      </a>
+
+      <div class="index-btm post-metas">
+        
+          <div class="post-meta mr-3">
+            <i class="iconfont icon-date"></i>
+            <time datetime="2026-09-02 10:52" pubdate>
+              2026-09-02
             </time>
           </div>
         
@@ -271,7 +973,7 @@
   
     <span>></span>
     
-  <a href="/categories/Linux/%E5%86%85%E6%A0%B8%E5%89%96%E6%9E%90/%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/" class="category-chain-item">进程管理</a>
+  <a href="/categories/Linux/%E5%86%85%E6%A0%B8%E5%89%96%E6%9E%90/V4L2/" class="category-chain-item">V4L2</a>
   
   
 
@@ -294,709 +996,7 @@
             
               <a href="/tags/Linux%E5%86%85%E6%A0%B8/">#Linux内核</a>
             
-              <a href="/tags/%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/">#进程管理</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86%EF%BC%88%E4%B8%80%EF%BC%89/" target="_self">
-          Linux内核——进程管理（一）
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86%EF%BC%88%E4%B8%80%EF%BC%89/" target="_self">
-        <div>
-          进程是 Linux 调度和资源管理的基本对象。用户态看到的 fork()、clone()、wait4() 和 exit()，进入内核后会落到完全不同的代码路径上：有的负责复制任务，有的负责把任务放进运行队列，有的负责处理退出和回收。 本文将从进程从创建到消亡的主线展开： 1创建 -&gt; 入队 -&gt; 唤醒 -&gt; 运行 -&gt; 退出 -&gt; 僵尸 -&gt; 回收  内核版本：
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-28 14:40" pubdate>
-              2026-08-28
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E5%86%85%E6%A0%B8%E5%89%96%E6%9E%90/" class="category-chain-item">内核剖析</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E5%86%85%E6%A0%B8%E5%89%96%E6%9E%90/%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/" class="category-chain-item">进程管理</a>
-  
-  
-
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/Linux%E5%86%85%E6%A0%B8/">#Linux内核</a>
-            
-              <a href="/tags/%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/">#进程管理</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94waitqueue%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90/" target="_self">
-          Linux内核——waitqueue源码解析
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/28/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94waitqueue%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90/" target="_self">
-        <div>
-          一、waitqueue 概述 Linux 内核的**等待队列（Wait Queue）**是重要的数据结构，与进程调度机制紧密相关联，可以用来同步对系统资源的访问、异步事件通知、跨进程通信等。 在 Linux 中，等待队列以循环链表为基础结构，包括两种数据结构：等待队列头(wait queue head)和等待队列元素(wait queue)，整个等待队列由等待队列头进行管理。下文将用内核源码对等待
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-28 09:40" pubdate>
-              2026-08-28
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E5%86%85%E6%A0%B8%E5%89%96%E6%9E%90/" class="category-chain-item">内核剖析</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E5%86%85%E6%A0%B8%E5%89%96%E6%9E%90/%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/" class="category-chain-item">进程管理</a>
-  
-  
-
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/Linux%E5%86%85%E6%A0%B8/">#Linux内核</a>
-            
-              <a href="/tags/%E8%BF%9B%E7%A8%8B%E7%AE%A1%E7%90%86/">#进程管理</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/27/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94cleanup%E7%89%B9%E6%80%A7/" target="_self">
-          Linux内核——cleanup特性
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/27/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94cleanup%E7%89%B9%E6%80%A7/" target="_self">
-        <div>
-          一、概述 Linux 内核中资源管理的传统做法是 goto error 模式 — 每个错误出口都要手动释放已获取的资源。 传统的 goto error 模式如下： 123456789101112131415161718    p = kzalloc(...);    if (!p)         goto out;    r = devm_request_irq(..., handler, ..
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-27 20:18" pubdate>
-              2026-08-27
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86/" class="category-chain-item">内存管理</a>
-  
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/%E5%86%85%E5%AD%98%E7%AE%A1%E7%90%86/">#内存管理</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/26/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94pinctrl%E5%AD%90%E7%B3%BB%E7%BB%9F/" target="_self">
-          Linux驱动——pinctrl子系统
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/26/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94pinctrl%E5%AD%90%E7%B3%BB%E7%BB%9F/" target="_self">
-        <div>
-          一、概述 pinctrl（Pin Control）子系统是 Linux 内核中管理硬件引脚复用（pinmux）和引脚电气配置（pinconf）的统一框架。在现代 SoC 上，一个物理引脚通常可以被复用为多种功能（GPIO、UART TX、SPI CLK 等），pinctrl 提供了标准化的接口来控制这些行为。  典型场景：一个 UART 外设需要 4 个引脚（TX、RX、RTS、CTS），这些引脚
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-26 14:32" pubdate>
-              2026-08-26
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/pinctrl%E5%AD%90%E7%B3%BB%E7%BB%9F/" class="category-chain-item">pinctrl子系统</a>
-  
-  
-
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/">#设备驱动</a>
-            
-              <a href="/tags/pinctrl%E5%AD%90%E7%B3%BB%E7%BB%9F/">#pinctrl子系统</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/25/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94gpio%E5%AD%90%E7%B3%BB%E7%BB%9F/" target="_self">
-          Linux驱动——gpio子系统
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/25/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94gpio%E5%AD%90%E7%B3%BB%E7%BB%9F/" target="_self">
-        <div>
-          一、概述 GPIO（General Purpose Input/Output，通用输入输出）子系统是 Linux  内核中用于统一管理 GPIO 引脚的框架。它提供了标准的 API 接口，使得驱动程序可以独立于具体硬件平台操作 GPIO。  控制器抽象：统一的 gpio_chip 接口 引脚复用：与 pinctrl 子系统协作 中断支持：GPIO 线作为中断源 消费者 API：设备驱动获取 GPI
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-25 15:43" pubdate>
-              2026-08-25
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/GPIO%E5%AD%90%E7%B3%BB%E7%BB%9F/" class="category-chain-item">GPIO子系统</a>
-  
-  
-
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/">#设备驱动</a>
-            
-              <a href="/tags/GPIO%E5%AD%90%E7%B3%BB%E7%BB%9F/">#GPIO子系统</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/22/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%AE%BE%E5%A4%87%E6%A8%A1%E5%9E%8B/" target="_self">
-          Linux内核——设备模型
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/22/Linux%E5%86%85%E6%A0%B8%E2%80%94%E2%80%94%E8%AE%BE%E5%A4%87%E6%A8%A1%E5%9E%8B/" target="_self">
-        <div>
-          一、概述 Linux 设备模型（Device Model）是内核中统一管理硬件设备和驱动程序的框架。它通过**总线（bus）、设备（device）、驱动（driver）**三要素的分离与匹配，实现了设备发现、驱动绑定、电源管理、热插拔等功能。 三者间的关系： 123bus_type -&gt; device -&gt; device_driver设备注册到总线 → 驱动注册到总线 → 总线执行 m
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-22 11:09" pubdate>
-              2026-08-22
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/%E8%AE%BE%E5%A4%87%E6%A8%A1%E5%9E%8B/" class="category-chain-item">设备模型</a>
-  
-  
-
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/">#设备驱动</a>
-            
-              <a href="/tags/%E8%AE%BE%E5%A4%87%E6%A8%A1%E5%9E%8B/">#设备模型</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/20/%E8%A7%86%E9%A2%91%E7%BC%96%E8%A7%A3%E7%A0%81%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/" target="_self">
-          视频编解码技术详解
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/20/%E8%A7%86%E9%A2%91%E7%BC%96%E8%A7%A3%E7%A0%81%E6%8A%80%E6%9C%AF%E8%AF%A6%E8%A7%A3/" target="_self">
-        <div>
-          视频编解码（Video Codec）是数字视频处理的核心技术，通过压缩算法将原始视频数据转换为更小的文件大小，同时在解码时恢复视频内容。本文将深入探讨 H.264 和 H.265 两种主流视频编码标准的原理、特点及其在嵌入式系统中的应用。  原始视频数据量巨大。以1080p@30fps视频为例： - 分辨率：1920×1080像素 - 帧率：30帧/秒 - 色深：24位（RGB各8位） - 数据率
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-20 15:14" pubdate>
-              2026-08-20
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/%E6%91%84%E5%83%8F%E5%A4%B4/" class="category-chain-item">摄像头</a>
-  
-  
-
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/">#设备驱动</a>
-            
-              <a href="/tags/%E6%91%84%E5%83%8F%E5%A4%B4/">#摄像头</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/18/%E5%9F%BA%E4%BA%8EMPP%E5%BA%93%E8%BF%9B%E8%A1%8C%E8%A7%86%E9%A2%91%E7%BC%96%E8%A7%A3%E7%A0%81/" target="_self">
-          基于MPP库进行视频编解码
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/18/%E5%9F%BA%E4%BA%8EMPP%E5%BA%93%E8%BF%9B%E8%A1%8C%E8%A7%86%E9%A2%91%E7%BC%96%E8%A7%A3%E7%A0%81/" target="_self">
-        <div>
-          一、MPP 介绍  以下为 RK 官方 MPP 文档的 GitHub 链接，包含了中文/英文的 MPP 开发指南： https://github.com/rockchip-linux/mpp/tree/develop/doc  MPP（Media Process Platform）是 Rockchip 提供的一套 硬件视频编解码中间件，用于统一调用芯片上 VPU（Video Processing
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-18 16:01" pubdate>
-              2026-08-18
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/%E6%91%84%E5%83%8F%E5%A4%B4/" class="category-chain-item">摄像头</a>
-  
-  
-
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/">#设备驱动</a>
-            
-              <a href="/tags/%E6%91%84%E5%83%8F%E5%A4%B4/">#摄像头</a>
-            
-          </div>
-        
-      </div>
-    </article>
-  </div>
-
-  <div class="row mx-auto index-card">
-    
-    
-    <article class="col-12 col-md-12 mx-auto index-info">
-      <h2 class="index-header">
-        
-        <a href="/2026/08/16/Rockchip-RGA-%E7%AE%80%E5%8D%95%E4%BD%BF%E7%94%A8/" target="_self">
-          Rockchip RGA 简单使用
-        </a>
-      </h2>
-
-      
-      <a class="index-excerpt index-excerpt__noimg" href="/2026/08/16/Rockchip-RGA-%E7%AE%80%E5%8D%95%E4%BD%BF%E7%94%A8/" target="_self">
-        <div>
-          一、简介 RGA (Raster Graphic Acceleration) 是 Rockchip 提供的 2D 图像处理硬件加速器，专门用于加速图像的缩放、颜色转换、格式转换等操作。在 RK3588 等芯片上可用。 典型优势：  硬件加速，CPU 零开销 高效的图像缩放 (resize) 色彩空间转换 (BGR↔RGB, RGB↔YUV) 支持 DMA 零拷贝  适用场景：  YOLO 等目标检
-        </div>
-      </a>
-
-      <div class="index-btm post-metas">
-        
-          <div class="post-meta mr-3">
-            <i class="iconfont icon-date"></i>
-            <time datetime="2026-08-16 21:20" pubdate>
-              2026-08-16
-            </time>
-          </div>
-        
-        
-          <div class="post-meta mr-3 d-flex align-items-center">
-            <i class="iconfont icon-category"></i>
-            
-
-<span class="category-chains">
-  
-  
-    
-      <span class="category-chain">
-        
-  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/" class="category-chain-item">设备驱动</a>
-  
-  
-    <span>></span>
-    
-  <a href="/categories/Linux/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/%E6%91%84%E5%83%8F%E5%A4%B4/" class="category-chain-item">摄像头</a>
-  
-  
-
-  
-
-  
-
-      </span>
-    
-  
-</span>
-
-          </div>
-        
-        
-          <div class="post-meta">
-            <i class="iconfont icon-tags"></i>
-            
-              <a href="/tags/Linux/">#Linux</a>
-            
-              <a href="/tags/%E8%AE%BE%E5%A4%87%E9%A9%B1%E5%8A%A8/">#设备驱动</a>
-            
-              <a href="/tags/%E6%91%84%E5%83%8F%E5%A4%B4/">#摄像头</a>
+              <a href="/tags/V4L2/">#V4L2</a>
             
           </div>
         
@@ -1008,7 +1008,7 @@
 
   <nav aria-label="navigation">
     <span class="pagination" id="pagination">
-      <a class="extend prev" rel="prev" href="/page/2/#board"><i class="iconfont icon-arrowleft"></i></a><a class="page-number" href="/">1</a><a class="page-number" href="/page/2/#board">2</a><span class="page-number current">3</span><a class="page-number" href="/page/4/#board">4</a><a class="page-number" href="/page/5/#board">5</a><span class="space">&hellip;</span><a class="page-number" href="/page/19/#board">19</a><a class="extend next" rel="next" href="/page/4/#board"><i class="iconfont icon-arrowright"></i></a>
+      <a class="extend prev" rel="prev" href="/page/2/#board"><i class="iconfont icon-arrowleft"></i></a><a class="page-number" href="/">1</a><a class="page-number" href="/page/2/#board">2</a><span class="page-number current">3</span><a class="page-number" href="/page/4/#board">4</a><a class="page-number" href="/page/5/#board">5</a><span class="space">&hellip;</span><a class="page-number" href="/page/20/#board">20</a><a class="extend next" rel="next" href="/page/4/#board"><i class="iconfont icon-arrowright"></i></a>
     </span>
   </nav>
 

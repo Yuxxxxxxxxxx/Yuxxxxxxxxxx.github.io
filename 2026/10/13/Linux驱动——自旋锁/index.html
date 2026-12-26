@@ -1,0 +1,731 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="一、简介 内核当发生访问资源冲突的时候，可以有两种锁的解决方案选择：  一个是原地等待 一个是挂起当前进程，调度其他进程执行（睡眠）  spinlock 是内核中提供的一种比较常见的锁机制，自旋锁是“原地等待”的方式解决资源冲突的，即，一个线程获取了一个自旋锁后，另外一个线程期望获取该自旋锁，获取不到，只能够原地“打转”（忙等待）。由于自旋锁的这个忙等待的特性，注定了它使用场景上的限制 —— 自旋">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Linux驱动——自旋锁">
+<meta property="og:url" content="http://example.com/2026/10/13/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94%E8%87%AA%E6%97%8B%E9%94%81/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="一、简介 内核当发生访问资源冲突的时候，可以有两种锁的解决方案选择：  一个是原地等待 一个是挂起当前进程，调度其他进程执行（睡眠）  spinlock 是内核中提供的一种比较常见的锁机制，自旋锁是“原地等待”的方式解决资源冲突的，即，一个线程获取了一个自旋锁后，另外一个线程期望获取该自旋锁，获取不到，只能够原地“打转”（忙等待）。由于自旋锁的这个忙等待的特性，注定了它使用场景上的限制 —— 自旋">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-10-13T15:33:57.000Z">
+<meta property="article:modified_time" content="2026-12-25T02:38:54.087Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="Linux驱动">
+<meta property="article:tag" content="并发与竞争">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>Linux驱动——自旋锁 - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="Linux驱动——自旋锁"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-10-13 23:33" pubdate>
+          星期二, 十月 13日 2026, 11:33 晚上
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          2.5k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          21 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">Linux驱动——自旋锁</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1>一、简介</h1>
+<p>内核当发生访问资源冲突的时候，可以有两种锁的解决方案选择：</p>
+<ul>
+<li>一个是原地等待</li>
+<li>一个是挂起当前进程，调度其他进程执行（睡眠）</li>
+</ul>
+<p>spinlock 是内核中提供的一种比较常见的锁机制，<strong>自旋锁是“原地等待”的方式</strong>解决资源冲突的，即，一个线程获取了一个自旋锁后，另外一个线程期望获取该自旋锁，获取不到，只能够原地“打转”（忙等待）。由于自旋锁的这个忙等待的特性，注定了它使用场景上的限制 —— <strong>自旋锁不应该被长时间的持有</strong>（消耗 CPU 资源）。</p>
+<p>自旋锁的优点：</p>
+<ol>
+<li>自旋锁不会使线程状态发生切换</li>
+<li>一直处于用户态，即线程—直都是运行的</li>
+<li>不会使线程进入阻塞状态，减少了不必要的上下文切换，执行速度快</li>
+</ol>
+<h1>二、自旋锁的使用</h1>
+<p>在 Linux kernel 的实现中，经常会遇到这样的场景：共享数据被中断上下文和进程上下文访问，该如何保护呢？如果只有进程上下文的访问，那么可以考虑使用 semaphore 或者 mutex 的锁机制，但是现在<strong>中断上下文</strong>也参和进来，那些可以导致睡眠的 lock 就不能使用了，这时候，可以考虑使用 spinlock。</p>
+<blockquote>
+<p>在中断上下文，是不允许睡眠的，所以，这里需要的是一个不会导致睡眠的锁——spinlock。</p>
+</blockquote>
+<p>换言之，<strong>中断上下文要用锁，首选 spinlock</strong>。</p>
+<p>使用步骤：</p>
+<ol>
+<li>我们要访问临界资源需要首先申请自旋锁</li>
+<li>获取不到锁就自旋，如果能获得锁就进入临界区</li>
+<li>当自旋锁释放后，自旋在这个锁的任务即可获得锁并进入临界区，退出临界区的任务必须释放自旋锁</li>
+</ol>
+<p>自旋锁的注意事项：</p>
+<ol>
+<li>由于自旋锁会“原地等待”，因为“原地等待”会继续占用 CPU，会消耗 CPU 资源。所以锁的时间不能太长。也就是临界区的代码不能太多</li>
+<li>在自旋锁保护的临界区里面不能调用可能会导致线程休眠的函数 (如 <code>copy_to_user</code>、<code>kmalloc(GFP_KERNEL)</code> 等)，否则可能会发生死锁</li>
+<li>自旋锁一般是用在多核的 SOC 上</li>
+<li>数据只被进程上下文访问 → 普通版；可能被中断访问 → irqsave 版</li>
+<li>如果临界区里必须睡眠，就该用 mutex 而不是自旋锁</li>
+</ol>
+<h1>三、自旋锁的死锁和解决</h1>
+<p><strong>自旋锁不可递归</strong>，自己等待自己已经获取的锁，会导致死锁。</p>
+<p>自旋锁可以在中断上下文中使用，但是试想一个场景：一个线程获取了一个锁，但是被中断处理程序打断，中断处理程序也获取了这个锁（但是之前已经被锁住了，无法获取到，只能自旋），中断无法退出，导致线程中后面释放锁的代码无法被执行，导致死锁。</p>
+<h2 id="3-1-内核抢占场景">3.1 内核抢占场景</h2>
+<p>（1）进程A在某个系统调用过程中访问了共享资源 R</p>
+<p>（2）进程B在某个系统调用过程中也访问了共享资源 R</p>
+<p>会不会造成冲突呢？假设在 A 访问共享资源R的过程中发生了中断，中断唤醒了沉睡中的、优先级更高的 B，在中断返回现场的时候，发生进程切换，B 启动执行，并通过系统调用访问了 R，如果没有锁保护，则会出现两个 thread 进入临界区，导致程序执行不正确。</p>
+<p>现在加上 spinlock 看看如何：A 在进入临界区之前获取了 spinlock，同样的，在 A 访问共享资源 R 的过程中发生了中断，中断唤醒了沉睡中的、优先级更高的 B，B 在访问临界区之前仍然会试图获取 spinlock，这时候由于 A 进程持有 spinlock 而导致 B 进程进入了永久的 spin……？该怎么办？</p>
+<p>Linux kernel 很简单，在 A 进程<strong>获取 spin lock 的时候，禁止本 CPU 上的抢占</strong>（上面的永久 spin 的场合仅仅在本 CPU 的进程抢占本 CPU 的当前进程这样的场景中发生）。如果 A 和 B 运行在不同的 CPU 上，那么情况会简单一些：A 进程虽然持有 spinlock 而导致 B 进程进入 spin 状态，不过由于运行在不同的 CPU 上，A 进程会持续执行并会很快释放 spinlock，解除 B 进程的 spin 状态。</p>
+<h2 id="3-2-中断上下文场景">3.2 中断上下文场景</h2>
+<p>（1）运行在 CPU0 上的进程 A 在某个系统调用过程中访问了共享资源 R</p>
+<p>（2）运行在 CPU1 上的进程 B 在某个系统调用过程中也访问了共享资源 R</p>
+<p>（3）外设 P 的中断 handler 中也会访问共享资源 R</p>
+<p>在这样的场景下，使用 spinlock 可以保护访问共享资源 R 的临界区吗？我们假设 CPU0 上的进程 A 持有 spinlock 进入临界区，这时候，外设 P 发生了中断事件，并且调度到了 CPU1 上执行，看起来没有什么问题，执行在 CPU1 上的 handler 会稍微等待一会 CPU0 上的进程 A，等它离开临界区就会释放 spinlock 的，但是，如果外设 P 的中断事件被调度到了 CPU0 上执行会怎么样？</p>
+<p>CPU0 上的进程 A 在持有 spinlock 的状态下被中断上下文抢占，而抢占它的 CPU0 上的 handler 在进入临界区之前仍然会试图获取 spinlock，悲剧发生了，CPU0 上的 P 外设的中断 handler 永远的进入 spin 状态，这时候，CPU1 上的进程 B 也不可避免在试图持有 spinlock 的时候失败而导致进入 spin 状态。为了解决这样的问题，Linux kernel 采用了这样的办法：<strong>如果涉及到中断上下文的访问，spinlock 需要和禁止本 CPU 上的中断联合使用</strong>。</p>
+<h1>四、自旋锁的使用</h1>
+<h2 id="4-1-自旋锁的定义和初始化">4.1 自旋锁的定义和初始化</h2>
+<p>内核中的 spinlock 的数据类型定义如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-keyword">typedef</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">spinlock</span> &#123;</span><br>   <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">raw_spinlock</span> <span class="hljs-title">rlock</span>;</span>  <br>&#125; <span class="hljs-type">spinlock_t</span>;<br><br><span class="hljs-keyword">typedef</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">raw_spinlock</span> &#123;</span><br>   <span class="hljs-type">arch_spinlock_t</span> raw_lock;<br>&#125; <span class="hljs-type">raw_spinlock_t</span>;<br></code></pre></td></tr></table></figure>
+<p>使用自旋锁，有两种方式来定义：</p>
+<ol>
+<li>
+<p>动态定义</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">spinlock_t</span> lock;<br>spin_lock_init(&amp;lock);<br></code></pre></td></tr></table></figure>
+</li>
+<li>
+<p>静态定义</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs c">DEFINE_SPINLOCK(lock);<br></code></pre></td></tr></table></figure>
+</li>
+</ol>
+<h2 id="4-2-自旋锁的申请">4.2 自旋锁的申请</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">spin_lock</span><span class="hljs-params">(<span class="hljs-type">spinlock_t</span> *lock)</span>; <span class="hljs-comment">// 获取锁，否则自旋等待</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">spin_lock_irqsave</span><span class="hljs-params">(<span class="hljs-type">spinlock_t</span> *lock, <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> flags)</span>; <span class="hljs-comment">// 保存中断状态，关闭中断并获取自旋锁</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">spin_lock_irq</span><span class="hljs-params">(<span class="hljs-type">spinlock_t</span> *lock)</span>; <span class="hljs-comment">// 关闭中断并获取锁</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">spin_lock_bh</span><span class="hljs-params">(<span class="hljs-type">spinlock_t</span> *lock)</span> <span class="hljs-comment">// 关闭下半部并获取锁</span><br></code></pre></td></tr></table></figure>
+<h2 id="4-3-自旋锁的释放">4.3 自旋锁的释放</h2>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">void</span> <span class="hljs-title function_">spin_unlock</span><span class="hljs-params">(<span class="hljs-type">spinlock_t</span> *lock)</span>; <span class="hljs-comment">// 释放锁</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">spin_unlock_irqrestore</span><span class="hljs-params">(<span class="hljs-type">spinlock_t</span> *lock, <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> flags)</span>; <span class="hljs-comment">// 恢复之前保存的中断状态，打开中断并释放锁</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">spin_unlock_irq</span><span class="hljs-params">(<span class="hljs-type">spinlock_t</span> *lock)</span>; <span class="hljs-comment">// 打开中断并释放锁</span><br><span class="hljs-type">void</span> <span class="hljs-title function_">spin_unlock_bh</span><span class="hljs-params">(<span class="hljs-type">spinlock_t</span> *lock)</span>; <span class="hljs-comment">// 打开下半部并释放锁</span><br></code></pre></td></tr></table></figure>
+<h1>五、代码实例</h1>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br><span class="line">99</span><br><span class="line">100</span><br><span class="line">101</span><br><span class="line">102</span><br><span class="line">103</span><br><span class="line">104</span><br><span class="line">105</span><br><span class="line">106</span><br><span class="line">107</span><br><span class="line">108</span><br><span class="line">109</span><br><span class="line">110</span><br><span class="line">111</span><br><span class="line">112</span><br><span class="line">113</span><br><span class="line">114</span><br><span class="line">115</span><br><span class="line">116</span><br><span class="line">117</span><br><span class="line">118</span><br><span class="line">119</span><br><span class="line">120</span><br><span class="line">121</span><br><span class="line">122</span><br><span class="line">123</span><br><span class="line">124</span><br><span class="line">125</span><br><span class="line">126</span><br><span class="line">127</span><br><span class="line">128</span><br><span class="line">129</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// spinlock_test.c</span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/fs.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/miscdevice.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/module.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/spinlock.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;linux/uaccess.h&gt;</span></span><br><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> DEV_NAME <span class="hljs-string">&quot;spinlock_test&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> LOOP_TIMES 5000000</span><br><br><span class="hljs-type">static</span> <span class="hljs-title function_">DEFINE_SPINLOCK</span><span class="hljs-params">(my_lock)</span>;<br><span class="hljs-type">static</span> <span class="hljs-type">int</span> shared_count; <span class="hljs-comment">/* 共享数据,所有访问都要在 my_lock 保护下进行 */</span><br><br><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">spinlock_test_open</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> inode *inode, <span class="hljs-keyword">struct</span> file *filep)</span><br>&#123;<br>    pr_info(DEV_NAME <span class="hljs-string">&quot;: opened\n&quot;</span>);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">spinlock_test_release</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> inode *inode, <span class="hljs-keyword">struct</span> file *filep)</span><br>&#123;<br>    pr_info(DEV_NAME <span class="hljs-string">&quot;: released\n&quot;</span>);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">ssize_t</span> <span class="hljs-title function_">spinlock_test_read</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file, <span class="hljs-type">char</span> __user *buf,</span><br><span class="hljs-params">                                  <span class="hljs-type">size_t</span> count, <span class="hljs-type">loff_t</span> *ppos)</span><br>&#123;<br>    <span class="hljs-type">char</span> kbuf[<span class="hljs-number">32</span>];<br>    <span class="hljs-type">int</span> len;<br><br>    <span class="hljs-keyword">if</span> (*ppos &gt; <span class="hljs-number">0</span>)<br>        <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br><br>    <span class="hljs-comment">/* 读共享数据也要加锁:任何访问都必须在锁保护下 */</span><br>    spin_lock(&amp;my_lock);<br>    len = scnprintf(kbuf, <span class="hljs-keyword">sizeof</span>(kbuf), <span class="hljs-string">&quot;count = %d\n&quot;</span>, shared_count);<br>    spin_unlock(&amp;my_lock);<br><br>    <span class="hljs-keyword">if</span> (count &lt; len)<br>        <span class="hljs-keyword">return</span> -EINVAL;<br>    <span class="hljs-keyword">if</span> (copy_to_user(buf, kbuf, len))<br>        <span class="hljs-keyword">return</span> -EFAULT;<br><br>    *ppos += len;<br>    <span class="hljs-keyword">return</span> len;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">ssize_t</span> <span class="hljs-title function_">spinlock_test_write</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> file *file, <span class="hljs-type">const</span> <span class="hljs-type">char</span> __user *buf,</span><br><span class="hljs-params">                                   <span class="hljs-type">size_t</span> count, <span class="hljs-type">loff_t</span> *ppos)</span><br>&#123;<br>    <span class="hljs-type">char</span> kbuf[<span class="hljs-number">8</span>] = &#123;<span class="hljs-number">0</span>,&#125;;<br>    <span class="hljs-type">int</span> i;<br><br>    <span class="hljs-keyword">if</span> (count == <span class="hljs-number">0</span> || count &gt;= <span class="hljs-keyword">sizeof</span>(kbuf))<br>        <span class="hljs-keyword">return</span> -EINVAL;<br>    <span class="hljs-keyword">if</span> (copy_from_user(kbuf, buf, count))<br>        <span class="hljs-keyword">return</span> -EFAULT;<br><br>    <span class="hljs-keyword">switch</span> (kbuf[<span class="hljs-number">0</span>]) &#123;<br>    <span class="hljs-keyword">case</span> <span class="hljs-string">&#x27;w&#x27;</span>: <span class="hljs-comment">/* 有锁:临界区只有一句 count++,非常短 */</span><br>        <span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; LOOP_TIMES; i++) &#123;<br>            spin_lock(&amp;my_lock);<br>            shared_count++;<br>            spin_unlock(&amp;my_lock);<br>        &#125;<br>        pr_info(DEV_NAME <span class="hljs-string">&quot;: locked   loop done, count = %d\n&quot;</span>, shared_count);<br>        <span class="hljs-keyword">break</span>;<br>    <span class="hljs-keyword">case</span> <span class="hljs-string">&#x27;n&#x27;</span>: <span class="hljs-comment">/* 无锁(故意制造竞态):并发时 count++ 会互相覆盖 */</span><br>        <span class="hljs-keyword">for</span> (i = <span class="hljs-number">0</span>; i &lt; LOOP_TIMES; i++)<br>            shared_count++;<br>        pr_info(DEV_NAME <span class="hljs-string">&quot;: unlocked loop done, count = %d\n&quot;</span>, shared_count);<br>        <span class="hljs-keyword">break</span>;<br>    <span class="hljs-keyword">case</span> <span class="hljs-string">&#x27;r&#x27;</span>: <span class="hljs-comment">/* 复位 */</span><br>        spin_lock(&amp;my_lock);<br>        shared_count = <span class="hljs-number">0</span>;<br>        spin_unlock(&amp;my_lock);<br>        pr_info(DEV_NAME <span class="hljs-string">&quot;: reset, count = %d\n&quot;</span>, shared_count);<br>        <span class="hljs-keyword">break</span>;<br>    <span class="hljs-keyword">default</span>:<br>        <span class="hljs-keyword">return</span> -EINVAL;<br>    &#125;<br><br>    <span class="hljs-keyword">return</span> count;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">const</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">file_operations</span> <span class="hljs-title">spinlock_test_fops</span> =</span> &#123;<br>    .owner = THIS_MODULE,<br>    .open = spinlock_test_open,<br>    .release = spinlock_test_release,<br>    .read = spinlock_test_read,<br>    .write = spinlock_test_write,<br>    .llseek = no_llseek,<br>&#125;;<br><br><span class="hljs-type">static</span> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">miscdevice</span> <span class="hljs-title">spinlock_test_misc</span> =</span> &#123;<br>    .minor = MISC_DYNAMIC_MINOR,<br>    .name = DEV_NAME,<br>    .fops = &amp;spinlock_test_fops,<br>    .mode = <span class="hljs-number">0666</span>,<br>&#125;;<br><br><span class="hljs-type">static</span> <span class="hljs-type">int</span> __init <span class="hljs-title function_">spinlock_test_init</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-type">int</span> ret;<br><br>    ret = misc_register(&amp;spinlock_test_misc);<br>    <span class="hljs-keyword">if</span> (ret) &#123;<br>        pr_err(DEV_NAME <span class="hljs-string">&quot;: misc_register failed: %d\n&quot;</span>, ret);<br>        <span class="hljs-keyword">return</span> ret;<br>    &#125;<br><br>    pr_info(DEV_NAME <span class="hljs-string">&quot;: loaded, /dev/%s ready\n&quot;</span>, DEV_NAME);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">void</span> __exit <span class="hljs-title function_">spinlock_test_exit</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    misc_deregister(&amp;spinlock_test_misc);<br>    pr_info(DEV_NAME <span class="hljs-string">&quot;: unloaded\n&quot;</span>);<br>&#125;<br><br>module_init(spinlock_test_init);<br>module_exit(spinlock_test_exit);<br><br>MODULE_LICENSE(<span class="hljs-string">&quot;GPL&quot;</span>);<br>MODULE_AUTHOR(<span class="hljs-string">&quot;orange-pi-edge&quot;</span>);<br>MODULE_DESCRIPTION(<span class="hljs-string">&quot;Misc device for verifying spinlock protection&quot;</span>);<br>MODULE_VERSION(<span class="hljs-string">&quot;1.0&quot;</span>);<br></code></pre></td></tr></table></figure>
+<p>测试程序：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br><span class="line">79</span><br><span class="line">80</span><br><span class="line">81</span><br><span class="line">82</span><br><span class="line">83</span><br><span class="line">84</span><br><span class="line">85</span><br><span class="line">86</span><br><span class="line">87</span><br><span class="line">88</span><br><span class="line">89</span><br><span class="line">90</span><br><span class="line">91</span><br><span class="line">92</span><br><span class="line">93</span><br><span class="line">94</span><br><span class="line">95</span><br><span class="line">96</span><br><span class="line">97</span><br><span class="line">98</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-comment">// spinlock_app.c</span><br><span class="hljs-comment">// SPDX-License-Identifier: GPL-2.0</span><br><span class="hljs-comment">// spinlock_test 驱动模块的用户态测试程序</span><br><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;errno.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;fcntl.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;stdio.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;stdlib.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;string.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;sys/types.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;sys/wait.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;time.h&gt;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;unistd.h&gt;</span></span><br><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> DEV_PATH <span class="hljs-string">&quot;/dev/spinlock_test&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">define</span> LOOP 5000000</span><br><br><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">reset</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-type">int</span> fd = open(DEV_PATH, O_RDWR);<br>    <span class="hljs-type">char</span> cmd = <span class="hljs-string">&#x27;r&#x27;</span>;<br><br>    <span class="hljs-keyword">if</span> (fd &lt; <span class="hljs-number">0</span>) &#123;<br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;无法打开 %s:%s\n&quot;</span>, DEV_PATH, strerror(errno));<br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;请先加载模块: sudo insmod spinlock_test.ko\n&quot;</span>);<br>        <span class="hljs-built_in">exit</span>(EXIT_FAILURE);<br>    &#125;<br>    write(fd, &amp;cmd, <span class="hljs-number">1</span>);<br>    close(fd);<br>&#125;<br><br><span class="hljs-comment">/* 起一个子进程,等到 start 时刻才写命令,保证两个进程同时开跑 */</span><br><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">spawn_writer</span><span class="hljs-params">(<span class="hljs-type">char</span> cmd, <span class="hljs-type">time_t</span> start)</span><br>&#123;<br>    <span class="hljs-type">pid_t</span> pid = fork();<br><br>    <span class="hljs-keyword">if</span> (pid &lt; <span class="hljs-number">0</span>) &#123;<br>        perror(<span class="hljs-string">&quot;fork&quot;</span>);<br>        <span class="hljs-built_in">exit</span>(EXIT_FAILURE);<br>    &#125;<br>    <span class="hljs-keyword">if</span> (pid == <span class="hljs-number">0</span>) &#123;<br>        <span class="hljs-type">int</span> fd;<br>        <span class="hljs-keyword">while</span> (time(<span class="hljs-literal">NULL</span>) &lt; start)<br>            ; <span class="hljs-comment">/* 起跑线等待 */</span><br>        fd = open(DEV_PATH, O_RDWR);<br>        <span class="hljs-keyword">if</span> (fd &gt;= <span class="hljs-number">0</span>) &#123;<br>            write(fd, &amp;cmd, <span class="hljs-number">1</span>);<br>            close(fd);<br>        &#125;<br>        _exit(<span class="hljs-number">0</span>);<br>    &#125;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">int</span> <span class="hljs-title function_">read_count</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-type">int</span> fd = open(DEV_PATH, O_RDWR);<br>    <span class="hljs-type">char</span> buf[<span class="hljs-number">32</span>] = &#123;<span class="hljs-number">0</span>&#125;;<br>    <span class="hljs-type">int</span> c = <span class="hljs-number">-1</span>;<br><br>    <span class="hljs-keyword">if</span> (fd &gt;= <span class="hljs-number">0</span>) &#123;<br>        read(fd, buf, <span class="hljs-keyword">sizeof</span>(buf) - <span class="hljs-number">1</span>);<br>        <span class="hljs-built_in">sscanf</span>(buf, <span class="hljs-string">&quot;count = %d&quot;</span>, &amp;c);<br>        close(fd);<br>    &#125;<br>    <span class="hljs-keyword">return</span> c;<br>&#125;<br><br><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">run_round</span><span class="hljs-params">(<span class="hljs-type">char</span> cmd, <span class="hljs-type">const</span> <span class="hljs-type">char</span> *title)</span><br>&#123;<br>    <span class="hljs-type">time_t</span> start;<br>    <span class="hljs-type">int</span> c;<br><br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;[%s] 两个进程各加 %d 次,期望合计 %d ...\n&quot;</span>, title, LOOP, <span class="hljs-number">2</span> * LOOP);<br>    reset();<br><br>    start = time(<span class="hljs-literal">NULL</span>) + <span class="hljs-number">2</span>;<br>    spawn_writer(cmd, start);<br>    spawn_writer(cmd, start);<br>    wait(<span class="hljs-literal">NULL</span>);<br>    wait(<span class="hljs-literal">NULL</span>);<br><br>    c = read_count();<br>    <span class="hljs-keyword">if</span> (c == <span class="hljs-number">2</span> * LOOP)<br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;结果 count = %d,与期望一致,没有丢失更新\n\n&quot;</span>, c);<br>    <span class="hljs-keyword">else</span><br>        <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;结果 count = %d,丢失了 %d 次更新!\n\n&quot;</span>, c, <span class="hljs-number">2</span> * LOOP - c);<br>&#125;<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">main</span><span class="hljs-params">(<span class="hljs-type">void</span>)</span><br>&#123;<br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;===== 自旋锁对比测试 =====\n\n&quot;</span>);<br>    run_round(<span class="hljs-string">&#x27;w&#x27;</span>, <span class="hljs-string">&quot;有锁&quot;</span>);<br>    run_round(<span class="hljs-string">&#x27;n&#x27;</span>, <span class="hljs-string">&quot;无锁&quot;</span>);<br><br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;===== 内核日志 (最近 15 行) =====\n&quot;</span>);<br>    system(<span class="hljs-string">&quot;dmesg --ctime | tail -15&quot;</span>);<br>    <span class="hljs-keyword">return</span> <span class="hljs-number">0</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/%E5%B9%B6%E5%8F%91%E4%B8%8E%E7%AB%9E%E4%BA%89/" class="category-chain-item">并发与竞争</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/Linux%E9%A9%B1%E5%8A%A8/" class="print-no-link">#Linux驱动</a>
+      
+        <a href="/tags/%E5%B9%B6%E5%8F%91%E4%B8%8E%E7%AB%9E%E4%BA%89/" class="print-no-link">#并发与竞争</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>Linux驱动——自旋锁</div>
+      <div>http://example.com/2026/10/13/Linux驱动——自旋锁/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年10月13日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/10/14/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94%E4%BF%A1%E5%8F%B7%E9%87%8F/" title="Linux驱动——信号量">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">Linux驱动——信号量</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/10/13/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94%E6%96%87%E4%BB%B6%E7%A7%81%E6%9C%89%E6%95%B0%E6%8D%AEprivate-data/" title="Linux驱动——文件私有数据private_data">
+                        <span class="hidden-mobile">Linux驱动——文件私有数据private_data</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

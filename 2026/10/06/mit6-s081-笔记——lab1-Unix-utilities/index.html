@@ -1,0 +1,725 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="Yu xin">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="3. 开始前准备 一、开始前准备 1.1 确认分支与环境 123cd ~&#x2F;xv6-lab&#x2F;xv6-labs-2024git log --oneline        make qemu                1.2 xv6 用户程序骨架 所有 xv6 用户程序的固定套路（参考 user&#x2F;echo.c、user&#x2F;wc.c）： 12345678910#include &quot;kernel&#x2F;">
+<meta property="og:type" content="article">
+<meta property="og:title" content="[mit6.s081]笔记——lab1: Unix utilities">
+<meta property="og:url" content="http://example.com/2026/10/06/mit6-s081-%E7%AC%94%E8%AE%B0%E2%80%94%E2%80%94lab1-Unix-utilities/index.html">
+<meta property="og:site_name" content="Yuxxxxxxxxxx">
+<meta property="og:description" content="3. 开始前准备 一、开始前准备 1.1 确认分支与环境 123cd ~&#x2F;xv6-lab&#x2F;xv6-labs-2024git log --oneline        make qemu                1.2 xv6 用户程序骨架 所有 xv6 用户程序的固定套路（参考 user&#x2F;echo.c、user&#x2F;wc.c）： 12345678910#include &quot;kernel&#x2F;">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-10-06T00:48:08.000Z">
+<meta property="article:modified_time" content="2026-12-18T13:23:59.656Z">
+<meta property="article:author" content="Yu xin">
+<meta property="article:tag" content="Linux">
+<meta property="article:tag" content="操作系统">
+<meta property="article:tag" content="xv6">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>[mit6.s081]笔记——lab1: Unix utilities - Yuxxxxxxxxxx</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"example.com","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>Yuxxxxxxxxxx&#39;s Blog</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle" data-typed-text="[mit6.s081]笔记——lab1: Unix utilities"></span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-10-06 08:48" pubdate>
+          星期二, 十月 6日 2026, 8:48 早上
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          3k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          25 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">[mit6.s081]笔记——lab1: Unix utilities</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h2 id="3-开始前准备">3. 开始前准备</h2>
+<h1>一、开始前准备</h1>
+<h2 id="1-1-确认分支与环境">1.1 确认分支与环境</h2>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-built_in">cd</span> ~/xv6-lab/xv6-labs-2024<br>git <span class="hljs-built_in">log</span> --oneline        <br>make qemu               <br></code></pre></td></tr></table></figure>
+<h2 id="1-2-xv6-用户程序骨架">1.2 xv6 用户程序骨架</h2>
+<p>所有 xv6 用户程序的固定套路（参考 <code>user/echo.c</code>、<code>user/wc.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/types.h&quot;</span>     <span class="hljs-comment">// uint、int 等类型定义</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/stat.h&quot;</span>      <span class="hljs-comment">// struct stat（find 用）</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;user/user.h&quot;</span>        <span class="hljs-comment">// 系统调用声明、printf、strcmp 等库函数</span></span><br><br><span class="hljs-type">int</span><br><span class="hljs-title function_">main</span><span class="hljs-params">(<span class="hljs-type">int</span> argc, <span class="hljs-type">char</span> *argv[])</span><br>&#123;<br>  <span class="hljs-comment">// 你的逻辑</span><br>  <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);                    <span class="hljs-comment">// 别忘了显式退出</span><br>&#125;<br></code></pre></td></tr></table></figure>
+<p><strong>可用库函数</strong>（<code>user/ulib.c</code>）：<code>printf</code>、<code>fprintf(2, ...)</code>、<code>strlen</code>、<code>strcmp</code>、<code>strcpy</code>、<code>memcpy</code>、<code>memset</code>、<code>atoi</code>（<code>user/user.h:37</code>）——xv6 没有 malloc（有简化版 umalloc）。</p>
+<h2 id="1-3-注册到-UPROGS">1.3 注册到 UPROGS</h2>
+<p>写完 <code>user/sleep.c</code> 后，<strong>必须</strong>在 <code>Makefile</code> 的 <code>UPROGS</code> 列表里加一行：</p>
+<figure class="highlight makefile"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs makefile">UPROGS=\<br>	$U/_cat\<br>	$U/_sleep\        <span class="hljs-comment"># ← 新增</span><br>	...<br></code></pre></td></tr></table></figure>
+<p>忘了这一步的报错现象：程序能编译（<code>make</code> 不报错），但在 QEMU 里运行时报 <code>exec sleep failed</code>——因为没打进文件系统镜像 fs.img。</p>
+<h1>二、五个练习详解</h1>
+<h2 id="2-1-sleep">2.1 sleep</h2>
+<p><strong>要求</strong>：<code>sleep [ticks]</code>，调用系统的 sleep 系统调用暂停；无参数时打印错误信息并退出。</p>
+<p><strong>实现</strong>（<code>user/sleep.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/types.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/stat.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;user/user.h&quot;</span></span><br><br><span class="hljs-type">int</span><br><span class="hljs-title function_">main</span><span class="hljs-params">(<span class="hljs-type">int</span> argc, <span class="hljs-type">char</span> *argv[])</span><br>&#123;<br>  <span class="hljs-keyword">if</span>(argc != <span class="hljs-number">2</span>)&#123;<br>    <span class="hljs-built_in">fprintf</span>(<span class="hljs-number">2</span>, <span class="hljs-string">&quot;usage: sleep ticks\n&quot;</span>);<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">1</span>);<br>  &#125;<br>  sleep(atoi(argv[<span class="hljs-number">1</span>]));<br>  <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><strong>验证</strong>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs bash">$ make qemu<br>$ <span class="hljs-built_in">sleep</span> 10        <span class="hljs-comment"># 约 1 秒后返回（xv6 每秒 10 tick）</span><br>$ <span class="hljs-built_in">sleep</span>           <span class="hljs-comment"># 打印 usage</span><br>$ ./grade-lab-util <span class="hljs-built_in">sleep</span>     <span class="hljs-comment"># 20/20</span><br></code></pre></td></tr></table></figure>
+<h2 id="2-2-pingpong-——-父子进程打“乒乓球”">2.2 pingpong —— 父子进程打“乒乓球”</h2>
+<p><strong>要求</strong>：父进程向子进程发一个字节；子进程收到后打印 <code>&lt;子PID&gt;: received ping</code>，回发一个字节；父进程收到后打印 <code>&lt;父PID&gt;: received pong</code>；双方 <code>exit(0)</code>。</p>
+<p>管道是单向的字节流。如果只用一个管道：父写字节后自己还能读回自己的字节，无法区分&quot;我写的&quot;和&quot;子进程回的&quot;；而且两个方向的字节挤在同一条流里必然乱序。<strong>因此，程序需要两个管道</strong>——<code>p2c</code>（parent→child，传 ping）和 <code>c2p</code>（child→parent，传 pong）。</p>
+<p>fork 会复制 fd 表，所以父子各自持有<strong>全部 4 个 fd</strong>（两个管道的两端）。每个进程立刻关掉自己不用的端。子进程：关 <code>p2c[1]</code>（不写）、<code>c2p[0]</code>（不读）；父进程：关 <code>p2c[0]</code>（不读）、<code>c2p[1]</code>（不写）。这样每个方向的管道恰好只剩一个写者、一个读者。</p>
+<p><strong>实现</strong>（<code>user/pingpong.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/types.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/stat.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;user/user.h&quot;</span></span><br><br><span class="hljs-type">int</span><br><span class="hljs-title function_">main</span><span class="hljs-params">(<span class="hljs-type">int</span> argc, <span class="hljs-type">char</span> *argv[])</span><br>&#123;<br>  <span class="hljs-type">int</span> p2c[<span class="hljs-number">2</span>];   <span class="hljs-comment">// parent -&gt; child 方向的管道</span><br>  <span class="hljs-type">int</span> c2p[<span class="hljs-number">2</span>];   <span class="hljs-comment">// child -&gt; parent 方向的管道</span><br>  <span class="hljs-type">char</span> buf[<span class="hljs-number">1</span>];<br><br>  pipe(p2c);<br>  pipe(c2p);<br><br>  <span class="hljs-keyword">if</span>(fork() == <span class="hljs-number">0</span>)&#123;<br>    <span class="hljs-comment">// 子进程：收 ping，回 pong</span><br>    close(p2c[<span class="hljs-number">1</span>]);   <span class="hljs-comment">// 子进程不写父-&gt;子管道</span><br>    close(c2p[<span class="hljs-number">0</span>]);   <span class="hljs-comment">// 子进程不读子-&gt;父管道</span><br><br>    read(p2c[<span class="hljs-number">0</span>], buf, <span class="hljs-number">1</span>);                      <span class="hljs-comment">// 等父进程的 ping</span><br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;%d: received ping\n&quot;</span>, getpid());<br>    write(c2p[<span class="hljs-number">1</span>], buf, <span class="hljs-number">1</span>);                     <span class="hljs-comment">// 回发 pong</span><br><br>    close(p2c[<span class="hljs-number">0</span>]);<br>    close(c2p[<span class="hljs-number">1</span>]);<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>  &#125; <span class="hljs-keyword">else</span> &#123;<br>    <span class="hljs-comment">// 父进程：发 ping，收 pong</span><br>    close(p2c[<span class="hljs-number">0</span>]);   <span class="hljs-comment">// 父进程不读父-&gt;子管道</span><br>    close(c2p[<span class="hljs-number">1</span>]);   <span class="hljs-comment">// 父进程不写子-&gt;父管道</span><br><br>    write(p2c[<span class="hljs-number">1</span>], buf, <span class="hljs-number">1</span>);                     <span class="hljs-comment">// 发 ping</span><br>    read(c2p[<span class="hljs-number">0</span>], buf, <span class="hljs-number">1</span>);                      <span class="hljs-comment">// 等子进程的 pong</span><br>    <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;%d: received pong\n&quot;</span>, getpid());<br><br>    close(p2c[<span class="hljs-number">1</span>]);<br>    close(c2p[<span class="hljs-number">0</span>]);<br>    wait(<span class="hljs-number">0</span>);         <span class="hljs-comment">// 回收子进程</span><br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>  &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><strong>验证</strong>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash">$ make qemu<br>$ pingpong<br>4: received ping<br>3: received pong<br>$ ./grade-lab-util pingpong   <span class="hljs-comment"># 20/20</span><br></code></pre></td></tr></table></figure>
+<h2 id="2-3-primes-——-并发素数筛">2.3 primes —— 并发素数筛</h2>
+<p><strong>要求</strong>：用&quot;多进程 + 管道&quot;实现埃拉托色尼筛：第一个进程把 2～280 依次喂入管道；之后每个进程读出第一个数（必为素数）打印 <code>prime N</code>，再把剩余数中<strong>不能被该素数整除</strong>的传给下一个进程；层层过滤，打印 2～280 内全部素数（测试验证到 269）。</p>
+<blockquote>
+<p>埃氏筛的不变量：第一级过滤掉 2 的倍数后，流中第一个数必是 3（素数）——因为任何合数必有其最小质因子，而该质因子一定在前面某级被筛掉了。</p>
+<p>数学归纳：第 N 级读到的第一个数，前面所有素数都整除不了它，所以它必是素数。</p>
+</blockquote>
+<p><strong>递归方向：父进程递归 or 子进程递归？</strong> 两种写法功能上都说得通，但资源消耗天差地别：</p>
+<ul>
+<li><strong>错误写法（子进程递归）</strong>：每级 fork 出的子进程继续当下一级筛子。子进程从 fork 处继承了<strong>所有祖先级的管道读端</strong>，且永远不会关闭——第 N 级进程持有 N 个读端。xv6 每个进程最多打开 16 个文件（<code>NOFILE=16</code>，<code>kernel/param.h</code>）：第 12 级（素数 37）持有 3 个控制台 fd + 12 个读端 = 15 个，此时 <code>pipe()</code> 再要 2 个新 fd 就<strong>超过上限，pipe() 静默失败</strong>，之后 fork/读写全部作用在未初始化的垃圾 fd 上——实测现象：输出停在 <code>prime 37</code>，然后冒出乱码 <code>prime 235</code>，流水线死掉，评分缺失 223 之后的所有素数。</li>
+<li><strong>正确写法（父进程递归）</strong>：fork 之后，<strong>子进程只负责&quot;过滤本级的剩余流&quot;然后退出；父进程关掉上游读端、直接变成下一级筛子</strong>。这样每个进程持有的 fd 数恒为 6 个左右（3 个控制台 + 上游读端 + 下游管道两端），不随级数增长；进程总数 = 生成进程 1 + 筛子链 1（同一进程不断变身）+ 57 个过滤子进程 ≈ 61，也低于 <code>NPROC=64</code> 的进程上限。</li>
+</ul>
+<p>上游把写端全部关闭后，<code>read</code> 返回 0。所以：最上游生成进程写完 2…280 必须 <code>close(p[1])</code>；每一级过滤子进程转发完毕必须 <code>close(np[1])</code>。<strong>任何一处忘了关写端，下游永远等不到 EOF，尾部进程永久阻塞，表现为 QEMU 里 primes 卡住、后续命令出不来。</strong></p>
+<p><strong>实现</strong>（<code>user/primes.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/types.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/stat.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;user/user.h&quot;</span></span><br><br><span class="hljs-comment">// 流水线的一级：p[0] 是上游读端，p[1] 是上游写端（进入时关掉写端）</span><br><span class="hljs-type">void</span><br><span class="hljs-title function_">sieve</span><span class="hljs-params">(<span class="hljs-type">int</span> p[<span class="hljs-number">2</span>])</span><br>&#123;<br>  <span class="hljs-type">int</span> prime;<br>  <span class="hljs-type">int</span> np[<span class="hljs-number">2</span>];<br>  <span class="hljs-type">int</span> n;<br><br>  close(p[<span class="hljs-number">1</span>]);                      <span class="hljs-comment">// 本进程只读上游</span><br><br>  <span class="hljs-keyword">if</span>(read(p[<span class="hljs-number">0</span>], &amp;prime, <span class="hljs-keyword">sizeof</span>(prime)) &lt;= <span class="hljs-number">0</span>)&#123;<br>    close(p[<span class="hljs-number">0</span>]);<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);                        <span class="hljs-comment">// 上游结束：本级无素数可筛，退出</span><br>  &#125;<br>  <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;prime %d\n&quot;</span>, prime);<br><br>  pipe(np);<br>  <span class="hljs-keyword">if</span>(fork() == <span class="hljs-number">0</span>)&#123;<br>    <span class="hljs-comment">// 子进程：过滤本级的剩余流，喂给下一级</span><br>    close(np[<span class="hljs-number">0</span>]);                   <span class="hljs-comment">// 子进程只写</span><br>    <span class="hljs-keyword">while</span>(read(p[<span class="hljs-number">0</span>], &amp;n, <span class="hljs-keyword">sizeof</span>(n)) &gt; <span class="hljs-number">0</span>)&#123;<br>      <span class="hljs-keyword">if</span>(n % prime != <span class="hljs-number">0</span>)&#123;<br>        write(np[<span class="hljs-number">1</span>], &amp;n, <span class="hljs-keyword">sizeof</span>(n));<br>      &#125;<br>    &#125;<br>    close(np[<span class="hljs-number">1</span>]);                   <span class="hljs-comment">// 转发完毕关闭写端 → 下一级读到 EOF</span><br>    close(p[<span class="hljs-number">0</span>]);<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>  &#125; <span class="hljs-keyword">else</span> &#123;<br>    <span class="hljs-comment">// 父进程：直接变成下一级筛子（不再 fork 新进程，</span><br>    <span class="hljs-comment">// 进程数与文件描述符数都不随级数增长）</span><br>    close(p[<span class="hljs-number">0</span>]);<br>    sieve(np);<br>  &#125;<br>&#125;<br><br><span class="hljs-type">int</span><br><span class="hljs-title function_">main</span><span class="hljs-params">(<span class="hljs-type">int</span> argc, <span class="hljs-type">char</span> *argv[])</span><br>&#123;<br>  <span class="hljs-type">int</span> p[<span class="hljs-number">2</span>];<br>  <span class="hljs-type">int</span> i;<br><br>  pipe(p);<br>  <span class="hljs-keyword">if</span>(fork() == <span class="hljs-number">0</span>)&#123;<br>    <span class="hljs-comment">// 第一级筛子</span><br>    sieve(p);<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>  &#125; <span class="hljs-keyword">else</span> &#123;<br>    <span class="hljs-comment">// 最上游：生成 2..280 喂给第一级</span><br>    close(p[<span class="hljs-number">0</span>]);<br>    <span class="hljs-keyword">for</span>(i = <span class="hljs-number">2</span>; i &lt;= <span class="hljs-number">280</span>; i++)&#123;<br>      write(p[<span class="hljs-number">1</span>], &amp;i, <span class="hljs-keyword">sizeof</span>(i));<br>    &#125;<br>    close(p[<span class="hljs-number">1</span>]);                    <span class="hljs-comment">// 写完关闭，第一级才能 EOF</span><br>    wait(<span class="hljs-number">0</span>);<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>  &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><strong>验证</strong>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs bash">$ make qemu<br>$ primes<br>prime 2<br>prime 3<br>...<br>prime 269      <span class="hljs-comment"># 共 57 行，最后回到 $ 提示符</span><br>$ ./grade-lab-util primes    <span class="hljs-comment"># 20/20</span><br></code></pre></td></tr></table></figure>
+<h2 id="2-4-find-——-递归查找文件">2.4 find —— 递归查找文件</h2>
+<p><strong>要求</strong>：<code>find [path] [filename]</code>，在 path（默认 <code>.</code>）目录树下递归查找名为 filename 的文件，输出完整路径（如 <code>./dir/file</code>）。</p>
+<p>xv6 里目录也是文件：<code>open</code> 之后 <code>read</code> 读出来的是一个个 <code>struct dirent</code>（<code>kernel/fs.h</code>），每项包含 <code>inum</code>（inode 号）和 <code>name</code>（14 字节文件名）。可以直接参考 <code>user/ls.c</code> 的 <code>ls()</code> 函数——它就是打开目录、read 目录项、<code>fstat</code> 判断类型的现成范本。</p>
+<p>目录树天然递归。<code>find(path, name)</code>：若 path 是目录 → 遍历每一项，对子项递归 <code>find(子路径, name)</code>；若是文件 → 比较名字，命中则打印。</p>
+<p>必须跳过的内容：<code>de.inum == 0</code> 的空目录项（删除文件留下的空洞）；名字为 <code>.</code> 和 <code>..</code> 的项——<strong>不跳过会无限递归</strong>，因为每个目录都包含指向自身的 <code>.</code> 和指向父目录的 <code>..</code>。</p>
+<p><strong>实现</strong>（<code>user/find.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br><span class="line">66</span><br><span class="line">67</span><br><span class="line">68</span><br><span class="line">69</span><br><span class="line">70</span><br><span class="line">71</span><br><span class="line">72</span><br><span class="line">73</span><br><span class="line">74</span><br><span class="line">75</span><br><span class="line">76</span><br><span class="line">77</span><br><span class="line">78</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/types.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/stat.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;user/user.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/fs.h&quot;</span></span><br><br><span class="hljs-type">void</span><br><span class="hljs-title function_">find</span><span class="hljs-params">(<span class="hljs-type">char</span> *path, <span class="hljs-type">char</span> *name)</span><br>&#123;<br>  <span class="hljs-type">char</span> buf[<span class="hljs-number">512</span>], *p;<br>  <span class="hljs-type">int</span> fd;<br>  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">dirent</span> <span class="hljs-title">de</span>;</span><br>  <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">stat</span> <span class="hljs-title">st</span>;</span><br><br>  <span class="hljs-keyword">if</span>((fd = open(path, <span class="hljs-number">0</span>)) &lt; <span class="hljs-number">0</span>)&#123;<br>    <span class="hljs-built_in">fprintf</span>(<span class="hljs-number">2</span>, <span class="hljs-string">&quot;find: cannot open %s\n&quot;</span>, path);<br>    <span class="hljs-keyword">return</span>;<br>  &#125;<br><br>  <span class="hljs-keyword">if</span>(fstat(fd, &amp;st) &lt; <span class="hljs-number">0</span>)&#123;<br>    <span class="hljs-built_in">fprintf</span>(<span class="hljs-number">2</span>, <span class="hljs-string">&quot;find: cannot stat %s\n&quot;</span>, path);<br>    close(fd);<br>    <span class="hljs-keyword">return</span>;<br>  &#125;<br><br>  <span class="hljs-keyword">switch</span>(st.type)&#123;<br>  <span class="hljs-keyword">case</span> T_FILE:<br>    <span class="hljs-comment">// 取路径最后一段（最后一个 &#x27;/&#x27; 之后的部分）</span><br>    <span class="hljs-keyword">for</span>(p = path + <span class="hljs-built_in">strlen</span>(path); p &gt;= path &amp;&amp; *p != <span class="hljs-string">&#x27;/&#x27;</span>; p--)<br>      ;<br>    p++;<br>    <span class="hljs-keyword">if</span>(<span class="hljs-built_in">strcmp</span>(p, name) == <span class="hljs-number">0</span>)&#123;<br>      <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;%s\n&quot;</span>, path);<br>    &#125;<br>    <span class="hljs-keyword">break</span>;<br><br>  <span class="hljs-keyword">case</span> T_DIR:<br>    <span class="hljs-keyword">if</span>(<span class="hljs-built_in">strlen</span>(path) + <span class="hljs-number">1</span> + DIRSIZ + <span class="hljs-number">1</span> &gt; <span class="hljs-keyword">sizeof</span> buf)&#123;<br>      <span class="hljs-built_in">printf</span>(<span class="hljs-string">&quot;find: path too long\n&quot;</span>);<br>      <span class="hljs-keyword">break</span>;<br>    &#125;<br>    <span class="hljs-built_in">strcpy</span>(buf, path);<br>    p = buf + <span class="hljs-built_in">strlen</span>(buf);<br>    *p++ = <span class="hljs-string">&#x27;/&#x27;</span>;<br>    <span class="hljs-keyword">while</span>(read(fd, &amp;de, <span class="hljs-keyword">sizeof</span>(de)) == <span class="hljs-keyword">sizeof</span>(de))&#123;<br>      <span class="hljs-keyword">if</span>(de.inum == <span class="hljs-number">0</span>)<br>        <span class="hljs-keyword">continue</span>;<br>      <span class="hljs-comment">// 不递归进入 . 和 ..，否则无限循环</span><br>      <span class="hljs-keyword">if</span>(<span class="hljs-built_in">strcmp</span>(de.name, <span class="hljs-string">&quot;.&quot;</span>) == <span class="hljs-number">0</span> || <span class="hljs-built_in">strcmp</span>(de.name, <span class="hljs-string">&quot;..&quot;</span>) == <span class="hljs-number">0</span>)<br>        <span class="hljs-keyword">continue</span>;<br>      memmove(p, de.name, DIRSIZ);<br>      p[DIRSIZ] = <span class="hljs-number">0</span>;<br>      find(buf, name);   <span class="hljs-comment">// 递归进入子目录</span><br>    &#125;<br>    <span class="hljs-keyword">break</span>;<br>  &#125;<br>  close(fd);<br>&#125;<br><br><span class="hljs-type">int</span><br><span class="hljs-title function_">main</span><span class="hljs-params">(<span class="hljs-type">int</span> argc, <span class="hljs-type">char</span> *argv[])</span><br>&#123;<br>  <span class="hljs-type">char</span> *path;<br>  <span class="hljs-type">char</span> *name;<br><br>  <span class="hljs-keyword">if</span>(argc == <span class="hljs-number">3</span>)&#123;<br>    path = argv[<span class="hljs-number">1</span>];<br>    name = argv[<span class="hljs-number">2</span>];<br>  &#125; <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span>(argc == <span class="hljs-number">2</span>)&#123;<br>    path = <span class="hljs-string">&quot;.&quot;</span>;<br>    name = argv[<span class="hljs-number">1</span>];<br>  &#125; <span class="hljs-keyword">else</span> &#123;<br>    <span class="hljs-built_in">fprintf</span>(<span class="hljs-number">2</span>, <span class="hljs-string">&quot;usage: find [path] name\n&quot;</span>);<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">1</span>);<br>  &#125;<br><br>  find(path, name);<br>  <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><strong>验证</strong>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs bash">$ make qemu<br>$ <span class="hljs-built_in">mkdir</span> a<br>$ <span class="hljs-built_in">echo</span> hi &gt; a/foo<br>$ find . foo<br>./a/foo<br>$ find a foo<br>a/foo<br>$ ./grade-lab-util find     <span class="hljs-comment"># 30/30</span><br></code></pre></td></tr></table></figure>
+<h2 id="2-5-xargs-——-标准输入转命令行参数">2.5 xargs —— 标准输入转命令行参数</h2>
+<p><strong>要求</strong>：从标准输入按行读取，<strong>每读一行</strong>就 fork 一个子进程，把这行内容追加到给定命令的参数末尾执行。例如：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs bash">$ <span class="hljs-built_in">echo</span> hello too | xargs <span class="hljs-built_in">echo</span> <span class="hljs-built_in">bye</span><br><span class="hljs-built_in">bye</span> hello too<br>$ (<span class="hljs-built_in">echo</span> 1 ; <span class="hljs-built_in">echo</span> 2) | xargs <span class="hljs-built_in">echo</span><br>1<br>2            <span class="hljs-comment"># 每行执行一次，不是把多行拼成一个参数</span><br></code></pre></td></tr></table></figure>
+<p><strong>读入策略：必须循环 read 直到返回 0（EOF）</strong>。管道 read 的语义是&quot;<strong>一有数据就返回</strong>&quot;——即使写端（上游 find）还开着，read 也会立刻把当前已到达的字节给你。如果只 read 一次，很可能只拿到第一行就往下走了，剩下的行全部丢失。实测后果：xargs 测试<strong>偶发失败</strong>（<code>sh &lt; xargstest.sh</code> 期望 3 个 hello，有时只匹配到 1 个）——同一份代码时过时挂，就是典型的竞态条件（race）。正确做法：循环 read 直到返回 0，把 stdin 全部收齐后再统一按 <code>\n</code> 切分。</p>
+<p><strong>父进程必须 wait 每个子进程</strong>：如果不 wait，父进程（xargs）先退出，shell 立刻打印提示符，而子进程的输出还没完成。</p>
+<p><strong>边界处理</strong>：最后一行可能没有 <code>\n</code> 结尾（如 <code>echo hello | xargs echo bye</code>），切分循环的结束条件要覆盖 <code>i == n</code> 的情况；行内容直接用 <code>&amp;buf[start]</code> 作为字符串指针（前面已把 <code>\n</code> 换成 <code>\0</code>）。</p>
+<p><strong>实现</strong>（<code>user/xargs.c</code>）：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/types.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/stat.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;user/user.h&quot;</span></span><br><span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&quot;kernel/param.h&quot;</span></span><br><br><span class="hljs-type">int</span><br><span class="hljs-title function_">main</span><span class="hljs-params">(<span class="hljs-type">int</span> argc, <span class="hljs-type">char</span> *argv[])</span><br>&#123;<br>  <span class="hljs-type">char</span> buf[<span class="hljs-number">512</span>];<br>  <span class="hljs-type">char</span> *args[MAXARG];<br>  <span class="hljs-type">int</span> i, j, k;<br>  <span class="hljs-type">int</span> start;<br>  <span class="hljs-type">int</span> n;<br><br>  <span class="hljs-keyword">if</span>(argc &lt; <span class="hljs-number">2</span>)&#123;<br>    <span class="hljs-built_in">fprintf</span>(<span class="hljs-number">2</span>, <span class="hljs-string">&quot;usage: xargs command [args...]\n&quot;</span>);<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">1</span>);<br>  &#125;<br><br>  <span class="hljs-comment">// 把标准输入全部读进来。</span><br>  <span class="hljs-comment">// 注意：管道 read 在&quot;有数据到达&quot;时就返回（写端可能还开着），</span><br>  <span class="hljs-comment">// 单次 read 会因调度时序只拿到部分数据，必须循环读到返回 0（EOF）为止</span><br>  n = <span class="hljs-number">0</span>;<br>  <span class="hljs-keyword">while</span>(n &lt; (<span class="hljs-type">int</span>)<span class="hljs-keyword">sizeof</span>(buf) - <span class="hljs-number">1</span>)&#123;<br>    <span class="hljs-type">int</span> r = read(<span class="hljs-number">0</span>, buf + n, <span class="hljs-keyword">sizeof</span>(buf) - <span class="hljs-number">1</span> - n);<br>    <span class="hljs-keyword">if</span>(r &lt;= <span class="hljs-number">0</span>)<br>      <span class="hljs-keyword">break</span>;<br>    n += r;<br>  &#125;<br>  <span class="hljs-keyword">if</span>(n &lt;= <span class="hljs-number">0</span>)<br>    <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>  buf[n] = <span class="hljs-number">0</span>;<br><br>  <span class="hljs-comment">// 按 &#x27;\n&#x27; 切分行，每行执行一次命令</span><br>  start = <span class="hljs-number">0</span>;<br>  <span class="hljs-keyword">for</span>(i = <span class="hljs-number">0</span>; i &lt;= n; i++)&#123;<br>    <span class="hljs-keyword">if</span>(buf[i] == <span class="hljs-string">&#x27;\n&#x27;</span> || i == n)&#123;<br>      buf[i] = <span class="hljs-number">0</span>;          <span class="hljs-comment">// 把换行符替换成字符串结尾</span><br><br>      <span class="hljs-comment">// 构造 argv: [命令, 原有参数..., 该行内容, NULL]</span><br>      k = <span class="hljs-number">0</span>;<br>      args[k++] = argv[<span class="hljs-number">1</span>];<br>      <span class="hljs-keyword">for</span>(j = <span class="hljs-number">2</span>; j &lt; argc; j++)<br>        args[k++] = argv[j];<br>      args[k++] = &amp;buf[start];<br>      args[k] = <span class="hljs-number">0</span>;<br><br>      <span class="hljs-keyword">if</span>(fork() == <span class="hljs-number">0</span>)&#123;<br>        exec(argv[<span class="hljs-number">1</span>], args);<br>        <span class="hljs-built_in">fprintf</span>(<span class="hljs-number">2</span>, <span class="hljs-string">&quot;xargs: exec %s failed\n&quot;</span>, argv[<span class="hljs-number">1</span>]);<br>        <span class="hljs-built_in">exit</span>(<span class="hljs-number">1</span>);<br>      &#125; <span class="hljs-keyword">else</span> &#123;<br>        wait(<span class="hljs-number">0</span>);           <span class="hljs-comment">// 必须等待子进程，否则输出顺序与提示符错乱</span><br>      &#125;<br>      start = i + <span class="hljs-number">1</span>;<br>    &#125;<br>  &#125;<br>  <span class="hljs-built_in">exit</span>(<span class="hljs-number">0</span>);<br>&#125;<br></code></pre></td></tr></table></figure>
+<p><strong>验证</strong>：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs bash">$ make qemu<br>$ sh &lt; xargstest.sh        <span class="hljs-comment"># 输出 3 行 hello（grep 命中 3 个文件）</span><br>$ (<span class="hljs-built_in">echo</span> 1 ; <span class="hljs-built_in">echo</span> 2) | xargs <span class="hljs-built_in">echo</span><br>1<br>2<br>$ ./grade-lab-util xargs    <span class="hljs-comment"># 19/19</span><br></code></pre></td></tr></table></figure>
+<h1>三、程序验证</h1>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs bash"><span class="hljs-comment"># 1. 写代码</span><br>vim user/sleep.c<br><br><span class="hljs-comment"># 2. 注册 UPROGS（Makefile）——漏了必挂</span><br><br><span class="hljs-comment"># 3. 编译并启动 xv6 手动测试</span><br>make qemu<br>$ <span class="hljs-built_in">sleep</span> 10          <span class="hljs-comment"># 在 xv6 里测</span><br><br><span class="hljs-comment"># 4. 跑评分脚本（可只跑单项）</span><br>make grade                    <span class="hljs-comment"># 全跑</span><br>./grade-lab-util <span class="hljs-built_in">sleep</span>        <span class="hljs-comment"># 只测 sleep</span><br><br><span class="hljs-comment"># 5. 退出 QEMU：Ctrl-a 再按 x</span><br><br></code></pre></td></tr></table></figure>
+<p><strong>make grade 机制</strong>：<code>gradelib.py</code> 自动启动 QEMU、向 xv6 的 shell 注入命令、匹配输出、在指定内核函数设断点（如 <code>sys_sleep</code>），按测试项逐条评分。</p>
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Linux/" class="category-chain-item">Linux</a>
+  
+  
+    <span>></span>
+    
+  <a href="/categories/Linux/xv6/" class="category-chain-item">xv6</a>
+  
+  
+
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Linux/" class="print-no-link">#Linux</a>
+      
+        <a href="/tags/%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F/" class="print-no-link">#操作系统</a>
+      
+        <a href="/tags/xv6/" class="print-no-link">#xv6</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>[mit6.s081]笔记——lab1: Unix utilities</div>
+      <div>http://example.com/2026/10/06/mit6-s081-笔记——lab1-Unix-utilities/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>Yu xin</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年10月6日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/10/12/Linux%E9%A9%B1%E5%8A%A8%E6%A8%A1%E5%9D%97%E4%BC%A0%E5%8F%82/" title="Linux驱动模块传参">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">Linux驱动模块传参</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/10/05/mit6-s081-%E7%AC%94%E8%AE%B0%E2%80%94%E2%80%94%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F%E6%8E%A5%E5%8F%A3/" title="[mit6.s081]笔记——操作系统接口">
+                        <span class="hidden-mobile">[mit6.s081]笔记——操作系统接口</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+  <script  src="https://lib.baomitu.com/typed.js/2.0.12/typed.min.js" ></script>
+  <script>
+    (function (window, document) {
+      var typing = Fluid.plugins.typing;
+      var subtitle = document.getElementById('subtitle');
+      if (!subtitle || !typing) {
+        return;
+      }
+      var text = subtitle.getAttribute('data-typed-text');
+      
+        typing(text);
+      
+    })(window, document);
+  </script>
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
