@@ -19,15 +19,15 @@
   <meta name="author" content="Yu xin">
   <meta name="keywords" content="">
   
-    <meta name="description" content="昨夜西风凋碧树，独上高楼，望尽天涯路">
+    <meta name="description" content="多路：指的是多个 socket 网络连接;   复用：指的是复用一个线程、使用一个线程来检查多个文件描述符（Socket）的就绪状态   多路复用主要有三种技术：select，poll，epoll。epoll 是最新的, 也是目前最好的多路复用技术   一、I&#x2F;O 模型 1.1 阻塞式 I&#x2F;O 模型 12345678910111213 _____________________|					|">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Linux驱动——I&#x2F;O多路复用">
 <meta property="og:url" content="http://example.com/2026/10/17/Linux%E9%A9%B1%E5%8A%A8%E2%80%94%E2%80%94I-O%E5%A4%9A%E8%B7%AF%E5%A4%8D%E7%94%A8/index.html">
 <meta property="og:site_name" content="Yuxxxxxxxxxx">
-<meta property="og:description" content="昨夜西风凋碧树，独上高楼，望尽天涯路">
+<meta property="og:description" content="多路：指的是多个 socket 网络连接;   复用：指的是复用一个线程、使用一个线程来检查多个文件描述符（Socket）的就绪状态   多路复用主要有三种技术：select，poll，epoll。epoll 是最新的, 也是目前最好的多路复用技术   一、I&#x2F;O 模型 1.1 阻塞式 I&#x2F;O 模型 12345678910111213 _____________________|					|">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-10-17T12:27:30.000Z">
-<meta property="article:modified_time" content="2026-12-26T12:31:59.161Z">
+<meta property="article:modified_time" content="2026-12-26T13:12:11.206Z">
 <meta property="article:author" content="Yu xin">
 <meta property="article:tag" content="Linux">
 <meta property="article:tag" content="Linux驱动">
@@ -225,7 +225,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          0 字
+          863 字
         
       </span>
     
@@ -236,7 +236,7 @@
         
         
         
-          1 分钟
+          8 分钟
         
       </span>
     
@@ -278,7 +278,48 @@
             
               <div class="markdown-body">
                 
-                
+                <ul>
+<li>
+<p>多路：指的是多个 socket 网络连接;</p>
+</li>
+<li>
+<p>复用：指的是复用一个线程、使用一个线程来检查多个文件描述符（Socket）的就绪状态</p>
+</li>
+<li>
+<p>多路复用主要有三种技术：select，poll，epoll。epoll 是最新的, 也是目前最好的多路复用技术</p>
+</li>
+</ul>
+<h1>一、I/O 模型</h1>
+<h2 id="1-1-阻塞式-I-O-模型">1.1 阻塞式 I/O 模型</h2>
+<figure class="highlight gherkin"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs gherkin"> _____________________<br>|<span class="hljs-string">					</span>|<span class="hljs-string">         syscall		    _____________</span><br><span class="hljs-string"></span>|<span class="hljs-string">					</span>|<span class="hljs-string">-------------------------&gt; </span>|<span class="hljs-string">     not	 </span>|<br>|<span class="hljs-string">					</span>|<span class="hljs-string">						  </span>|<span class="hljs-string">    ready   </span>|<br>|<span class="hljs-string">					</span>|<span class="hljs-string">						  </span>|<span class="hljs-string">____________</span>|<br>|<span class="hljs-string">					</span>|<span class="hljs-string">								</span>|<br>|<span class="hljs-string">					</span>|<span class="hljs-string">								</span>|<br>|<span class="hljs-string">		read    	 </span>|<span class="hljs-string">								 ↓</span><br><span class="hljs-string"></span>|<span class="hljs-string">					</span>|<span class="hljs-string">		 return 		   _____________		</span><br><span class="hljs-string"></span>|<span class="hljs-string">					</span>|<span class="hljs-string">&lt;------------------------- </span>|<span class="hljs-string">    ready   </span>|<br>|<span class="hljs-string">					</span>|<span class="hljs-string">						  </span>|<span class="hljs-string">____________</span>|<br>|<span class="hljs-string">					</span>|<br>|<span class="hljs-string">_____________________</span>|<br></code></pre></td></tr></table></figure>
+<p>进程/线程在从调用 recvfrom 开始到它返回的整段时间内是被阻塞的，recvfrom 成功返回后，应用进程/线程开始处理数据报。主要特点是进程阻塞挂起不消耗 CPU 资源，能及时响应每个操作；实现难度低，适用并发量小的网络应用开发，不适用并发量大的应用，因为一个请求 IO 会阻塞进程，所以每请求分配一个处理进程（线程）去响应，系统开销大。</p>
+<h2 id="1-2-非阻塞式-I-O-模型">1.2 非阻塞式 I/O 模型</h2>
+<figure class="highlight markdown"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs markdown"> <span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>_<br>|					|         syscall		    <span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>_<br>|	    read  	     |-------------------------&gt; |     not	  |<br>|					|&lt;------------------------- |    ready   |<br>|<span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-emphasis">_|		   EAGAIN			 |<span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>|								</span><br><span class="hljs-emphasis">													|</span><br><span class="hljs-emphasis"> <span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>_</span>								  ↓<br>|					|         syscall		    <span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>_<br>|	    read  	     |-------------------------&gt; |     not	  |<br>|					|&lt;------------------------- |    ready   |<br>|<span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-emphasis">_|		   EAGAIN			 |<span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>|								</span><br><span class="hljs-emphasis">													|</span><br><span class="hljs-emphasis"> <span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>_</span>								  ↓<br>|					|         syscall		    <span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>_<br>|	    read  	     |-------------------------&gt; |       	  |<br>|					|&lt;------------------------- |    ready   |<br>|<span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-emphasis">_|			 OK			    |<span class="hljs-strong">____</span><span class="hljs-strong">____</span><span class="hljs-strong">____</span>|								</span><br><span class="hljs-emphasis"></span><br></code></pre></td></tr></table></figure>
+<p>进程发起 IO 系统调用后，如果内核缓冲区没有数据，需要到 IO 设备中读取，进程返回一个错误而不会被阻塞；进程发起 IO 系统调用后，如果内核缓冲区有数据，内核就会把数据返回进程。</p>
+<ul>
+<li>进程轮询（重复）调用，消耗 CPU 的资源；</li>
+<li>实现难度低、开发应用相对阻塞 IO 模式较难；</li>
+<li>适用并发量较小、且不需要及时响应的网络应用开发；</li>
+</ul>
+<h2 id="1-3-信号驱动-I-O">1.3 信号驱动 I/O</h2>
+<p>当进程发起一个 IO 操作，会向内核注册一个信号处理函数，然后进程返回不阻塞；当内核数据就绪时会发送一个信号给进程，进程便在信号处理函数中调用 IO 读取数据。</p>
+<p>特点：回调机制，实现、开发应用难度大</p>
+<h2 id="1-4-异步-I-O">1.4 异步 I/O</h2>
+<p>当进程发起一个 IO 操作，进程返回（不阻塞），但也不能返回结果；内核把整个 IO 处理完后，会通知进程结果。如果 IO 操作成功则进程直接获取到数据。</p>
+<p>特点：</p>
+<ul>
+<li>不阻塞，数据一步到位；Proactor 模式；</li>
+<li>需要操作系统的底层支持，LINUX 2.5 版本内核首现，2.6 版本产品的内核标准特性；</li>
+<li>实现、开发应用难度大；</li>
+<li>非常适合高性能高并发应用；</li>
+</ul>
+<h2 id="1-5-I-O-复用模型">1.5 I/O 复用模型</h2>
+<p>大多数文件系统的默认 IO 操作都是缓存 IO。在 Linux 的缓存 IO 机制中，操作系统会将 IO 的数据缓存在文件系统的页缓存（page cache）。也就是说，数据会先被拷贝到操作系统内核的缓冲区中，然后才会从操作系统内核的缓存区拷贝到应用程序的地址空间中。这种做法的缺点就是，<strong>需要在应用程序地址空间和内核进行多次拷贝，这些拷贝动作所带来的 CPU 以及内存开销是非常大的</strong>。</p>
+<p>至于为什么不能直接让磁盘控制器把数据送到应用程序的地址空间中呢？<strong>最简单的一个原因就是应用程序不能直接操作底层硬件。</strong></p>
+<p>总的来说，IO 分两阶段：</p>
+<p>1)数据准备阶段</p>
+<p>2)内核空间复制回用户进程缓冲区阶段</p>
+
                 
               </div>
             
@@ -378,12 +419,6 @@
                 <div class="post-prevnext my-3">
                   <article class="post-prev col-6">
                     
-                    
-                      <a href="/2026/12/17/C-Pimpl%E6%A8%A1%E5%BC%8F/" title="C++ Pimpl模式">
-                        <i class="iconfont icon-arrowleft"></i>
-                        <span class="hidden-mobile">C++ Pimpl模式</span>
-                        <span class="visible-mobile">上一篇</span>
-                      </a>
                     
                   </article>
                   <article class="post-next col-6">
