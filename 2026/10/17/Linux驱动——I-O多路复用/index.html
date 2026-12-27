@@ -27,7 +27,7 @@
 <meta property="og:description" content="多路：指的是多个 socket 网络连接;   复用：指的是复用一个线程、使用一个线程来检查多个文件描述符（Socket）的就绪状态   多路复用主要有三种技术：select，poll，epoll。epoll 是最新的, 也是目前最好的多路复用技术   一、I&#x2F;O 模型 1.1 阻塞式 I&#x2F;O 模型 12345678910111213 _____________________|					|">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-10-17T12:27:30.000Z">
-<meta property="article:modified_time" content="2026-12-26T13:12:11.206Z">
+<meta property="article:modified_time" content="2026-12-27T05:06:17.631Z">
 <meta property="article:author" content="Yu xin">
 <meta property="article:tag" content="Linux">
 <meta property="article:tag" content="Linux驱动">
@@ -225,7 +225,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          863 字
+          3.3k 字
         
       </span>
     
@@ -236,7 +236,7 @@
         
         
         
-          8 分钟
+          28 分钟
         
       </span>
     
@@ -319,6 +319,153 @@
 <p>总的来说，IO 分两阶段：</p>
 <p>1)数据准备阶段</p>
 <p>2)内核空间复制回用户进程缓冲区阶段</p>
+<h1>二、I/O 多路复用</h1>
+<p>目前支持 I/O 多路复用的系统调用有 <code>select，pselect，poll，epoll。</code>与多进程和多线程技术相比，I/O 多路复用技术的最大优势是系统开销小，系统不必创建进程/线程，也不必维护这些进程/线程，从而大大减小了系统的开销。</p>
+<p>I/O 多路复用就是通过一种机制，一个进程可以监视多个描述符，一旦某个描述符就绪（一般是读就绪或者写就绪），能够通知程序进行相应的读写操作。但 select，poll，epoll 本质上都是同步 I/O，因为他们都需要在读写事件就绪后自己负责进行读写，也就是说这个读写过程是阻塞的，而异步 I/O 则无需自己负责进行读写，异步 I/O 的实现会负责把数据从内核拷贝到用户空间。</p>
+<h2 id="2-1-select">2.1 select</h2>
+<p>select 是 Linux 最早支持 IO 多路复用的函数。</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">int</span> <span class="hljs-title function_">select</span> <span class="hljs-params">(<span class="hljs-type">int</span> n, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, <span class="hljs-keyword">struct</span> timeval *timeout)</span>;<br></code></pre></td></tr></table></figure>
+<ul>
+<li>
+<p>readfds：内核检测该集合中的 IO 是否可读。如果想让内核帮忙检测某个 IO 是否可读，需要手动把文件描述符加入该集合。</p>
+</li>
+<li>
+<p>writefds：内核检测该集合中的 IO 是否可写。同 readfds，需要手动把文件描述符加入该集合。</p>
+</li>
+<li>
+<p>exceptfds：内核检测该集合中的 IO 是否异常。同 readfds，需要手动把文件描述符加入该集合。</p>
+</li>
+<li>
+<p>nfds：以上三个集合中最大的文件描述符数值 + 1，例如集合是 {0,1,5,10}，那么 maxfd 就是 11</p>
+</li>
+<li>
+<p>timeout：用户线程调用 select 的超时时长。</p>
+</li>
+<li>
+<ul>
+<li>设置成 NULL，表示如果没有 I/O 事件发生，则 select 一直等待下去。</li>
+<li>设置为非 0 的值，这个表示等待固定的一段时间后从 select 阻塞调用中返回。</li>
+<li>设置成 0，表示根本不等待，检测完毕立即返回。</li>
+</ul>
+</li>
+</ul>
+<p>函数返回值：</p>
+<ul>
+<li>大于 0：成功，返回集合中已就绪的 IO 总个数</li>
+<li>等于 -1：调用失败</li>
+<li>等于 0：没有就绪的 IO</li>
+</ul>
+<p>从上述的 select 函数声明可以看出，fd_set 本质是一个数组，为了方便我们操作该数组，操作系统提供了以下函数：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs cpp"><span class="hljs-comment">// 将文件描述符fd从set集合中删除 </span><br><span class="hljs-function"><span class="hljs-type">void</span> <span class="hljs-title">FD_CLR</span><span class="hljs-params">(<span class="hljs-type">int</span> fd, fd_set *set)</span></span>; <br><br><span class="hljs-comment">// 判断文件描述符fd是否在set集合中 </span><br><span class="hljs-function"><span class="hljs-type">int</span>  <span class="hljs-title">FD_ISSET</span><span class="hljs-params">(<span class="hljs-type">int</span> fd, fd_set *set)</span></span>; <br><br><span class="hljs-comment">// 将文件描述符fd添加到set集合中 </span><br><span class="hljs-function"><span class="hljs-type">void</span> <span class="hljs-title">FD_SET</span><span class="hljs-params">(<span class="hljs-type">int</span> fd, fd_set *set)</span></span>; <br><br><span class="hljs-comment">// 将set集合中, 所有文件描述符对应的标志位设置为0</span><br><span class="hljs-function"><span class="hljs-type">void</span> <span class="hljs-title">FD_ZERO</span><span class="hljs-params">(fd_set *set)</span></span>;<br></code></pre></td></tr></table></figure>
+<p>select 缺点：</p>
+<ol>
+<li>fd_set 长度限制：由于 fd_set 本质是一个数组，同时操作系统限制了其长度，导致其只能接受文件描述符数值在 1024 以内的。</li>
+<li>select 函数的返回值是 int，导致每次返回后，用户得手动检测集合中哪些值被改为 1 了(被改为1的表示产生了 IO 就绪事件)</li>
+<li>每次调用 select，都需要把 fd 集合从用户态拷贝到内核态，当 fd 很多时，开销很大。</li>
+<li>由于 fd_set 本质是数组，所以每次内核都是线性扫描整个 fd_set，判断是否有 IO 就绪事件，导致随着监控的描述符 fd 数量增长，其性能会线性下降</li>
+</ol>
+<h2 id="2-2-poll">2.2 poll</h2>
+<p>poll 是在 select 之后出现的另一种 I/O 多路复用技术。和 select 相比，它使用了不同的方式存储文件描述符，也解决文件描述符的个数限制。</p>
+<p>poll 原理：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">pollfd</span> &#123;</span><br>    <span class="hljs-type">int</span> fd; <span class="hljs-comment">/* file descriptor */</span><br>    <span class="hljs-type">short</span> events; <span class="hljs-comment">/* events to look for */</span><br>    <span class="hljs-type">short</span> revents; <span class="hljs-comment">/* events returned */</span><br>&#125;;<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">poll</span><span class="hljs-params">(<span class="hljs-keyword">struct</span> pollfd *fds, <span class="hljs-type">unsigned</span> <span class="hljs-type">long</span> nfds, <span class="hljs-type">int</span> timeout)</span>;    <br></code></pre></td></tr></table></figure>
+<p>函数参数：</p>
+<ul>
+<li>fds：struct pollfd 类型的数组, 存储了待检测的文件描述符，struct pollfd 有三个成员：
+<ul>
+<li>fd：委托内核检测的文件描述符</li>
+<li>events：委托内核检测的fd事件（输入、输出、错误），每一个事件有多个取值</li>
+<li>revents：这是一个传出参数，数据由内核写入，存储内核检测之后的结果</li>
+</ul>
+</li>
+<li>nfds：描述的是数组 fds 的大小</li>
+<li>timeout: 指定 poll 函数的阻塞时长
+<ul>
+<li>-1：一直阻塞，直到检测的集合中有就绪的 IO 事件，然后解除阻塞函数返回</li>
+<li>0：不阻塞，不管检测集合中有没有已就绪的 IO 事件，函数马上返回</li>
+<li>大于0：表示 poll 调用方等待指定的毫秒数后返回</li>
+</ul>
+</li>
+</ul>
+<p>函数返回值：</p>
+<ul>
+<li>-1：失败</li>
+<li>大于0：表示检测的集合中已就绪的文件描述符的总个数</li>
+</ul>
+<p>在 select 里面，文件描述符的个数已经随着 fd_set 的实现而固定，没有办法对此进行配置；而在 poll 函数里，我们可以自由控制 pollfd 结构的数组大小，从而突破 select 中面临的文件描述符个数的限制。</p>
+<p>poll 缺点：</p>
+<p>poll 的实现和 select 非常相似，只是poll 使用 pollfd 结构，而 select 使用 fd_set 结构，poll 解决了文件描述符数量限制的问题，但是同样需要从用户态拷贝所有的 fd 到内核态，也需要线性遍历所有的 fd 集合，所以它和 select 并没有本质上的区别。</p>
+<h2 id="2-3-epoll">2.3 epoll</h2>
+<p>epoll 是 Linux kernel 2.6 之后引入的新 I/O 事件驱动技术，它解决了 select、poll 在性能上的缺点，是目前 IO 多路复用的主流解决方案。</p>
+<p>epoll 的 API 非常简洁，由3个系统函数组成：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-type">int</span> <span class="hljs-title function_">epoll_create</span><span class="hljs-params">(<span class="hljs-type">int</span> size)</span>;  <br><span class="hljs-type">int</span> <span class="hljs-title function_">epoll_create1</span><span class="hljs-params">(<span class="hljs-type">int</span> flags)</span>;<br><br><span class="hljs-type">int</span> <span class="hljs-title function_">epoll_ctl</span><span class="hljs-params">(<span class="hljs-type">int</span> epfd, <span class="hljs-type">int</span> op, <span class="hljs-type">int</span> fd, <span class="hljs-keyword">struct</span> epoll_event *event)</span>;<br><span class="hljs-type">int</span> <span class="hljs-title function_">epoll_wait</span><span class="hljs-params">(<span class="hljs-type">int</span> epfd, <span class="hljs-keyword">struct</span> epoll_event *events, <span class="hljs-type">int</span> maxevents, <span class="hljs-type">int</span> timeout)</span>;<br><br><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">epoll_event</span> &#123;</span><br>    <span class="hljs-type">__uint32_t</span> events;<br>    <span class="hljs-type">epoll_data_t</span> data;<br>&#125;;<br><br><span class="hljs-class"><span class="hljs-keyword">union</span> <span class="hljs-title">epoll_data</span> &#123;</span><br> <span class="hljs-type">void</span>     *ptr;<br> <span class="hljs-type">int</span>       fd;<br> <span class="hljs-type">uint32_t</span>  u32;<br> <span class="hljs-type">uint64_t</span>  u64;<br>&#125;;<br><span class="hljs-keyword">typedef</span> <span class="hljs-class"><span class="hljs-keyword">union</span> <span class="hljs-title">epoll_data</span>  <span class="hljs-title">epoll_data_t</span>;</span><br></code></pre></td></tr></table></figure>
+<ol>
+<li>epoll_creare、epoll_create1：这两个函数的作用是一样的，都是创建一个epoll实例。</li>
+<li>epoll_ctl：在创建完 epoll 实例之后，可以通过调用 epoll_ctl 往 epoll 实例增加或删除需要监控的IO事件。
+<ul>
+<li>epfd：调用 epoll_create 创建的 epoll 获得的返回值，可以简单理解成是 epoll 实例的唯一标识。</li>
+<li>op：表示是增加还是删除一个监控事件，它有三个选项可供选择：
+<ul>
+<li><code>EPOLL_CTL_ADD</code>： 向 epoll 实例注册文件描述符对应的事件；</li>
+<li><code>EPOLL_CTL_DEL</code>：向 epoll 实例删除文件描述符对应的事件；</li>
+<li><code>EPOLL_CTL_MOD</code>： 修改文件描述符对应的事件。</li>
+</ul>
+</li>
+<li>fd：需要注册的事件的文件描述符。</li>
+<li>epoll_event：表示需要注册的事件类型，并且可以在这个结构体里设置用户需要的数据。
+<ul>
+<li>events：表示需要注册的事件类型，可选值在下文的 Linux 常见网络IO事件定义中列出</li>
+<li>data：可以存放用户自定义的数据。</li>
+</ul>
+</li>
+</ul>
+</li>
+<li>epoll_wait：调用者进程调用该函数等待I/O 事件就绪。
+<ul>
+<li>epfd： epoll 实例的唯一标识。</li>
+<li>epoll_event：同2.4</li>
+<li>maxevents：一个大于 0 的整数，表示 epoll_wait 可以返回的最大事件值。</li>
+<li>timeout：
+<ul>
+<li>-1：一直阻塞，直到检测的集合中有就绪的IO事件，然后解除阻塞函数返回</li>
+<li>0：不阻塞，不管检测集合中有没有已就绪的IO事件，函数马上返回</li>
+<li>大于0：表示 epoll 调用方等待指定的毫秒数后返回</li>
+</ul>
+</li>
+</ul>
+</li>
+</ol>
+<p>epoll 工作流程：</p>
+<p>epoll 主要的结构对象为 eventpoll，其主要包含几个重要属性成员：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs c"><span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">eventpoll</span> &#123;</span><br>   <span class="hljs-comment">/* Wait queue used by sys_epoll_wait() */</span><br> <span class="hljs-type">wait_queue_head_t</span> wq;<br><br> <span class="hljs-comment">/* List of ready file descriptors */</span><br> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">list_head</span> <span class="hljs-title">rdllist</span>;</span><br><br>    <span class="hljs-comment">/* RB tree root used to store monitored fd structs */</span><br> <span class="hljs-class"><span class="hljs-keyword">struct</span> <span class="hljs-title">rb_root_cached</span> <span class="hljs-title">rbr</span>;</span><br>&#125;<br></code></pre></td></tr></table></figure>
+<ul>
+<li>wq：当用户进程执行了epoll_wait导致了阻塞后，用户进程就会存储到这，等待后续数据准备完成后唤醒。</li>
+<li>rdllist：当某个文件描述符就绪了后，就会从rbr移动到这。其本质是一个链表。</li>
+<li>rbr：用户调用epoll_ctl增加的文件描述都存储在这，其本质是一颗红黑树。</li>
+</ul>
+<blockquote>
+<p>epoll 相比 select、poll 为什么高效？</p>
+</blockquote>
+<ol>
+<li>epoll 采用红黑树管理文件描述符，红黑树插入和删除的时间复杂度都是 O(logN)，不会随着文件描述符数量增加而改变。 select、poll 采用数组或者链表的形式管理文件描述符，那么在遍历文件描述符时，时间复杂度会随着文件描述的增加而增加。</li>
+<li>epoll 将文件描述符添加和检测分离，减少了文件描述符拷贝的消耗 select&amp;poll 调用时会将全部监听的 fd 从用户态空间拷贝至内核态空间并线性扫描一遍找出就绪的 fd 再返回到用户态。下次需要监听时，又需要把之前已经传递过的文件描述符再读传递进去，增加了拷贝文件的无效消耗，当文件描述很多时，性能瓶颈更加明显。 而 epoll 只需要使用 epoll_ctl 添加一次，后续的检查使用 epoll_wait，减少了文件拷贝的消耗。</li>
+</ol>
+<blockquote>
+<p>epoll 的边缘触发与水平触发</p>
+</blockquote>
+<ul>
+<li>水平触发 (LT)
+<ul>
+<li>关注点是数据，只要读缓冲区不为空，写缓冲区不满，那么 epoll_wait 就会一直返回就绪，水平触发是 epoll 的默认工作方式。</li>
+</ul>
+</li>
+<li>边缘触发 (ET)
+<ul>
+<li>关注点是变化，只要缓冲区的数据有变化，epoll_wait 就会返回就绪。</li>
+<li>这里的数据变化并不单纯指，缓冲区从有数据变为没有数据，或者从没有数据变为有数据，还包括了数据变多或者变少。换句话说，当 buffer 长度有变化时，就会触发。</li>
+<li>假设 epoll 被设置为了边缘触发，当客户端写入了 10 个字符，由于缓冲区从 0 变为了 10，于是服务端 epoll_wait 触发一次就绪，服务端读取了 2 个字节后不再读取。这个时候再去调用 epoll_wait 会发现不会就绪，只有当客户端再次写入数据后，才会触发就绪。这就导致如果使用 ET 模式，那就必须保证要「一次性把数据读取/写入完」，否则会导致数据长期无法读取/写入。LT模式则没有这个问题。</li>
+</ul>
+</li>
+</ul>
 
                 
               </div>
